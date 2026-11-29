@@ -1,18 +1,19 @@
 <script setup lang="ts">
 import MaterialIcon from '../../../shared/components/material-icon/MaterialIcon.vue';
+import GitIcon from '../../../shared/components/git-icon/GitIcon.vue';
 import { computed } from 'vue';
 import { useLanguageStore } from '../../../core/i18n/language.store';
 import { parseCommitReferences } from './history-presentation';
 const props = defineProps<{ value: string }>();
 const i18n = useLanguageStore();
 const references = computed(() => parseCommitReferences(props.value));
-const labels = { branch: 'historyBranchRef', remote: 'historyRemoteRef', tag: 'historyTagRef', head: 'historyHeadRef' } as const;
+const labels = { branch: 'historyBranchRef', remote: 'historyRemoteRef', tag: 'historyTagRef', head: 'historyHeadRef', stash: 'repositoryStashes' } as const;
 </script>
 
 <template>
   <span class="commit-refs">
     <span v-for="reference in references" :key="reference.fullName" class="reference-pill" :class="[reference.kind, { current: reference.current }]" :title="i18n.t(labels[reference.kind]) + ': ' + reference.fullName">
-      <MaterialIcon :name="reference.kind === 'remote' ? 'cloud' : reference.kind === 'tag' ? 'label' : 'account_tree'" />
+      <GitIcon :kind="reference.kind === 'head' ? 'branch' : reference.kind" />
       <MaterialIcon v-if="reference.current" class="current-mark" name="check" />{{ reference.label }}
     </span>
   </span>

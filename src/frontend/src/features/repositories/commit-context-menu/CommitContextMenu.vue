@@ -1,0 +1,39 @@
+<script setup lang="ts">
+import { onMounted, onUnmounted, ref } from 'vue';
+import Dialog from 'primevue/dialog';
+import ContextPopup from '../../../shared/components/context-popup/ContextPopup.vue';
+import BranchActionDialog from '../repository-branches/BranchActionDialog.vue';
+import CommitComparison from './CommitComparison.vue';
+import { useLanguageStore } from '../../../core/i18n/language.store';
+import { useRepositoryActions } from '../../../core/repositories/repository-actions.store';
+import { RepositoryBranchApiService } from '../../../core/repositories/repository-branch-api.service';
+import type { BranchOperation, CommitActionContext, BranchItem } from '../../../core/repositories/models/repository-branch.model';
+import type { GitCommit } from '../../../core/repositories/models/repository-history.model';
+import { ApiError } from '../../../core/api/api-error';
+import { branchActionLabels } from '../repository-branches/branch-action-labels';
+const props = defineProps<{ repositoryId: number; workspaceId: number; commit: GitCommit; x: number; y: number; apply?: boolean }>(); const emit = defineEmits<{ close: [] }>(); const i18n = useLanguageStore(); const actions = useRepositoryActions(); const api = new RepositoryBranchApiService(() => i18n.language, i18n.t); const controller = new AbortController();
+const context = ref<CommitActionContext | null>(null); const loading = ref(true); const error = ref(''); const operation = ref<BranchOperation | null>(null); const busy = ref(false); const comparison = ref(false); const status = ref('');
+const stashReference = props.commit.stashReference?.split(',')[0]?.trim() || null;
+const target: BranchItem = { name: props.commit.sha, sha: props.commit.sha, upstream: stashReference, isCurrent: false, isCheckedOut: false, isRemote: false, remote: '', sourceBranch: '' };
+async function load() { loading.value = true; error.value = ''; try { const result = await api.getCommitContext(props.repositoryId, props.workspaceId, props.commit.sha, controller.signal); if (controller.signal.aborted) return; if (!result.result) throw new Error(); context.value = { ...result.result, subject: props.commit.subject, ...(stashReference ? { stashReference } : {}) }; if (props.apply) operation.value = 'stashApply'; } catch (cause) { if (!controller.signal.aborted) error.value = cause instanceof ApiError ? cause.message : i18n.t('historyError'); } finally { if (!controller.signal.aborted) loading.value = false; } }
+function close() { if (!busy.value) emit('close'); }
+function choose(value: BranchOperation) { if (!loading.value && context.value) operation.value = value; }
+async function copy(info: boolean) { try { await navigator.clipboard.writeText(info ? [props.commit.sha, props.commit.subject, props.commit.author + ' <' + props.commit.email + '>', props.commit.authoredAt, props.commit.message].join('\n') : props.commit.sha); close(); } catch { error.value = i18n.t('branchCopyError'); } }
+async function patch() { if (busy.value) return; busy.value = true; error.value = ''; let url: string | undefined; try { const result = await api.getPatch(props.repositoryId, props.workspaceId, props.commit.sha, false, '', controller.signal); if (controller.signal.aborted) return; if (typeof result.result !== 'string') throw new Error(); url = URL.createObjectURL(new Blob([result.result], { type: 'text/x-patch;charset=utf-8' })); const link = document.createElement('a'); link.href = url; link.download = props.commit.sha.slice(0, 12) + '.patch'; document.body.appendChild(link); link.click(); link.remove(); emit('close'); } catch (cause) { if (!controller.signal.aborted) error.value = cause instanceof ApiError ? cause.message : i18n.t('historyError'); } finally { if (url) URL.revokeObjectURL(url); if (!controller.signal.aborted) busy.value = false; } }
+function changed(message: string) { status.value = message; actions.invalidate(props.repositoryId); void actions.refreshLocal(props.repositoryId); emit('close'); }
+onMounted(load); onUnmounted(() => controller.abort());
+</script>
+<template>
+  <BranchActionDialog v-if="operation && context" :repository-id="repositoryId" :workspace-id="workspaceId" :branch="target" :operation="operation" :context="context" :resources="{ currentBranch: context.currentBranch, operationState: '', remotes: [], branches: [] }" @busy="busy = $event" @changed="changed" @uncertain="actions.invalidate(repositoryId)" @close="close" />
+  <CommitComparison v-else-if="comparison" :repository-id="repositoryId" :workspace-id="workspaceId" :sha="commit.sha" @close="close" />
+  <Dialog v-else-if="apply" visible modal :header="i18n.t('stashApply')" @update:visible="close"><p v-if="error" role="alert">{{ error }}</p><p v-else>{{ i18n.t('branchLoading') }}</p><button @click="close">{{ i18n.t('editCancel') }}</button></Dialog>
+  <ContextPopup v-else :x="x" :y="y" :label="commit.subject" @close="close"><p v-if="loading" role="status">{{ i18n.t('branchLoading') }}</p><p v-if="error" role="alert">{{ error }} <button @click="load">{{ i18n.t('diffRetry') }}</button></p>
+    <template v-if="commit.stashReference || context?.stashReference"><button role="menuitem" :disabled="loading || busy" @click="choose('stashApply')">{{ i18n.t('stashApply') }}</button><button role="menuitem" :disabled="loading || busy" @click="choose('stashRename')">{{ i18n.t('repositoryRename') }}</button><button role="menuitem" :disabled="loading || busy" @click="patch">{{ i18n.t('commitSavePatch') }}</button><hr /><button role="menuitem" :disabled="loading || busy" @click="choose('stashDelete')">{{ i18n.t('stashDelete') }}</button></template>
+    <template v-else><button v-for="value in ['commitCreate', 'commitTag'] as const" :key="value" role="menuitem" :disabled="loading || busy" @click="choose(value)">{{ i18n.t(branchActionLabels[value]) }}</button><hr />
+      <details v-if="context?.isAncestor" class="commit-rebase-submenu"><summary>{{ i18n.t('commitInteractiveRebase') }}</summary><button v-for="value in ['commitInteractiveRebase', 'commitReword', 'commitEdit', 'commitSquash', 'commitFixup', 'commitDrop'] as const" :key="value" role="menuitem" :disabled="busy || !context.currentBranch || (value === 'commitSquash' || value === 'commitFixup') && !context.parents.length" @click="choose(value)">{{ i18n.t(branchActionLabels[value]) }}</button></details>
+      <template v-else><button v-for="value in ['commitRebase', 'commitInteractiveRebase'] as const" :key="value" role="menuitem" :disabled="loading || busy || !context?.currentBranch" @click="choose(value)">{{ i18n.t(branchActionLabels[value]) }}</button></template>
+      <button v-for="value in ['commitReset', 'commitCheckout', 'commitCherryPick', 'commitRevert'] as const" :key="value" role="menuitem" :disabled="loading || busy" @click="choose(value)">{{ i18n.t(branchActionLabels[value]) }}</button><button role="menuitem" :disabled="loading || busy" @click="patch">{{ i18n.t('commitSavePatch') }}</button><hr /><button role="menuitem" :disabled="loading || busy" @click="comparison = true">{{ i18n.t('commitCompare') }}</button><hr /><button role="menuitem" @click="copy(false)">{{ i18n.t('commitCopySha') }}</button><button role="menuitem" @click="copy(true)">{{ i18n.t('commitCopyInfo') }}</button>
+    </template>
+  </ContextPopup>
+</template>
+<style scoped>.commit-rebase-submenu summary { padding: .45rem .6rem; cursor: pointer; }.commit-rebase-submenu button { display: block; width: 100%; padding: .45rem .7rem .45rem 1.2rem; border: 0; background: transparent; color: var(--gc-text); text-align: left; }.commit-rebase-submenu button:hover { background: var(--gc-selection-bg); }</style>

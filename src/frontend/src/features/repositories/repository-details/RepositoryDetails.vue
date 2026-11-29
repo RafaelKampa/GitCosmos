@@ -11,6 +11,7 @@ import LineStaging from '../line-staging/LineStaging.vue';
 import LocalFileMenu from '../local-file-menu/LocalFileMenu.vue';
 import type { LocalFileContext } from '../../../core/repositories/models/local-files.model';
 import RepositoryHistory from '../repository-history/RepositoryHistory.vue';
+import RepositoryToolbar from '../repository-toolbar/RepositoryToolbar.vue';
 import ConflictResolver from '../conflict-resolver/ConflictResolver.vue';
 import RepositoryRecovery from '../repository-recovery/RepositoryRecovery.vue';
 import { useExplorerStore } from '../../../core/catalog/explorer.store';
@@ -19,8 +20,11 @@ import RepositoryCommitForm from '../repository-commit-form/RepositoryCommitForm
 import ResizeHandle from '../../../shared/components/resize-handle/ResizeHandle.vue';
 import { usePanelLayout } from '../../../core/preferences/panel-layout.store';
 import type { MoveFilesRequest, RepositoryEditResult } from '../../../core/repositories/models/repository-edit.model';
+import { useExplorerAppearance } from '../../../core/preferences/explorer-appearance.store';
+import { sameSnapshot } from '../../../shared/utils/same-snapshot';
 
 const props = defineProps<{ workspaceId: number; repositoryId: number }>();
+const appearance = useExplorerAppearance();
 const i18n = useLanguageStore();
 const api = new RepositoryChangesApiService(() => i18n.language, i18n.t);
 const repository = ref<RepositoryChanges | null>(null);
@@ -30,10 +34,10 @@ const preferences = useExplorerPreferences();
 const layout = usePanelLayout();
 const explorer = useExplorerStore();
 const conflictedSelection = computed(() => repository.value?.files.some(file => file.path === selection.value?.path && file.isConflicted) || false);
-const tab = computed({ get: () => preferences.repositoryTabs[props.repositoryId] === 'history' ? 'history' : 'changes', set: (value: string) => { preferences.repositoryTabs[props.repositoryId] = value; } });
-const tabs = { changes: 'repositoryChangesTab', history: 'repositoryHistoryTab' } as const;
+const tab = computed({ get: () => preferences.repositoryTabs[props.repositoryId] === 'changes' ? 'changes' : 'history', set: (value: string) => { preferences.repositoryTabs[props.repositoryId] = value; } });
+const tabs = { history: 'repositoryHistoryTab', changes: 'repositoryChangesTab' } as const;
 const loading = ref(true); const diffLoading = ref(false);
-const operationBusy = ref(false); const lineBusy = ref(false); const menuBusy = ref(false); const fileContext = ref<LocalFileContext | null>(null); const menuRevision = ref(0); const refreshingEdit = ref(false); const editing = computed(() => operationBusy.value || lineBusy.value || menuBusy.value || refreshingEdit.value);
+const toolbarBusy = ref(false); const operationBusy = ref(false); const lineBusy = ref(false); const menuBusy = ref(false); const fileContext = ref<LocalFileContext | null>(null); const menuRevision = ref(0); const refreshingEdit = ref(false); const editing = computed(() => toolbarBusy.value || operationBusy.value || lineBusy.value || menuBusy.value || refreshingEdit.value);
 function openFileMenu(value: LocalFileContext) { fileContext.value = value; menuRevision.value++; }
 const editMessage = ref(''); const editWarning = ref('');
 const commitForm = ref<InstanceType<typeof RepositoryCommitForm>>();
@@ -64,6 +68,7 @@ async function edited(result: RepositoryEditResult, text: string) {
   finally { if (listRequest === current) refreshingEdit.value = false; }
 }
 async function load() {
+  pendingLocalRefresh = false;
   operationBusy.value = false; lineBusy.value = false; menuBusy.value = false; fileContext.value = null; refreshingEdit.value = false;
   editMessage.value = ''; editWarning.value = '';
   listRequest?.abort(); diffRequest?.abort();
@@ -94,8 +99,34 @@ async function select(value: DiffSelection) {
   finally { if (!current.signal.aborted) diffLoading.value = false; }
 }
 onMounted(load);
+let pendingLocalRefresh = false;
+async function refreshLocalView() {
+  if (editing.value || loading.value || fileContext.value || !repository.value) { pendingLocalRefresh = true; return; }
+  pendingLocalRefresh = false; listRequest?.abort(); const current = new AbortController(); listRequest = current;
+  let expectedSelection: DiffSelection | undefined;
+  try {
+    const response = await api.getChanges(props.workspaceId, props.repositoryId, current.signal);
+    if (current.signal.aborted) return;
+    if (!response.result) throw new ApiError(i18n.t('changesError'));
+    if (editing.value || fileContext.value) { pendingLocalRefresh = true; return; }
+    if (!sameSnapshot(repository.value, response.result)) repository.value = response.result;
+    if (selection.value && !response.result.files.some(file => file.path === selection.value!.path)) { diffRequest?.abort(); selection.value = null; diff.value = null; diffLoading.value = false; }
+    const selected = selection.value;
+    if (selected && diff.value && !conflictedSelection.value && !diffLoading.value) {
+      expectedSelection = selected;
+      const result = await api.getDiff(props.workspaceId, props.repositoryId, selected, current.signal);
+      if (current.signal.aborted || selection.value !== selected) return;
+      if (editing.value || fileContext.value) { pendingLocalRefresh = true; return; }
+      if (!result.result) throw new ApiError(i18n.t('changesError'));
+      if (!sameSnapshot(diff.value, result.result)) diff.value = result.result;
+    }
+  } catch (cause) { if (!current.signal.aborted && (!expectedSelection || selection.value === expectedSelection)) editWarning.value = message(cause); }
+}
+watch(() => explorer.localVersions[props.repositoryId], refreshLocalView);
+watch([editing, loading, fileContext], ([busy, fetching, menu]) => { if (!busy && !fetching && !menu && pendingLocalRefresh) void refreshLocalView(); });
 watch([() => props.workspaceId, () => props.repositoryId, () => i18n.language], load);
 watch(() => preferences.repositoryVersions[props.repositoryId], load);
+watch(() => preferences.resourceVersions[props.repositoryId], () => { if (loading.value || !repository.value) void load(); else void edited({ operation: 'stage', head: '', committed: false, pushAttempted: false, pushSucceeded: false, warning: null }, ''); });
 onUnmounted(() => { listRequest?.abort(); diffRequest?.abort(); });
 </script>
 
@@ -104,18 +135,18 @@ onUnmounted(() => { listRequest?.abort(); diffRequest?.abort(); });
     <RouterLink :to="workspaceId ? '/workspaces/' + workspaceId : '/repositories'">{{ i18n.t('changesBack') }}</RouterLink>
     <div class="repository-heading">
       <div>
-        <h1>{{ repository ? repository.name : i18n.t('changesTitle') }}</h1>
+        <h1>{{ repository ? appearance.name(repositoryId, repository.name) : i18n.t('changesTitle') }}</h1>
         <template v-if="repository">
           <code class="repository-path">{{ repository.localPath }}</code>
           <p>{{ i18n.t('gitBranch') }}: <strong>{{ repository.status.isDetached ? i18n.t('gitDetached') : repository.status.branch }}</strong>
             <span v-if="!repository.status.hasCommits"> · {{ i18n.t('gitNoCommits') }}</span></p>
         </template>
       </div>
-      <div class="page-actions"><Button :label="i18n.t('dashboardRefresh')" :disabled="loading || editing" @click="load" /><div class="bulk-actions" :title="i18n.t('operationsUpcoming')"><button disabled>Fetch</button><button disabled>Pull</button><button disabled>Push</button></div></div>
+      <RepositoryToolbar :repository-id="repositoryId" :workspace-id="workspaceId" :disabled="loading || !repository || editing" @busy="toolbarBusy = $event" />
     </div>
     <p v-if="editWarning" class="edit-warning" role="alert">{{ editWarning }}</p><p v-else-if="editMessage" role="status">{{ editMessage }}</p>
     <p v-if="loading" role="status">{{ i18n.t('changesLoading') }}</p>
-    <p v-else-if="error" role="alert">{{ error }}</p>
+    <div v-else-if="error"><p role="alert">{{ error }}</p><button class="page-error-retry" @click="load">{{ i18n.t('diffRetry') }}</button></div>
     <template v-else-if="repository">
       <dl class="repository-metrics"><div class="metric-tile ahead"><dt>{{ i18n.t('gitChangedFiles') }}</dt><dd>{{ repository.status.changedFiles }}</dd></div><div class="metric-tile ahead"><dt>{{ i18n.t('aheadMetric') }}</dt><dd>{{ repository.status.ahead ?? '—' }}</dd></div><div class="metric-tile behind"><dt>{{ i18n.t('behindMetric') }}</dt><dd>{{ repository.status.behind ?? '—' }}</dd></div></dl>
       <nav class="repository-tabs" :aria-label="i18n.t('repositorySections')"><button v-for="(label, key) in tabs" :key="key" type="button" :disabled="editing" :aria-pressed="tab === key" @click="tab = key">{{ i18n.t(label) }}</button></nav>

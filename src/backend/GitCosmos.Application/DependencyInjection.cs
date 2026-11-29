@@ -20,7 +20,10 @@ public static class DependencyInjection
             .AddScoped<IRepositoryConflictService, RepositoryConflictService>()
             .AddScoped<IRepositoryLinesService, RepositoryLinesService>()
             .AddScoped<ILocalFilesService, LocalFilesService>()
+            .AddScoped<IRepositoryStashService, RepositoryStashService>()
+            .AddScoped<IRepositoryConsoleService, RepositoryConsoleService>()
             .AddScoped<IRepositoryEditService, RepositoryEditService>()
             .AddScoped<IRepositoryBranchService, RepositoryBranchService>()
-            .AddScoped<IRepositoryCatalogService, RepositoryCatalogService>();
+            .AddScoped<IRepositoryCatalogService, RepositoryCatalogService>()
+            .AddScoped<IRepositoryWatchService, RepositoryWatchService>();
 }

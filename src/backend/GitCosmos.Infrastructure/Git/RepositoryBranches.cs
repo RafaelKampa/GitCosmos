@@ -12,6 +12,15 @@ public class RepositoryBranches(IBoundedGitProcessRunner reader, IGitMutationRun
     IGitRepositoryInspector inspector, IRepositoryChangesReader changes) : IRepositoryBranches
 {
     private readonly BranchOperationEngine _operations = new(reader, writer);
+    private readonly RepositoryGroupOperations _groups = new(reader, writer);
+    private readonly CommitOperations _commits = new(reader, writer);
+    private readonly RepositoryResourceOperations _resources = new(reader, writer);
+    private readonly RepositoryRemoteOperations _remotes = new(reader, writer);
+    public Task<CommitActionContext> ReadCommitContextAsync(string localPath, string sha, CancellationToken cancellationToken = default) => LockedAsync(localPath, () => _commits.ContextAsync(localPath, sha, cancellationToken), cancellationToken);
+    public Task<string> ReadPatchAsync(string localPath, CommitActionQuery request, CancellationToken cancellationToken = default) => LockedAsync(localPath, () => _commits.PatchAsync(localPath, request, cancellationToken), cancellationToken);
+    public Task<IReadOnlyList<GitCommitFile>> ReadComparisonAsync(string localPath, string sha, CancellationToken cancellationToken = default) => LockedAsync(localPath, () => _commits.ComparisonAsync(localPath, sha, cancellationToken), cancellationToken);
+    public async Task<SidebarResources> ReadSidebarAsync(string localPath, CancellationToken cancellationToken = default)
+    { await ValidateRootAsync(localPath, cancellationToken); return await _groups.ReadSidebarAsync(localPath, cancellationToken); }
     public async Task<BranchResources> ReadResourcesAsync(string localPath, CancellationToken cancellationToken = default)
     {
         await ValidateRootAsync(localPath, cancellationToken);
@@ -56,6 +65,10 @@ public class RepositoryBranches(IBoundedGitProcessRunner reader, IGitMutationRun
     }
     private async Task<RepositoryBranchPlan> PrepareCoreAsync(string path, RepositoryBranchRequest request, CancellationToken cancellationToken)
     {
+        if (RepositoryRemoteOperations.Handles(request.Operation)) return await _remotes.PrepareAsync(path, request, cancellationToken);
+        if (RepositoryResourceOperations.Handles(request.Operation)) return await _resources.PrepareAsync(path, request, cancellationToken);
+        if (RepositoryGroupOperations.Handles(request.Operation)) return await _groups.PrepareAsync(path, request, cancellationToken);
+        if (CommitOperations.Handles(request.Operation)) return await _commits.PrepareAsync(path, request, cancellationToken);
         var snapshot = await ReadAsync(path, cancellationToken);
         if (BranchOperationEngine.Handles(request)) return await _operations.PrepareAsync(path, snapshot, request, cancellationToken);
         var source = snapshot.Branches.FirstOrDefault(branch => branch.Name == request.Name)
@@ -74,7 +87,7 @@ public class RepositoryBranches(IBoundedGitProcessRunner reader, IGitMutationRun
         if ((request.Operation == "delete" && source.IsCurrent) || (request.Operation is "rename" or "delete" && source.IsCheckedOut && !source.IsCurrent))
             throw new ConflictAppException(LocalizedText.Get("branch.checked_out"));
         var state = await ReadGitAsync(path, ["status", "--porcelain=v2", "-z", "--untracked-files=all"], cancellationToken);
-        if (request.Operation == "checkout" && (source.IsCurrent || source.IsCheckedOut || state.Length > 0))
+        if ((request.Operation == "checkout" && (source.IsCurrent || source.IsCheckedOut || state.Length > 0)) || request.Operation == "create" && request.CheckoutAfterCreate && state.Length > 0)
             throw new ConflictAppException(LocalizedText.Get("branch.checkout_blocked"));
         var head = snapshot.HasCommits ? (await ReadGitAsync(path, ["rev-parse", "--verify", "HEAD"], cancellationToken)).Trim() : "";
         if (request.Operation == "delete")
@@ -85,7 +98,8 @@ public class RepositoryBranches(IBoundedGitProcessRunner reader, IGitMutationRun
             if (merged.ExitCode == 1) throw new ConflictAppException(LocalizedText.Get("branch.unmerged"));
         }
         var index = await ReadGitAsync(path, ["ls-files", "--stage", "-z"], cancellationToken);
-        var stateToken = JsonSerializer.Serialize(new { Path = path, Request = request, Snapshot = snapshot, Head = head, State = state, Index = index });
+        var remotePlan = request.DeleteRemoteCounterpart ? await RemoteDeletionAsync(path, source, request, cancellationToken) : null;
+        var stateToken = JsonSerializer.Serialize(new { Path = path, Request = request, Snapshot = snapshot, Head = head, State = state, Index = index, Remote = remotePlan?.Token });
         var token = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(stateToken)));
         return new(token, request.Operation, request.Name, request.NewName, source.Sha);
     }
@@ -96,9 +110,15 @@ public class RepositoryBranches(IBoundedGitProcessRunner reader, IGitMutationRun
         {
             var plan = await PrepareCoreAsync(localPath, request.Request, cancellationToken);
             if (!plan.Token.Equals(request.Token, StringComparison.Ordinal)) throw new ConflictAppException(LocalizedText.Get("edit.stale"));
+            if (RepositoryRemoteOperations.Handles(request.Request.Operation)) return await _remotes.ExecuteAsync(localPath, request.Request, cancellationToken);
+            if (RepositoryResourceOperations.Handles(request.Request.Operation)) return await _resources.ExecuteAsync(localPath, request.Request, plan, cancellationToken);
+            if (RepositoryGroupOperations.Handles(request.Request.Operation)) return await _groups.ExecuteAsync(localPath, request.Request, cancellationToken);
+            if (CommitOperations.Handles(request.Request.Operation)) return await _commits.ExecuteAsync(localPath, request.Request, plan, cancellationToken);
             if (BranchOperationEngine.Handles(request.Request)) return await _operations.ExecuteAsync(localPath, request.Request, plan, cancellationToken);
+            var remoteDeletion = request.Request.DeleteRemoteCounterpart ? await RemoteDeletionAsync(localPath, (await ReadAsync(localPath, cancellationToken)).Branches.Single(branch => branch.Name == plan.Name), request.Request, cancellationToken) : null;
             string[] args = plan.Operation switch
             {
+                "create" when request.Request.CheckoutAfterCreate => ["switch", "--no-guess", "--no-overwrite-ignore", "--no-recurse-submodules", "-c", plan.NewName, "--", plan.Sha],
                 "create" => ["branch", "--no-track", "--no-recurse-submodules", "--", plan.NewName, plan.Sha],
                 "rename" => ["branch", "-m", "--", plan.Name, plan.NewName],
                 "delete" => ["branch", "-d", "--", plan.Name],
@@ -107,7 +127,18 @@ public class RepositoryBranches(IBoundedGitProcessRunner reader, IGitMutationRun
             };
             var result = await writer.RunAsync(localPath, args, cancellationToken);
             if (result.ExitCode != 0) throw Failed();
+            if (remoteDeletion is not null)
+            {
+                try { await _operations.ExecuteAsync(localPath, RemoteRequest(request.Request, remoteDeletion.Name), remoteDeletion, cancellationToken); }
+                catch (OperationFailedAppException) { throw new OperationFailedAppException(LocalizedText.Get("branch.local_deleted_remote_failed")); }
+            }
             return plan.Operation is "create" or "rename" ? plan.NewName : plan.Name;
         }, cancellationToken);
+    private static RepositoryBranchRequest RemoteRequest(RepositoryBranchRequest request, string name) => new(request.RepositoryId, request.WorkspaceId, "deleteRemote", name, IsRemote: true, Confirmation: name);
+    private async Task<RepositoryBranchPlan> RemoteDeletionAsync(string path, LocalGitBranch source, RepositoryBranchRequest request, CancellationToken ct)
+    {
+        if (source.Upstream is null || !source.Upstream.StartsWith("refs/remotes/", StringComparison.Ordinal)) throw new ValidationAppException(LocalizedText.Get("branch.invalid"));
+        return await _operations.PrepareAsync(path, await ReadAsync(path, ct), RemoteRequest(request, source.Upstream[13..]), ct);
+    }
     private static OperationFailedAppException Failed() => new(LocalizedText.Get("branch.failed"));
 }

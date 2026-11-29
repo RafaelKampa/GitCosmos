@@ -44,8 +44,8 @@ public class RepositoryConflicts(IBoundedGitProcessRunner reader, IGitBlobReader
     {
         var full = CommitExplorer.SafePath(root, path);
         var gitDir = (await ReadGitAsync(root, ["rev-parse", "--absolute-git-dir"], ct)).Trim();
-        if (new[] { "CHERRY_PICK_HEAD", "REVERT_HEAD", "BISECT_LOG" }.Any(name => Path.Exists(Path.Combine(gitDir, name)))) throw new ConflictAppException(LocalizedText.Get("conflict.operation"));
-        var operation = Path.Exists(Path.Combine(gitDir, "rebase-merge")) || Path.Exists(Path.Combine(gitDir, "rebase-apply")) ? "rebase" : Path.Exists(Path.Combine(gitDir, "MERGE_HEAD")) ? "merge" : "";
+        if (new[] { "BISECT_LOG" }.Any(name => Path.Exists(Path.Combine(gitDir, name)))) throw new ConflictAppException(LocalizedText.Get("conflict.operation"));
+        var operation = Path.Exists(Path.Combine(gitDir, "rebase-merge")) || Path.Exists(Path.Combine(gitDir, "rebase-apply")) ? "rebase" : Path.Exists(Path.Combine(gitDir, "MERGE_HEAD")) ? "merge" : Path.Exists(Path.Combine(gitDir, "CHERRY_PICK_HEAD")) ? "cherry-pick" : Path.Exists(Path.Combine(gitDir, "REVERT_HEAD")) ? "revert" : "";
         var index = await ReadGitAsync(root, ["ls-files", "--stage", "-z"], ct);
         var unmerged = await ReadGitAsync(root, ["--literal-pathspecs", "ls-files", "--unmerged", "-z", "--", path], ct);
         var stages = new Dictionary<int, (ConflictVersion, byte[])>();

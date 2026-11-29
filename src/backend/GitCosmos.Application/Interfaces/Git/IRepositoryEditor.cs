@@ -14,5 +14,6 @@ public interface IRepositoryEditor
 
 public interface IGitMutationRunner
 {
+    Task<LimitedGitOutput> RunWithIndexAsync(string localPath, IReadOnlyList<string> arguments, string indexPath, CancellationToken cancellationToken = default);
     Task<LimitedGitOutput> RunAsync(string localPath, IReadOnlyList<string> arguments, CancellationToken cancellationToken = default);
 }

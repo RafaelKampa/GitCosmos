@@ -108,7 +108,7 @@ public class RepositoryConflictsTests
         f.Truncated = true; await Assert.ThrowsAsync<OperationFailedAppException>(() => f.Conflicts.ReadAsync(f.Root, "file.txt", default)); f.Truncated = false;
         await Assert.ThrowsAsync<ValidationAppException>(() => f.Conflicts.ReadAsync(f.Root, "../escape", default));
         System.IO.File.Delete(f.Full); Directory.CreateDirectory(f.Full); await Assert.ThrowsAsync<ValidationAppException>(() => f.Conflicts.ReadAsync(f.Root, "file.txt", default)); Directory.Delete(f.Full);
-        System.IO.File.WriteAllText(Path.Combine(f.Root, ".git", "CHERRY_PICK_HEAD"), Sha); await Assert.ThrowsAsync<ConflictAppException>(() => f.Conflicts.ReadAsync(f.Root, "file.txt", default)); System.IO.File.Delete(Path.Combine(f.Root, ".git", "CHERRY_PICK_HEAD"));
+        System.IO.File.WriteAllText(Path.Combine(f.Root, ".git", "BISECT_LOG"), Sha); await Assert.ThrowsAsync<ConflictAppException>(() => f.Conflicts.ReadAsync(f.Root, "file.txt", default)); System.IO.File.Delete(Path.Combine(f.Root, ".git", "BISECT_LOG"));
         await System.IO.File.WriteAllBytesAsync(f.Full, new byte[GitBlobReader.MaximumBytes + 1]); await Assert.ThrowsAsync<ValidationAppException>(() => f.Conflicts.ReadAsync(f.Root, "file.txt", default));
         await System.IO.File.WriteAllTextAsync(f.Full, new string('x', 200001)); var view = await f.Conflicts.ReadAsync(f.Root, "file.txt", default); Assert.Equal("tooLarge", view.Working.Kind);
         await Assert.ThrowsAsync<ValidationAppException>(() => f.Conflicts.PrepareAsync(f.Root, new(f.File, "edit", "text", view.Token), default));

@@ -9,6 +9,19 @@ namespace GitCosmos.Application.Tests;
 
 public class GitRepositoryTests
 {
+    [Fact]
+    public async Task RunnerCapturesBoundedFailureDiagnosticsWithoutChangingRepositoryState()
+    {
+        var directory = Directory.CreateTempSubdirectory("GitCosmos-diagnostics-");
+        try
+        {
+            var runner = new GitProcessRunner("git", TimeSpan.FromSeconds(10));
+            var result = await runner.RunLimitedAsync(directory.FullName, ["gitcosmos-command-that-does-not-exist"], 256);
+            Assert.NotEqual(0, result.ExitCode); Assert.Contains("gitcosmos-command-that-does-not-exist", result.Error); Assert.InRange(result.Error.Length, 1, 20_000); Assert.Empty(Directory.EnumerateFileSystemEntries(directory.FullName));
+            var version = await runner.RunLimitedAsync(directory.FullName, ["--version"], 256); Assert.Equal(0, version.ExitCode); Assert.Equal("", version.Error);
+        }
+        finally { directory.Delete(); }
+    }
     [Theory]
     [InlineData("pt-BR")]
     [InlineData("es")]

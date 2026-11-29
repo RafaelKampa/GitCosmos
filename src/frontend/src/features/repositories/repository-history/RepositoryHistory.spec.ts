@@ -9,6 +9,8 @@ import { RepositoryHistoryApiService } from '../../../core/repositories/reposito
 import { useLanguageStore } from '../../../core/i18n/language.store';
 import { ApiError } from '../../../core/api/api-error';
 import { useExplorerPreferences } from '../../../core/preferences/explorer-preferences.store';
+import { useExplorerStore } from '../../../core/catalog/explorer.store';
+import CommitContextMenu from '../commit-context-menu/CommitContextMenu.vue';
 import HistoryFilters from './HistoryFilters.vue';
 import CommitFileMenu from '../commit-file-menu/CommitFileMenu.vue';
 import { CommitExplorerApiService } from '../../../core/repositories/commit-explorer-api.service';
@@ -28,13 +30,30 @@ function deferred<T>() {
 let wrapper: VueWrapper | undefined;
 beforeEach(() => { localStorage.clear(); setActivePinia(createPinia()); });
 afterEach(() => { wrapper?.unmount(); wrapper = undefined; vi.unstubAllGlobals(); });
-function render() { wrapper = mount(RepositoryHistory, { props: { workspaceId: 1, repositoryId: 2 } }); return wrapper; }
+function render() { wrapper = mount(RepositoryHistory, { props: { workspaceId: 1, repositoryId: 2 }, global: { stubs: { CommitContextMenu: true } } }); return wrapper; }
 function mock() {
   const list = vi.spyOn(RepositoryHistoryApiService.prototype, 'getHistory').mockResolvedValue(ok(page));
   const detail = vi.spyOn(RepositoryHistoryApiService.prototype, 'getCommit').mockResolvedValue(ok(details));
   const diff = vi.spyOn(RepositoryHistoryApiService.prototype, 'getDiff').mockResolvedValue(ok(patch));
   return { list, detail, diff };
 }
+it('selects the target commit before opening its menu by mouse or keyboard and starts stash apply on double-click', async () => { mock(); const view = render(); await flushPromises(); const row = view.get('.history-row'); await row.trigger('keydown', { key: 'Enter' }); expect(view.findComponent(CommitContextMenu).exists()).toBe(false); await row.trigger('contextmenu', { clientX: 10, clientY: 20 }); await flushPromises(); expect(view.getComponent(CommitContextMenu).props()).toMatchObject({ commit, repositoryId: 2, workspaceId: 1, apply: false, x: 10, y: 20 }); expect(view.get('.history-row').classes()).toContain('selected'); view.getComponent(CommitContextMenu).vm.$emit('close'); await flushPromises(); await row.trigger('keydown', { key: 'ContextMenu' }); expect(view.findComponent(CommitContextMenu).exists()).toBe(true); });
+it('keeps the selected commit and explicit filters after a local filesystem notification', async () => {
+  const api = mock(); const view = render(); await flushPromises(); useExplorerStore().localVersions[2] = 1; await flushPromises(); await view.get('.commit-choice').trigger('click'); await flushPromises(); useExplorerStore().localVersions[2] = 2; await flushPromises(); expect(api.list).toHaveBeenCalledTimes(3); expect(view.get('.history-row.selected').attributes('data-sha')).toBe(commit.sha); expect(useExplorerPreferences().historyFilters[2]).toBeUndefined(); expect(view.find('.history-toolbar').exists()).toBe(false);
+});
+it('offers a retry only after a history error without restoring the removed refresh toolbar', async () => {
+  const api = mock(); api.list.mockRejectedValueOnce(new ApiError('History unavailable')); const view = render(); await flushPromises(); expect(view.get('[role=alert]').text()).toBe('History unavailable'); await view.get('.history-retry').trigger('click'); await flushPromises(); expect(api.list).toHaveBeenCalledTimes(2); expect(view.find('.history-retry').exists()).toBe(false); expect(view.find('.history-toolbar').exists()).toBe(false);
+});
+
+it('focuses a stash in the graph and reuses commit details and file accordions without opening a dialog', async () => {
+  const api = mock(); const stash = { ...commit, sha: 'c'.repeat(40), refs: 'stash@{1}', stashReference: 'stash@{1}', subject: 'Saved changes', parents: [commit.sha] };
+  api.list.mockResolvedValue(ok({ ...page, commits: [stash, commit] })); api.detail.mockResolvedValue(ok({ ...details, commit: stash, files: [{ path: 'new.vue', originalPath: null, status: 'A', sourceSha: 'd'.repeat(40) }] }));
+  const view = render(); await flushPromises(); const prefs = useExplorerPreferences(); prefs.historyNavigation[2] = { branch: '', sha: stash.sha, revision: 1, stash: true }; await flushPromises();
+  expect(view.get('.history-row.selected').attributes('data-sha')).toBe(stash.sha); expect(view.get('.stash').text()).toBe('stash@{1}'); expect(view.get('.history-row .commit-graph circle').attributes('r')).toBe('3'); expect(view.find('.history-row .merge-toggle').exists()).toBe(false);
+  expect(api.detail).toHaveBeenLastCalledWith(1, 2, stash.sha, expect.any(AbortSignal)); expect(view.get('.commit-subject').text()).toBe('Saved changes'); expect(view.find('[role=dialog]').exists()).toBe(false);
+  await view.get('.commit-file-toggle').trigger('click'); await flushPromises(); expect(api.diff).toHaveBeenLastCalledWith(1, 2, stash.sha, 'new.vue', expect.any(AbortSignal));
+  const calls = api.list.mock.calls.length; prefs.stashVersions[2] = 1; await flushPromises(); expect(api.list).toHaveBeenCalledTimes(calls + 1); expect(prefs.historyFilters[2]).toBeUndefined();
+});
 
 it('offers Commit, Changes and File Tree for the selected commit and can reveal a changed file in its complete tree', async () => {
   const api = mock();
@@ -125,7 +144,7 @@ it('loads pages, preserves graph edges, displays commit details and selects comm
   const view = render(); await nextTick();
   expect(view.get('[role="status"]').text()).toBe('Consultando histórico…');
   expect(view.text()).not.toContain('Nenhum commit disponível');
-  expect(view.get('.history-refresh').attributes('disabled')).toBeDefined();
+  expect(view.find('.history-refresh').exists()).toBe(false); expect(view.text()).not.toContain('Histórico local de todas as referências.');
   expect(api.list).toHaveBeenCalledWith(1, 2, 0, null, expect.any(AbortSignal));
   pending.resolve(ok({ ...page, hasMore: true })); await flushPromises();
   expect(view.get('.reference-pill.remote').text()).toBe('origin/main');
@@ -149,7 +168,7 @@ it('loads pages, preserves graph edges, displays commit details and selects comm
   diffPending.resolve(ok(patch)); await flushPromises();
   expect(api.diff).toHaveBeenLastCalledWith(1, 2, commit.sha, 'new.txt', expect.any(AbortSignal));
   expect(view.getComponent(DiffViewer).props('diff')).toEqual(patch);
-  await view.get('.history-refresh').trigger('click'); await flushPromises();
+  useExplorerPreferences().resourceVersions[2] = (useExplorerPreferences().resourceVersions[2] ?? 0) + 1; await flushPromises();
   expect(view.find('.commit-sha').exists()).toBe(false);
 });
 
@@ -157,7 +176,7 @@ it('shows empty repositories, root comparisons and commits without changed files
   const api = mock(); api.list.mockResolvedValueOnce(ok({ ...page, commits: [] }));
   api.detail.mockResolvedValueOnce(ok({ commit: { ...commit, parents: [] }, files: [] }));
   const view = render(); await flushPromises(); expect(view.text()).toContain('Nenhum commit');
-  await view.get('.history-refresh').trigger('click'); await flushPromises();
+  useExplorerPreferences().resourceVersions[2] = (useExplorerPreferences().resourceVersions[2] ?? 0) + 1; await flushPromises();
   await view.get('.commit-choice').trigger('click'); await flushPromises();
   expect(view.text()).toContain('árvore vazia'); expect(view.text()).toContain('Nenhum arquivo alterado');
 });
@@ -191,7 +210,7 @@ it('keeps loaded commits when loading another page fails and blocks duplicate re
   pending.reject(new ApiError('References changed')); await flushPromises();
   expect(view.findAll('.commit-choice')).toHaveLength(1);
   expect(view.get('[role="alert"]').text()).toBe('References changed');
-  await view.get('.history-refresh').trigger('click'); await flushPromises();
+  useExplorerPreferences().resourceVersions[2] = (useExplorerPreferences().resourceVersions[2] ?? 0) + 1; await flushPromises();
   expect(api.list).toHaveBeenLastCalledWith(1, 2, 0, null, expect.any(AbortSignal));
 });
 
@@ -334,7 +353,7 @@ it('places references below the subject and renders round merge controls with co
   expect(view.findAll('.commit-choice')).toHaveLength(4);
   expect(toggle.attributes('aria-expanded')).toBe('true');
   await toggle.trigger('click'); await flushPromises();
-  await view.get('.history-refresh').trigger('click'); await flushPromises();
+  useExplorerPreferences().resourceVersions[2] = (useExplorerPreferences().resourceVersions[2] ?? 0) + 1; await flushPromises();
   expect(view.get('.merge-toggle').attributes('aria-expanded')).toBe('true');
   expect(view.findAll('.commit-choice')).toHaveLength(4);
 });

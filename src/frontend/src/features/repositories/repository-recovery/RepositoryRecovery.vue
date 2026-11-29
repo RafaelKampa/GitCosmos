@@ -21,7 +21,7 @@ watch([() => props.repositoryId, () => props.workspaceId, () => props.conflictCo
 onUnmounted(() => { controller?.abort(); emit('busy', false); });
 </script>
 <template>
-  <section v-if="resources?.operationState === 'merge' || resources?.operationState === 'rebase'" class="repository-recovery">
+  <section v-if="resources && ['merge', 'rebase', 'cherry-pick', 'revert'].includes(resources.operationState)" class="repository-recovery">
     <p>{{ i18n.t('branchPending') }}: <strong>{{ resources.operationState }}</strong> · {{ conflictCount }} {{ i18n.t('conflictRemaining') }}</p>
     <button class="recovery-continue" :disabled="disabled || conflictCount > 0" @click="action = 'continue'">{{ i18n.t('branchContinue') }}</button><button class="recovery-abort" :disabled="disabled" @click="action = 'abort'">{{ i18n.t('branchAbort') }}</button>
   </section>

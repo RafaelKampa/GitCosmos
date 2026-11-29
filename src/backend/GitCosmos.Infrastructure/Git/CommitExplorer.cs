@@ -34,13 +34,19 @@ public class CommitExplorer(IBoundedGitProcessRunner runner, IGitRepositoryInspe
     {
         await CheckAsync(root, sha, ct);
         var output = await ReadAsync(root, ["ls-tree", "-r", "-z", "--full-tree", sha], ct);
+        var details = await history.ReadCommitAsync(root, sha, ct);
+        if (details?.Commit.StashReference is not null)
+            foreach (var source in details.Files.Select(file => file.SourceSha).OfType<string>().Distinct())
+                output += await ReadAsync(root, ["ls-tree", "-r", "-z", "--full-tree", source], ct);
         var entries = new List<CommitTreeEntry>();
+        var paths = new HashSet<string>(StringComparer.Ordinal);
         foreach (var record in output.Split('\0', StringSplitOptions.RemoveEmptyEntries))
         {
             var tab = record.IndexOf('\t'); if (tab < 0) throw Invalid();
             var fields = record[..tab].Split(' ');
             if (fields.Length != 3 || !GitHistoryParser.IsSha(fields[2]) || fields[0] is not ("100644" or "100755" or "120000" or "160000")) throw Invalid();
-            entries.Add(new(record[(tab + 1)..], fields[0], fields[2]));
+            var path = record[(tab + 1)..];
+            if (paths.Add(path)) entries.Add(new(path, fields[0], fields[2]));
         }
         if (entries.Count > 10000) throw new ValidationAppException(LocalizedText.Get("commit.limit"));
         return entries;
@@ -78,7 +84,9 @@ public class CommitExplorer(IBoundedGitProcessRunner runner, IGitRepositoryInspe
     {
         var content = await FileAsync(root, sha, path, ct);
         if (content.Kind != "text") throw new ValidationAppException(LocalizedText.Get("commit.text_only"));
-        var output = await ReadAsync(root, ["--literal-pathspecs", "-c", "core.quotePath=false", "blame", "--line-porcelain", "--no-textconv", sha, "--", path], ct);
+        var details = await history.ReadCommitAsync(root, sha, ct);
+        var source = details?.Files.FirstOrDefault(file => file.Path == path)?.SourceSha ?? sha;
+        var output = await ReadAsync(root, ["--literal-pathspecs", "-c", "core.quotePath=false", "blame", "--line-porcelain", "--no-textconv", source, "--", path], ct);
         var lines = new List<CommitBlameLine>(); string oid = "", author = "", time = ""; var lineNumber = 0;
         foreach (var line in output.Split('\n'))
         {

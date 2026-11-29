@@ -11,7 +11,10 @@ public interface IRepositoryChangesReader
     Task<GitFileDiff> ReadDiffAsync(string localPath, string path, string area, CancellationToken cancellationToken = default);
 }
 
-public record LimitedGitOutput(int ExitCode, string Output, bool Truncated);
+public record LimitedGitOutput(int ExitCode, string Output, bool Truncated)
+{
+    public string Error { get; init; } = "";
+}
 public interface IBoundedGitProcessRunner
 {
     Task<LimitedGitOutput> RunLimitedAsync(string directory, IReadOnlyList<string> arguments, int maximumCharacters, CancellationToken cancellationToken = default);

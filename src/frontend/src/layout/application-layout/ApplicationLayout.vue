@@ -6,6 +6,7 @@ import ExplorerSidebar from '../explorer-sidebar/ExplorerSidebar.vue';
 import OperationsDrawer from '../operations-drawer/OperationsDrawer.vue';
 import ResizeHandle from '../../shared/components/resize-handle/ResizeHandle.vue';
 import { useExplorerStore } from '../../core/catalog/explorer.store';
+import { useRepositoryActions } from '../../core/repositories/repository-actions.store';
 import { useExplorerPreferences } from '../../core/preferences/explorer-preferences.store';
 import { useLanguageStore } from '../../core/i18n/language.store';
 const route = useRoute(); const explorer = useExplorerStore(); const preferences = useExplorerPreferences(); const i18n = useLanguageStore();
@@ -21,7 +22,8 @@ const context = computed(() => {
   return i18n.t('missionControl');
 });
 watch([() => route.fullPath, () => i18n.language], () => { void explorer.refresh(); }, { immediate: true });
-onUnmounted(explorer.cancel);
+const actions = useRepositoryActions();
+onUnmounted(() => { actions.cancel(); explorer.cancel(); });
 onMounted(explorer.startAutoRefresh);
 </script>
 <template>

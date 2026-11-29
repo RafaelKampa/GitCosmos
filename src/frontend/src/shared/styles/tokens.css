@@ -3,6 +3,8 @@
 :root {
   --gc-tree-indent: 1rem;
   --gc-white: #FFFFFF;
+  --gc-explorer-red: #FF3B30;
+  --gc-explorer-neutral: #FFFFFF;
   --color-neutral-0: var(--gc-white);
   --color-neutral-50: #F8FAFF;
   --color-neutral-100: #F1F5F9;
@@ -101,6 +103,7 @@
 }
 
 :root[data-theme='cosmic-light'] {
+  --gc-explorer-neutral: #000000;
   color-scheme: light;
   --gc-bg: #F8FAFF;
   --gc-sidebar: #EEF2FF;

@@ -6,21 +6,24 @@ import type { CatalogRepository } from '../../../core/catalog/catalog.model';
 import { useExplorerPreferences } from '../../../core/preferences/explorer-preferences.store';
 import { useLanguageStore } from '../../../core/i18n/language.store';
 import SummaryMetrics from '../../../shared/components/summary-metrics/SummaryMetrics.vue';
+import { useExplorerAppearance } from '../../../core/preferences/explorer-appearance.store';
 
 const props = defineProps<{ repositories: readonly CatalogRepository[]; scopeKey: string; workspaceId?: number; loading: boolean }>();
 const i18n = useLanguageStore(); const preferences = useExplorerPreferences();
+const appearance = useExplorerAppearance();
 const filters = computed(() => preferences.scope(props.scopeKey));
 const visible = computed(() => props.repositories.filter(repo =>
-  (repo.name + ' ' + repo.localPath + ' ' + (repo.status?.branch ?? '')).toLocaleLowerCase().includes(filters.value.search.toLocaleLowerCase())
+  (appearance.name(repo.id, repo.name) + ' ' + repo.localPath + ' ' + (repo.status?.branch ?? '')).toLocaleLowerCase().includes(filters.value.search.toLocaleLowerCase())
   && (filters.value.status === 'all' || repo.state === filters.value.status)
   && (!filters.value.favoritesOnly || preferences.favorites.includes(repo.id)))
-  .sort((a, b) => a.name.localeCompare(b.name, i18n.language) * (filters.value.sort === 'descending' ? -1 : 1)));
+  .sort((a, b) => appearance.name(a.id, a.name).localeCompare(appearance.name(b.id, b.name), i18n.language) * (filters.value.sort === 'descending' ? -1 : 1)));
 const selectedIds = computed(() => preferences.selected[props.scopeKey] ?? []);
 const selectedCount = computed(() => props.repositories.filter(repo => selectedIds.value.includes(repo.id)).length);
 const allVisible = computed(() => visible.value.length > 0 && visible.value.every(repo => selectedIds.value.includes(repo.id)));
 const labels = { clean: 'gitClean', modified: 'gitModified', conflicted: 'gitConflicted', unavailable: 'gitUnavailable', unknown: 'statusUnknown' } as const;
 function clear() { Object.assign(filters.value, { search: '', status: 'all', favoritesOnly: false }); }
 function repositoryUrl(id: number) { return props.workspaceId ? '/workspaces/' + props.workspaceId + '/repositories/' + id : '/repositories/' + id; }
+function context(repo: CatalogRepository, event: MouseEvent | KeyboardEvent) { if (event instanceof KeyboardEvent && event.key !== 'ContextMenu' && !(event.key === 'F10' && event.shiftKey)) return; event.preventDefault(); const rect = (event.currentTarget as HTMLElement).getBoundingClientRect(); preferences.openRepositoryContext({ repositoryId: repo.id, workspaceId: props.workspaceId ?? 0, name: repo.name, x: event instanceof MouseEvent ? event.clientX : rect.left, y: event instanceof MouseEvent ? event.clientY : rect.bottom }); }
 </script>
 <template>
   <SummaryMetrics :repositories="repositories" :loading="loading" />
@@ -50,8 +53,8 @@ function repositoryUrl(id: number) { return props.workspaceId ? '/workspaces/' +
     <ul v-else class="repository-collection" :class="preferences.view">
       <li v-for="repo in visible" :key="repo.id" class="repository-entry">
         <input type="checkbox" :aria-label="i18n.t('selectRepository') + ': ' + repo.name" :checked="selectedIds.includes(repo.id)" @change="preferences.toggleSelection(scopeKey, repo.id)" />
-        <RouterLink class="repository-open-link" :to="repositoryUrl(repo.id)"><strong :class="{ 'has-local-changes': !!repo.status && repo.status.changedFiles > 0 }"><span v-if="repo.status && repo.status.changedFiles > 0" class="local-changes-dot" aria-hidden="true" />{{ repo.name }}</strong><small>{{ repo.localPath }}</small></RouterLink>
-        <span class="repository-branch">{{ repo.status ? (repo.status.isDetached ? i18n.t('gitDetached') : repo.status.branch) : '—' }}</span>
+        <RouterLink class="repository-open-link" :to="repositoryUrl(repo.id)" @contextmenu="context(repo, $event)" @keydown="context(repo, $event)" @click="preferences.repositoryTabs[repo.id] = 'history'"><strong :class="{ 'has-local-changes': !!repo.status && repo.status.changedFiles > 0 }" :style="appearance.style('repository:' + repo.id)"><span v-if="repo.status && repo.status.changedFiles > 0" class="local-changes-dot" aria-hidden="true" />{{ appearance.name(repo.id, repo.name) }}</strong><small>{{ repo.localPath }}</small></RouterLink>
+        <span class="repository-branch" :title="repo.status?.branch">{{ repo.status ? (repo.status.isDetached ? i18n.t('gitDetached') : repo.status.branch) : '—' }}</span>
         <span class="repository-state" :class="repo.state" :title="repo.error ?? undefined">{{ i18n.t(labels[repo.state]) }}</span>
         <span class="repository-divergence" :title="i18n.t('localTracking')">↓ {{ repo.status?.behind ?? '—' }} · ↑ {{ repo.status?.ahead ?? '—' }}</span>
         <button type="button" class="favorite-action" :aria-label="i18n.t('favoriteRepository') + ': ' + repo.name" :aria-pressed="preferences.favorites.includes(repo.id)" @click="preferences.toggleFavorite(repo.id)"><MaterialIcon :name="preferences.favorites.includes(repo.id) ? 'star' : 'star_border'" /></button>

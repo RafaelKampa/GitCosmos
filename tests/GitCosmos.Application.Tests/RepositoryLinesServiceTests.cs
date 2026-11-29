@@ -30,6 +30,9 @@ public class RepositoryLinesServiceTests
         editor.Setup(x => x.PrepareAsync("stored-root", request, It.IsAny<CancellationToken>())).ReturnsAsync(plan);
         editor.Setup(x => x.ExecuteAsync("stored-root", It.IsAny<ExecuteLinesRequest>(), It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
         Assert.Same(view, (await service.ReadAsync(file with { WorkspaceId = 2, Area = "staged" }, default)).Result); Assert.Same(plan, (await service.PrepareAsync(request, default)).Result); Assert.True((await service.ExecuteAsync(new(request, token), default)).Result);
+        var discard = new ExecuteLinesRequest(request with { Operation = "discard" }, token);
+        var discarded = await service.ExecuteAsync(discard, default); Assert.True(discarded.Result); Assert.Contains(LocalizedText.Get("local.completed"), discarded.Messages);
+        editor.Verify(x => x.ExecuteAsync("stored-root", discard, It.IsAny<CancellationToken>()), Times.Once);
         foreach (var invalid in new[] { request with { Operation = "shell" }, request with { Operation = "discard", File = file with { Area = "staged" } }, request with { File = null! }, request with { Lines = null! }, request with { Lines = [] }, request with { Lines = new int[4001] }, request with { Lines = [-1] }, request with { Lines = [10000] }, request with { Lines = [1, 1] }, request with { Token = null! }, request with { Token = "bad" }, request with { Token = new string('Z', 64) } })
         {
             await Assert.ThrowsAsync<ValidationAppException>(() => service.PrepareAsync(invalid, default)); await Assert.ThrowsAsync<ValidationAppException>(() => service.ExecuteAsync(new(invalid, token), default));

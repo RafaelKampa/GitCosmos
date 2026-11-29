@@ -12,4 +12,7 @@ it('uses standalone catalog endpoints, language and cancellation without requiri
   expect(fetch.mock.calls[0]![1].headers).toEqual({ 'Accept-Language': 'es' }); source.abort(); expect(fetch.mock.calls[4]![1].signal.aborted).toBe(true);
   await api.getExplorer(); await api.getOverview(); await api.addRepository('C:/Repo');
   await api.preview({ workspaceId: 0, remoteUrl: 'url', parentPath: 'parent' }); await api.clone({ workspaceId: 0, remoteUrl: 'url', parentPath: 'parent', destinationPath: 'dest' });
+  await api.getStatus(7, source.signal); await api.getUpdates('server cursor', 42, source.signal);
+  expect(fetch.mock.calls.at(-2)![0]).toBe('/api/RepositoryCatalog/GetStatus?repositoryId=7'); expect(fetch.mock.calls.at(-1)![0]).toBe('/api/RepositoryWatch/GetUpdates?session=server%20cursor&cursor=42');
+  await api.getStatus(7); await api.getUpdates('', 0);
 });

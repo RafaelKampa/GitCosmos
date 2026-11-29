@@ -7,6 +7,12 @@ public record LocalGitBranches(string CurrentBranch, bool IsDetached, bool HasCo
 public record RemoteGitBranch(string Name, string Sha, string Remote, string Branch);
 public record BranchResources(string CurrentBranch, string OperationState, IReadOnlyList<string> Remotes, IReadOnlyList<RemoteGitBranch> Branches);
 public record RebaseCommit(string Sha, string Subject);
+public record SidebarReference(string Reference, string Sha, long UpdatedAt);
+public record SidebarResources(IReadOnlyList<SidebarReference> References, IReadOnlyList<string> Submodules)
+{
+    public string Head { get; init; } = "";
+}
+public record CommitActionContext(string Sha, string Head, string CurrentBranch, bool IsAncestor, IReadOnlyList<string> Parents, string? StashReference);
 public record RepositoryBranchPlan(string Token, string Operation, string Name, string NewName, string Sha)
 {
     public string CurrentBranch { get; init; } = "";
@@ -17,10 +23,17 @@ public record RepositoryBranchPlan(string Token, string Operation, string Name, 
     public string? Url { get; init; }
     public bool RewritesHistory { get; init; }
     public bool Published { get; init; }
+    public bool? CanMerge { get; init; }
+    public string Details { get; init; } = "";
+    public string PublishTargetHash { get; init; } = "";
     public IReadOnlyList<RebaseCommit> Commits { get; init; } = [];
 }
 public interface IRepositoryBranches
 {
+    Task<SidebarResources> ReadSidebarAsync(string localPath, CancellationToken cancellationToken = default);
+    Task<CommitActionContext> ReadCommitContextAsync(string localPath, string sha, CancellationToken cancellationToken = default);
+    Task<string> ReadPatchAsync(string localPath, CommitActionQuery request, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<GitCommitFile>> ReadComparisonAsync(string localPath, string sha, CancellationToken cancellationToken = default);
     Task<LocalGitBranches> ReadAsync(string localPath, CancellationToken cancellationToken = default);
     Task<BranchResources> ReadResourcesAsync(string localPath, CancellationToken cancellationToken = default);
     Task<RepositoryBranchPlan> PrepareAsync(string localPath, RepositoryBranchRequest request, CancellationToken cancellationToken = default);

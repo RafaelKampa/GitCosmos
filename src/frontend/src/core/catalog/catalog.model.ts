@@ -5,3 +5,4 @@ export interface CatalogRepository extends Omit<RepositoryDashboardResponse, 'st
   state: RepositoryDashboardResponse['state'] | 'unknown';
 }
 export interface CatalogSnapshot { workspaces: readonly CatalogWorkspace[]; repositories: readonly CatalogRepository[]; }
+export interface RepositoryUpdates { session: string; cursor: number; repositoryIds: number[]; }

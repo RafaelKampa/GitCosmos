@@ -1,9 +1,9 @@
 namespace GitCosmos.Application.Interfaces.Git;
 
 public record GitCommit(string Sha, IReadOnlyList<string> Parents, string Author, string Email,
-    string AuthoredAt, string Subject, string Refs, string Message);
+    string AuthoredAt, string Subject, string Refs, string Message, string? StashReference = null);
 public record GitHistoryPage(IReadOnlyList<GitCommit> Commits, string Snapshot, bool HasMore);
-public record GitCommitFile(string Path, string? OriginalPath, string Status);
+public record GitCommitFile(string Path, string? OriginalPath, string Status, string? SourceSha = null, string? SourceBaseSha = null);
 public record GitCommitDetails(GitCommit Commit, IReadOnlyList<GitCommitFile> Files);
 
 public interface IRepositoryHistoryReader

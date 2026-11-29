@@ -13,4 +13,8 @@ it('sends the stored repository scope, reviewed request and token with language 
   expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/RepositoryBranch/Prepare', expect.objectContaining({ method: 'POST', body: JSON.stringify(request) }));
   expect(fetchMock).toHaveBeenNthCalledWith(3, '/api/RepositoryBranch/Execute', expect.objectContaining({ body: JSON.stringify({ request, token: 'review-token' }) }));
   controller.abort(); expect((fetchMock.mock.calls[2]![1] as RequestInit).signal!.aborted).toBe(true);
+  await api.getSidebar(2, 1, controller.signal); expect(fetchMock).toHaveBeenLastCalledWith('/api/RepositoryBranch/GetSidebar?repositoryId=2&workspaceId=1', expect.anything()); await api.getSidebar(2, 0);
+  const sha = 'a'.repeat(40); await api.getCommitContext(2, 1, sha, controller.signal); expect(fetchMock.mock.calls.at(-1)![0]).toContain('/GetCommitContext?repositoryId=2&workspaceId=1&sha=' + sha); await api.getCommitContext(2, 0, sha);
+  await api.getComparison(2, 1, sha, controller.signal); expect(fetchMock.mock.calls.at(-1)![0]).toContain('/GetComparison?repositoryId=2&workspaceId=1&sha=' + sha); await api.getComparison(2, 0, sha);
+  await api.getPatch(2, 1, sha, true, 'src/a b.cs', controller.signal); expect(fetchMock.mock.calls.at(-1)![0]).toContain('local=true&path=src%2Fa+b.cs'); await api.getPatch(2, 0, sha, false, '');
 });

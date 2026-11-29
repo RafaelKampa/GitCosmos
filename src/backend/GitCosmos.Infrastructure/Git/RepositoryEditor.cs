@@ -47,7 +47,10 @@ public class RepositoryEditor(IBoundedGitProcessRunner reader, IGitMutationRunne
         var snapshot = await changes.ReadAsync(path, cancellationToken);
         var head = await HeadAsync(path, cancellationToken);
         var gitDir = (await ReadAsync(path, ["rev-parse", "--absolute-git-dir"], cancellationToken)).Trim();
-        if (new[] { "MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "rebase-merge", "rebase-apply", "BISECT_LOG" }.Any(name => Path.Exists(Path.Combine(gitDir, name))))
+        var amendMarker = new FileInfo(Path.Combine(gitDir, "rebase-merge", "amend"));
+        var editingRebase = amendMarker.Exists && amendMarker.LinkTarget is null && amendMarker.Length <= 256 && (await File.ReadAllTextAsync(amendMarker.FullName, cancellationToken)).Trim() == head;
+        if (new[] { "MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "rebase-apply", "BISECT_LOG" }.Any(name => Path.Exists(Path.Combine(gitDir, name)))
+            || Path.Exists(Path.Combine(gitDir, "rebase-merge")) && (!editingRebase || request.Push || request.Operation == "commit" && !request.Amend))
             throw new ConflictAppException(LocalizedText.Get("edit.in_progress"));
         if (snapshot.Files.Any(file => file.IsConflicted)) throw new ConflictAppException(LocalizedText.Get("edit.conflicts"));
         var staged = snapshot.Files.Where(file => file.IndexStatus != ".").ToArray();
@@ -70,7 +73,7 @@ public class RepositoryEditor(IBoundedGitProcessRunner reader, IGitMutationRunne
         var published = false;
         if (request.Operation == "commit")
         {
-            if (snapshot.Status.IsDetached || request.Amend && head.Length == 0) throw new ValidationAppException(LocalizedText.Get("edit.branch"));
+            if (snapshot.Status.IsDetached && !editingRebase || request.Amend && head.Length == 0) throw new ValidationAppException(LocalizedText.Get("edit.branch"));
             await ReadAsync(path, ["var", "GIT_AUTHOR_IDENT"], cancellationToken);
             await ReadAsync(path, ["var", "GIT_COMMITTER_IDENT"], cancellationToken);
             if (request.Amend)
@@ -86,7 +89,7 @@ public class RepositoryEditor(IBoundedGitProcessRunner reader, IGitMutationRunne
             }
         }
         var index = await ReadAsync(path, ["ls-files", "--stage", "-z"], cancellationToken);
-        var state = JsonSerializer.Serialize(new { Path = path, Request = request, Head = head, snapshot.Status, snapshot.Files, Index = index, Published = published, Remote = remote, RemoteRef = remoteRef, RemoteUrls = remoteUrls });
+        var state = JsonSerializer.Serialize(new { Path = path, Request = request, Head = head, snapshot.Status, snapshot.Files, Index = index, Published = published, Remote = remote, RemoteRef = remoteRef, RemoteUrls = remoteUrls, EditingRebase = editingRebase });
         var token = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(state)));
         return new(new(token, request.Operation, paths, selected.Length, head, request.Amend, published, destination), remote, remoteRef, remoteUrls);
     }

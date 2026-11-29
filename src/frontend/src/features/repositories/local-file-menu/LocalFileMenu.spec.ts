@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import LocalFileMenu from './LocalFileMenu.vue';
+import StashSaveDialog from '../stash-save-dialog/StashSaveDialog.vue';
 import { LocalFilesApiService } from '../../../core/repositories/local-files-api.service';
 import { RepositoryLinesApiService } from '../../../core/repositories/repository-lines-api.service';
 import { ApiError } from '../../../core/api/api-error';
@@ -15,7 +16,7 @@ const selection = { ids: [3, 4], start: 8, end: 9, text: 'selected text', x: 10,
 const ok = <T,>(result: T | null) => ({ success: true, result, errors: [], messages: [] }); let wrapper: VueWrapper | undefined;
 beforeEach(() => { localStorage.clear(); setActivePinia(createPinia()); }); afterEach(() => { wrapper?.unmount(); wrapper = undefined; vi.unstubAllGlobals(); vi.useRealTimers(); });
 function mock() { return { read: vi.spyOn(LocalFilesApiService.prototype, 'read').mockResolvedValue(ok(info)), prepare: vi.spyOn(LocalFilesApiService.prototype, 'prepare').mockResolvedValue(ok({ token: 'review', action: 'discard', paths: context.paths, preview: 'folder/a.cs\nb.cs' })), execute: vi.spyOn(LocalFilesApiService.prototype, 'execute').mockResolvedValue(ok(true)), desktop: vi.spyOn(LocalFilesApiService.prototype, 'desktop').mockResolvedValue(ok(true)), patch: vi.spyOn(RepositoryLinesApiService.prototype, 'prepare').mockResolvedValue(ok({ token: 'snapshot', path: context.path, area: 'working', lineCount: 2, result: 'new', removesEntry: false, patch: 'selected patch' })) }; }
-function render(text = false, staged = false) { wrapper = mount(LocalFileMenu, { props: { repositoryId: 2, workspaceId: 1, context: { ...context, area: staged ? 'staged' : 'working' }, untracked: true, ...(text ? { selection, snapshotToken: 'snapshot' } : {}) }, attachTo: document.body, global: { stubs: { Teleport: true, Dialog: { name: 'Dialog', template: '<div class="dialog"><slot /></div>' } } } }); return wrapper; }
+function render(text = false, staged = false) { wrapper = mount(LocalFileMenu, { props: { repositoryId: 2, workspaceId: 1, context: { ...context, area: staged ? 'staged' : 'working' }, untracked: true, ...(text ? { selection, snapshotToken: 'snapshot' } : {}) }, attachTo: document.body, global: { stubs: { StashSaveDialog: true, Teleport: true, Dialog: { name: 'Dialog', template: '<div class="dialog"><slot /></div>' } } } }); return wrapper; }
 async function pick(page: VueWrapper, label: string) { const button = page.findAll('[role="menuitem"]').find(item => item.text().startsWith(label)); expect(button, label).toBeDefined(); await button!.trigger('click'); await flushPromises(); }
 it.each([false, true])('offers Stage/Unstage and all-files actions on the correct side (staged=%s)', async staged => {
   const api = mock(); const page = render(false, staged); await flushPromises(); expect(page.find('[role="menu"]').exists()).toBe(true); expect(page.findAll('details')).toHaveLength(staged ? 1 : 2);
@@ -29,10 +30,16 @@ it.each(['Abrir', 'Explorador', 'VS Code'])('dispatches native file action %s wi
   const target = label === 'Explorador' ? page.findAll('[role="menuitem"]').find(item => item.text().includes('Explorador'))!.text() : label;
   await pick(page, target); expect(api.desktop).toHaveBeenCalledWith(expect.objectContaining({ repositoryId: 2, workspaceId: 1, paths: [context.path], action: label === 'Abrir' ? 'open' : label === 'VS Code' ? 'diff' : 'reveal' }), expect.any(AbortSignal));
 });
-it.each(['Descartar', 'Stash', 'Este arquivo', 'Arquivos com a mesma extensão', 'Esta pasta'])('reviews %s and only executes after confirming', async label => {
+it.each(['Descartar', 'Este arquivo', 'Arquivos com a mesma extensão', 'Esta pasta'])('reviews %s and only executes after confirming', async label => {
   const api = mock(); const action = label === 'Descartar' ? 'discard' : label === 'Stash' ? 'stash' : 'ignore'; api.prepare.mockResolvedValue(ok({ token: 'review', action, paths: context.paths, preview: 'reviewed paths' }));
   const page = render(); await flushPromises(); await pick(page, label); expect(api.execute).not.toHaveBeenCalled(); expect(page.get('.dialog').text()).toContain('reviewed paths');
-  await page.get('.local-confirm').trigger('click'); await flushPromises(); expect(api.execute).toHaveBeenCalledWith(expect.objectContaining({ action, paths: context.paths, token: 'review' }), expect.any(AbortSignal)); expect(page.emitted('changed')).toHaveLength(1);
+  expect(page.get('.local-confirm').text()).toBe(action === 'discard' ? 'Descartar' : 'Ignorar'); await page.get('.local-confirm').trigger('click'); await flushPromises(); expect(api.execute).toHaveBeenCalledWith(expect.objectContaining({ action, paths: context.paths, token: 'review' }), expect.any(AbortSignal)); expect(page.emitted('changed')).toHaveLength(1);
+});
+it.each(['saved', 'close', 'uncertain'] as const)('opens a scoped stash picker and handles %s without a generic confirmation', async event => {
+  const api = mock(); const page = render(); await flushPromises(); await page.setProps({ disabled: true }); await pick(page, 'Stash'); expect(page.findComponent(StashSaveDialog).exists()).toBe(false);
+  await page.setProps({ disabled: false }); await pick(page, 'Stash'); const dialog = page.getComponent(StashSaveDialog); expect(dialog.props()).toMatchObject({ repositoryId: 2, workspaceId: 1, initialPaths: context.paths, area: 'working' }); expect(api.prepare).not.toHaveBeenCalled(); expect(page.emitted('busy')!.at(-1)).toEqual([true]);
+  dialog.vm.$emit('busy', true); dialog.vm.$emit('close'); await flushPromises(); expect(page.findComponent(StashSaveDialog).exists()).toBe(true); dialog.vm.$emit('busy', false); dialog.vm.$emit(event); await flushPromises();
+  if (event === 'saved') { expect(page.emitted('changed')).toHaveLength(1); expect(page.emitted('close')).toBeDefined(); } else expect(page.emitted(event)).toBeDefined();
 });
 it.each(['Histórico', 'Blame'])('reads %s and allows navigating to the selected commit', async label => {
   const api = mock(); const page = render(); await flushPromises(); await pick(page, label); expect(api.read).toHaveBeenLastCalledWith(expect.objectContaining({ action: label === 'Blame' ? 'blame' : 'history' }), expect.any(AbortSignal)); expect(page.find('.dialog').exists()).toBe(true);

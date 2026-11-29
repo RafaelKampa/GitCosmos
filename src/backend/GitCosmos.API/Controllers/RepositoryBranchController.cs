@@ -13,6 +13,31 @@ namespace GitCosmos.API.Controllers;
 [ProducesResponseType(StatusCodes.Status409Conflict)]
 public class RepositoryBranchController(IRepositoryBranchService service) : ControllerBase
 {
+    [HttpGet(Name = "RepositoryBranch_GetCommitContext")]
+    [Route("GetCommitContext")]
+    [ProducesResponseType<CustomResponse<CommitActionContext>>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetCommitContext([FromQuery] CommitActionQuery request, CancellationToken cancellationToken)
+    { var response = await service.GetCommitContextAsync(request, cancellationToken); if (!response.Success) return BadRequest(response); return Ok(response); }
+    [HttpGet(Name = "RepositoryBranch_GetPatch")]
+    [Route("GetPatch")]
+    [ProducesResponseType<CustomResponse<string>>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetPatch([FromQuery] CommitActionQuery request, CancellationToken cancellationToken)
+    { var response = await service.GetPatchAsync(request, cancellationToken); if (!response.Success) return BadRequest(response); return Ok(response); }
+    [HttpGet(Name = "RepositoryBranch_GetComparison")]
+    [Route("GetComparison")]
+    [ProducesResponseType<CustomResponse<IReadOnlyList<GitCommitFile>>>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetComparison([FromQuery] CommitActionQuery request, CancellationToken cancellationToken)
+    { var response = await service.GetComparisonAsync(request, cancellationToken); if (!response.Success) return BadRequest(response); return Ok(response); }
+    [HttpGet(Name = "RepositoryBranch_GetSidebar")]
+    [Route("GetSidebar")]
+    [EndpointSummary("Read locally available reference dates, tags and configured submodule paths without fetching")]
+    [ProducesResponseType<CustomResponse<SidebarResources>>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetSidebar([FromQuery] RepositoryBranchQuery request, CancellationToken cancellationToken)
+    {
+        var response = await service.GetSidebarAsync(request, cancellationToken);
+        if (!response.Success) return BadRequest(response);
+        return Ok(response);
+    }
     [HttpGet(Name = "RepositoryBranch_GetResources")]
     [Route("GetResources")]
     [EndpointSummary("Read configured remotes, remote tracking branches and pending merge/rebase state without fetching")]

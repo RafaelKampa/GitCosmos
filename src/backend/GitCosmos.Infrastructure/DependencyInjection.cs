@@ -24,6 +24,8 @@ public static class DependencyInjection
             .AddScoped<IRepositoryConflicts, RepositoryConflicts>()
             .AddScoped<IRepositoryLineEditor, RepositoryLineEditor>()
             .AddScoped<ILocalFiles, LocalFiles>()
+            .AddScoped<IRepositoryStashReader, RepositoryStashReader>()
+            .AddScoped<IRepositoryConsole, RepositoryConsole>()
             .AddSingleton<IWorkingFileEditors, WorkingFileEditors>()
             .AddSingleton<IGitBlobReader>(_ => new GitBlobReader("git", TimeSpan.FromSeconds(10)))
             .AddSingleton<ICommitFileDesktop, CommitFileDesktop>()
@@ -35,6 +37,7 @@ public static class DependencyInjection
             .AddSingleton<IWindowsFolderDialogFactory, WindowsFolderDialogFactory>()
             .AddSingleton<ILocalFolderPicker, WindowsFolderPicker>()
             .AddSingleton<IChildFolderReader, ChildFolderReader>()
+            .AddSingleton<IRepositoryChangeMonitor, RepositoryChangeMonitor>()
             .AddSingleton<IGitCloneRunner, GitCloneRunner>()
             .AddScoped<IRepositoryCloner, RepositoryCloner>();
 }

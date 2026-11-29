@@ -9,6 +9,7 @@ import LineStaging from '../line-staging/LineStaging.vue';
 import LocalFileMenu from '../local-file-menu/LocalFileMenu.vue';
 import { RepositoryLinesApiService } from '../../../core/repositories/repository-lines-api.service';
 import RepositoryHistory from '../repository-history/RepositoryHistory.vue';
+import RepositoryToolbar from '../repository-toolbar/RepositoryToolbar.vue';
 import RepositoryCommitForm from '../repository-commit-form/RepositoryCommitForm.vue';
 import ConflictResolver from '../conflict-resolver/ConflictResolver.vue';
 import RepositoryRecovery from '../repository-recovery/RepositoryRecovery.vue';
@@ -35,22 +36,74 @@ function deferred<T>() {
 
 describe('repository details', () => {
   let wrapper: VueWrapper | undefined;
-  beforeEach(() => { localStorage.clear(); setActivePinia(createPinia()); vi.spyOn(RepositoryLinesApiService.prototype, 'read').mockImplementation(async file => ({ success: true, errors: [], messages: [], result: { diff: { path: file.path, area: file.area, kind: 'text', patch: patch.result!.patch }, token: 'snapshot', canSelect: true, reason: '' } })); });
+  beforeEach(() => { localStorage.clear(); setActivePinia(createPinia()); useExplorerPreferences().repositoryTabs[2] = 'changes'; vi.spyOn(RepositoryLinesApiService.prototype, 'read').mockImplementation(async file => ({ success: true, errors: [], messages: [], result: { diff: { path: file.path, area: file.area, kind: 'text', patch: patch.result!.patch }, token: 'snapshot', canSelect: true, reason: '' } })); });
   afterEach(() => { wrapper?.unmount(); wrapper = undefined; vi.unstubAllGlobals(); });
   function render() {
     wrapper = mount(RepositoryDetails, { props: { workspaceId: 1, repositoryId: 2 }, global: { plugins: [PrimeVue], stubs: {
       RouterLink: { props: ['to'], template: '<a :href="to"><slot /></a>' },
       Button: { props: ['label', 'disabled'], template: '<button :disabled="disabled">{{ label }}</button>' },
       RepositoryHistory: true,
+      RepositoryToolbar: { name: 'RepositoryToolbar', props: ['repositoryId', 'workspaceId', 'disabled'], template: '<button :disabled="disabled" />' },
       RepositoryRecovery: true,
       ConflictResolver: true,
       LocalFileMenu: true,
     } } });
     return wrapper;
   }
+
+  it('preserves the mounted commit draft after a manual fetch refresh and locks editing while the toolbar is busy', async () => {
+    vi.spyOn(RepositoryChangesApiService.prototype, 'getChanges').mockResolvedValue(changes); const page = render(); await flushPromises(); const form = page.getComponent(RepositoryCommitForm); const element = form.get('form').element; await form.get('input:not([type="checkbox"])').setValue('Keep draft');
+    page.getComponent(RepositoryToolbar).vm.$emit('busy', true); await flushPromises(); expect(page.getComponent(FileChangesList).props('disabled')).toBe(true); page.getComponent(RepositoryToolbar).vm.$emit('busy', false); useExplorerPreferences().resourceVersions[2] = 1; await flushPromises();
+    expect(page.getComponent(RepositoryCommitForm).get('form').element).toBe(element); expect(form.get<HTMLInputElement>('input:not([type="checkbox"])').element.value).toBe('Keep draft');
+  });
+  it.each([true, false])('reloads resource metadata during an initial load or after an unavailable snapshot (loading=%s)', async loading => {
+    const pending = deferred<typeof changes>(); const api = vi.spyOn(RepositoryChangesApiService.prototype, 'getChanges'); if (loading) api.mockReturnValueOnce(pending.promise); else api.mockRejectedValueOnce(new Error('private')); api.mockResolvedValue(changes);
+    const page = render(); await flushPromises(); useExplorerPreferences().resourceVersions[2] = 1; await flushPromises(); expect(page.get('h1').text()).toBe('Repo'); if (loading) { pending.resolve(changes); await flushPromises(); }
+  });
   async function select(page: VueWrapper, selection = selected) {
     page.getComponent(FileChangesList).vm.$emit('select', selection); await flushPromises();
   }
+  it('refreshes the local file list without replacing the commit draft or current diff selection', async () => {
+    const api = vi.spyOn(RepositoryChangesApiService.prototype, 'getChanges').mockResolvedValue(changes); vi.spyOn(RepositoryChangesApiService.prototype, 'getDiff').mockResolvedValue(patch); const page = render(); await flushPromises(); await select(page); const form = page.getComponent(RepositoryCommitForm); await form.get('input:not([type=checkbox])').setValue('Keep draft');
+    useExplorerStore().localVersions[2] = 1; await flushPromises(); expect(api).toHaveBeenCalledTimes(2); expect(page.getComponent(FileChangesList).props('selected')).toEqual(selected); expect(form.get<HTMLInputElement>('input:not([type=checkbox])').element.value).toBe('Keep draft');
+    api.mockResolvedValueOnce({ ...changes, result: { ...changes.result!, files: [] } }); useExplorerStore().localVersions[2] = 2; await flushPromises(); expect(page.getComponent(FileChangesList).props('selected')).toBeNull();
+  });
+  it('keeps the same list, diff and selected lines when the periodic check finds no actual change', async () => {
+    vi.spyOn(RepositoryChangesApiService.prototype, 'getChanges').mockResolvedValue(changes); const readDiff = vi.spyOn(RepositoryChangesApiService.prototype, 'getDiff').mockResolvedValue(patch); const page = render(); await flushPromises(); await select(page); const files = page.getComponent(FileChangesList).props('files'); const diff = page.getComponent(LineStaging).props('diff'); const staging = page.getComponent(LineStaging).vm.$; const read = vi.mocked(RepositoryLinesApiService.prototype.read); const previousReads = read.mock.calls.length;
+    useExplorerStore().localVersions[2] = 1; await flushPromises(); expect(page.getComponent(FileChangesList).props('files')).toBe(files); expect(page.getComponent(LineStaging).props('diff')).toBe(diff); expect(page.getComponent(LineStaging).vm.$).toBe(staging); expect(read.mock.calls.length).toBe(previousReads); expect(readDiff).toHaveBeenCalledTimes(2);
+  });
+  it('updates a genuinely edited diff even when the number and paths of changed files stay identical', async () => {
+    vi.spyOn(RepositoryChangesApiService.prototype, 'getChanges').mockResolvedValue(changes); const api = vi.spyOn(RepositoryChangesApiService.prototype, 'getDiff').mockResolvedValue(patch); const page = render(); await flushPromises(); await select(page); api.mockResolvedValueOnce({ ...patch, result: { ...patch.result!, patch: '@@ -1 +1 @@\n-old\n+changed again' } }); useExplorerStore().localVersions[2] = 1; await flushPromises(); expect(page.getComponent(LineStaging).props('diff').patch).toContain('changed again'); expect(page.getComponent(FileChangesList).props('selected')).toEqual(selected);
+  });
+  it.each([true, false])('discards a background diff for a file that is no longer selected (failure=%s)', async failed => {
+    vi.spyOn(RepositoryChangesApiService.prototype, 'getChanges').mockResolvedValue(changes); const api = vi.spyOn(RepositoryChangesApiService.prototype, 'getDiff').mockResolvedValue(patch); const page = render(); await flushPromises(); await select(page); const pending = deferred<typeof patch>(); api.mockReturnValueOnce(pending.promise); useExplorerStore().localVersions[2] = 1; await flushPromises(); await select(page, { path: 'another.cs', area: 'working' }); if (failed) pending.reject(new Error('old')); else pending.resolve({ ...patch, result: { ...patch.result!, patch: 'obsolete' } }); await flushPromises(); expect(page.getComponent(FileChangesList).props('selected')?.path).toBe('another.cs'); expect(page.getComponent(LineStaging).props('diff').patch).not.toBe('obsolete');
+  });
+  it.each([new ApiError('Diff unavailable'), new Error('private'), null])('preserves the current diff when its background read fails: %s', async cause => {
+    vi.spyOn(RepositoryChangesApiService.prototype, 'getChanges').mockResolvedValue(changes); const api = vi.spyOn(RepositoryChangesApiService.prototype, 'getDiff').mockResolvedValue(patch); const page = render(); await flushPromises(); await select(page); const before = page.getComponent(LineStaging).props('diff'); if (cause) api.mockRejectedValueOnce(cause); else api.mockResolvedValueOnce({ ...patch, result: null }); useExplorerStore().localVersions[2] = 1; await flushPromises(); expect(page.getComponent(LineStaging).props('diff')).toBe(before); expect(page.get('[role=alert]').text()).not.toContain('private');
+  });
+  it('defers file checks while a file context menu is open and applies pending checks on close', async () => {
+    const api = vi.spyOn(RepositoryChangesApiService.prototype, 'getChanges').mockResolvedValue(changes); const page = render(); await flushPromises(); page.getComponent(FileChangesList).vm.$emit('context', { path: 'file.txt', area: 'working', paths: ['file.txt'], all: ['file.txt'], x: 1, y: 2 }); await flushPromises(); useExplorerStore().localVersions[2] = 1; await flushPromises(); expect(api).toHaveBeenCalledTimes(1); page.getComponent(LocalFileMenu).vm.$emit('close'); await flushPromises(); expect(api).toHaveBeenCalledTimes(2);
+  });
+  it('defers applying a file list if an operation starts while the read is pending', async () => {
+    const api = vi.spyOn(RepositoryChangesApiService.prototype, 'getChanges').mockResolvedValue(changes); const page = render(); await flushPromises(); const pending = deferred<typeof changes>(); api.mockReturnValueOnce(pending.promise); useExplorerStore().localVersions[2] = 1; await flushPromises(); page.getComponent(RepositoryToolbar).vm.$emit('busy', true); pending.resolve({ ...changes, result: { ...changes.result!, files: [] } }); await flushPromises(); expect(page.getComponent(FileChangesList).props('files')).toHaveLength(1); page.getComponent(RepositoryToolbar).vm.$emit('busy', false); await flushPromises(); expect(api).toHaveBeenCalledTimes(3);
+  });
+  it('defers applying a diff if an operation starts while the read is pending', async () => {
+    vi.spyOn(RepositoryChangesApiService.prototype, 'getChanges').mockResolvedValue(changes); const api = vi.spyOn(RepositoryChangesApiService.prototype, 'getDiff').mockResolvedValue(patch); const page = render(); await flushPromises(); await select(page); const pending = deferred<typeof patch>(); api.mockReturnValueOnce(pending.promise); useExplorerStore().localVersions[2] = 1; await flushPromises(); page.getComponent(RepositoryToolbar).vm.$emit('busy', true); pending.resolve({ ...patch, result: { ...patch.result!, patch: 'obsolete' } }); await flushPromises(); expect(page.getComponent(LineStaging).props('diff').patch).not.toBe('obsolete'); page.getComponent(RepositoryToolbar).vm.$emit('busy', false); await flushPromises(); expect(api.mock.calls.length).toBeGreaterThan(2);
+  });
+  it.each([new ApiError('Localized'), new Error('private'), null])('preserves local files when a watcher refresh fails: %s', async cause => {
+    const api = vi.spyOn(RepositoryChangesApiService.prototype, 'getChanges').mockResolvedValue(changes); const page = render(); await flushPromises(); if (cause) api.mockRejectedValueOnce(cause); else api.mockResolvedValueOnce({ ...changes, result: null }); useExplorerStore().localVersions[2] = 1; await flushPromises(); expect(page.get('h1').text()).toBe('Repo'); expect(page.get('[role=alert]').text()).not.toContain('private');
+  });
+  it('defers local notifications until a mutation finishes and ignores an old scoped refresh', async () => {
+    const api = vi.spyOn(RepositoryChangesApiService.prototype, 'getChanges').mockResolvedValue(changes); const page = render(); await flushPromises(); page.getComponent(RepositoryToolbar).vm.$emit('busy', true); useExplorerStore().localVersions[2] = 1; await flushPromises(); expect(api).toHaveBeenCalledTimes(1); page.getComponent(RepositoryToolbar).vm.$emit('busy', false); await flushPromises(); expect(api).toHaveBeenCalledTimes(2);
+    const pending = deferred<typeof changes>(); api.mockReturnValueOnce(pending.promise); useExplorerStore().localVersions[2] = 2; await flushPromises(); const signal = api.mock.calls.at(-1)![2]!; await page.setProps({ repositoryId: 3 }); pending.resolve(changes); await flushPromises(); expect(signal.aborted).toBe(true);
+  });
+  it.each([true, false])('defers notifications during loading or an unavailable snapshot (loading=%s)', async loading => {
+    const pending = deferred<typeof changes>(); const api = vi.spyOn(RepositoryChangesApiService.prototype, 'getChanges'); if (loading) api.mockReturnValueOnce(pending.promise); else api.mockRejectedValueOnce(new Error('unavailable')); api.mockResolvedValue(changes); const page = render(); await flushPromises(); useExplorerStore().localVersions[2] = 1; await flushPromises(); expect(api).toHaveBeenCalledTimes(1);
+    if (loading) pending.resolve(changes); else await page.get('.page-error-retry').trigger('click'); await flushPromises(); expect(page.get('h1').text()).toBe('Repo'); expect(api.mock.calls.length).toBeGreaterThan(1);
+  });
+  it('ignores a failed old background refresh after leaving the repository', async () => {
+    const api = vi.spyOn(RepositoryChangesApiService.prototype, 'getChanges').mockResolvedValue(changes); const page = render(); await flushPromises(); const pending = deferred<typeof changes>(); api.mockReturnValueOnce(pending.promise); useExplorerStore().localVersions[2] = 1; await flushPromises(); page.unmount(); wrapper = undefined; pending.reject(new Error('late')); await flushPromises(); expect(api.mock.calls.at(-1)![2]!.aborted).toBe(true);
+  });
 
   it('keeps headings, metrics and navigation visible and preserves history when changing language', async () => {
     vi.spyOn(RepositoryChangesApiService.prototype, 'getChanges').mockResolvedValue(changes);
@@ -58,26 +111,27 @@ describe('repository details', () => {
     expect(page.get('h1').text()).toBe('Repo');
     expect(page.get('.repository-path').text()).toBe('C:/repo');
     expect(page.findAll('.repository-metrics .metric-tile')).toHaveLength(3);
-    expect(page.findAll('.bulk-actions button').map(button => button.text())).toEqual(['Fetch', 'Pull', 'Push']);
+    expect(page.getComponent(RepositoryToolbar).props()).toMatchObject({ repositoryId: 2, workspaceId: 1, disabled: false });
     expect(page.get('.repository-tabs button[aria-pressed="true"]').text()).toBe('Alterações locais');
-    await page.findAll('.repository-tabs button')[1]!.trigger('click'); await flushPromises();
-    expect(page.findAll('.repository-tabs button').map(button => button.text())).toEqual(['Alterações locais', 'Histórico']);
+    await page.findAll('.repository-tabs button')[0]!.trigger('click'); await flushPromises();
+    expect(page.findAll('.repository-tabs button').map(button => button.text())).toEqual(['Histórico', 'Alterações locais']);
     expect(page.find('.repository-metrics').exists()).toBe(true);
     expect(page.getComponent(RepositoryHistory).props()).toEqual({ workspaceId: 1, repositoryId: 2 });
     expect(page.findComponent(FileChangesList).exists()).toBe(false);
     useLanguageStore().setLanguage('en'); await flushPromises(); expect(page.get('.repository-tabs button[aria-pressed="true"]').text()).toBe('History');
     await page.setProps({ repositoryId: 3, workspaceId: 0 }); await flushPromises();
-    expect(page.get('a').attributes('href')).toBe('/repositories'); expect(page.get('.repository-tabs button[aria-pressed="true"]').text()).toBe('Local changes');
+    expect(page.get('a').attributes('href')).toBe('/repositories'); expect(page.get('.repository-tabs button[aria-pressed="true"]').text()).toBe('History');
+    expect(page.getComponent(RepositoryToolbar).props()).toMatchObject({ repositoryId: 3, workspaceId: 0, disabled: false });
     await page.findAll('.repository-tabs button')[1]!.trigger('click'); await flushPromises();
-    await page.findAll('.repository-tabs button')[0]!.trigger('click'); await flushPromises();
     expect(page.findComponent(FileChangesList).exists()).toBe(true);
   });
 
-  it.each(['branches', 'remotes', 'invalid'])('falls back to local changes for the old tab value %s', async value => {
-    useExplorerPreferences().repositoryTabs[2] = value;
+  it.each([undefined, 'branches', 'remotes', 'invalid'])('defaults to history for an unset or old tab value %s', async value => {
+    if (value === undefined) delete useExplorerPreferences().repositoryTabs[2]; else useExplorerPreferences().repositoryTabs[2] = value;
     vi.spyOn(RepositoryChangesApiService.prototype, 'getChanges').mockResolvedValue(changes);
     const page = render(); await flushPromises();
-    expect(page.get('.repository-tabs button[aria-pressed="true"]').text()).toBe('Alterações locais');
+    expect(page.get('.repository-tabs button[aria-pressed="true"]').text()).toBe('Histórico');
+    expect(page.findComponent(RepositoryHistory).exists()).toBe(true); expect(page.findComponent(FileChangesList).exists()).toBe(false);
     expect(page.find('.empty-panel').exists()).toBe(false);
   });
 
@@ -138,7 +192,7 @@ describe('repository details', () => {
     expect(diff).toHaveBeenLastCalledWith(1, 2, { path: 'file.txt', area: 'staged' }, expect.any(AbortSignal));
     expect(page.get('.file-diff-heading').text()).toContain('Preparadas');
     expect(page.getComponent(DiffViewer).props('diff')).toEqual(patch.result);
-    await page.get('.repository-heading button').trigger('click'); await flushPromises();
+    useExplorerPreferences().resourceVersions[2] = 1; await flushPromises();
     expect(list).toHaveBeenCalledTimes(2); expect(page.findComponent(DiffViewer).exists()).toBe(false);
   });
 
@@ -195,7 +249,7 @@ describe('repository details', () => {
     api.mockResolvedValue(changes);
     const page = render(); await flushPromises();
     expect(page.get('[role="alert"]').text()).toBe(cause instanceof ApiError ? cause.message : 'Não foi possível consultar as alterações do repositório.');
-    await page.get('.repository-heading button').trigger('click'); await flushPromises();
+    await page.get('.page-error-retry').trigger('click'); await flushPromises();
     expect(page.find('[role="alert"]').exists()).toBe(false);
   });
 

@@ -7,6 +7,7 @@ import { RepositoryLinesApiService } from '../../../core/repositories/repository
 import { useLanguageStore } from '../../../core/i18n/language.store';
 import { useExplorerPreferences } from '../../../core/preferences/explorer-preferences.store';
 import { ApiError } from '../../../core/api/api-error';
+import StashSaveDialog from '../stash-save-dialog/StashSaveDialog.vue';
 const props = defineProps<{ repositoryId: number; workspaceId: number; context: LocalFileContext; selection?: DiffTextContext; snapshotToken?: string; disabled?: boolean; untracked?: boolean }>();
 const emit = defineEmits<{ close: []; busy: [value: boolean]; changed: []; uncertain: []; move: [value: { operation: 'stage' | 'unstage'; paths: string[] }] }>();
 const i18n = useLanguageStore(); const preferences = useExplorerPreferences();
@@ -27,6 +28,7 @@ async function task(work: () => Promise<void>) {
 }
 function download(patch: string) { const url = URL.createObjectURL(new Blob([patch], { type: 'text/plain;charset=utf-8' })); const link = document.createElement('a'); link.href = url; link.download = 'gitcosmos-changes.patch'; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); }
 async function run(action: string, option = '') {
+  if (action === 'stash') { if (!props.disabled && !busy.value && !uncertain.value) { opened.value = false; dialog.value = 'stash'; emit('busy', true); } return; }
   if (action === 'move' || action === 'all') { if (!props.disabled && !busy.value) { emit('move', { operation: props.context.area === 'staged' ? 'unstage' : 'stage', paths: action === 'all' ? props.context.all : props.context.paths }); close(); } return; }
   await task(async () => {
     const signal = controller.signal;
@@ -38,7 +40,7 @@ async function run(action: string, option = '') {
       const result = await linesApi.prepare({ file: { repositoryId: props.repositoryId, workspaceId: props.workspaceId, path: props.context.path, area: props.context.area }, lines: props.selection!.ids, token: props.snapshotToken!, exportPatch: true }, signal);
       if (signal.aborted) return; if (!result.result?.patch) throw new Error(); await navigator.clipboard.writeText(result.result.patch); if (!signal.aborted) opened.value = false; return;
     }
-    if (action === 'discard' || action === 'stash' || action === 'ignore') {
+    if (action === 'discard' || action === 'ignore') {
       const value = { ...request(action, props.context.paths), pattern: option || 'file' }; const response = await api.prepare(value, signal);
       if (signal.aborted) return; if (!response.result) throw new Error(); reviewed = value; plan.value = response.result; dialog.value = 'review'; opened.value = false; return;
     }
@@ -51,6 +53,7 @@ async function run(action: string, option = '') {
     const response = await api.desktop({ ...request(action), tool: option }, signal); if (signal.aborted) return; if (response.result !== true) throw new Error(); opened.value = false;
   });
 }
+function stashSaved() { busy.value = false; dialog.value = ''; emit('busy', false); emit('changed'); emit('close'); }
 async function confirm() {
   if (!plan.value || !reviewed) return;
   await task(async () => {
@@ -97,8 +100,9 @@ onUnmounted(() => { controller.abort(); window.removeEventListener('pointerdown'
     </template><p v-if="error" role="alert">{{ error }}</p>
   </div></Teleport>
   <p v-if="error && !opened && !dialog" role="alert">{{ error }}</p>
-  <Dialog v-if="dialog" visible modal :closable="!busy" :close-on-escape="!busy" :header="i18n.t(dialog === 'review' ? 'localReview' : dialog === 'blame' ? 'commitBlame' : dialog === 'lineHistory' ? 'localLinesHistory' : 'commitFileHistory')" class="workspace-action-dialog" @update:visible="close">
-    <template v-if="dialog === 'review'"><template v-if="plan"><p>{{ i18n.t(plan.action === 'discard' ? 'localDiscardWarning' : plan.action === 'stash' ? 'localStashWarning' : 'localIgnoreWarning') }}</p><pre>{{ plan.preview }}</pre><button class="local-confirm" :disabled="busy || uncertain" @click="confirm">{{ i18n.t('editConfirm') }}</button></template></template>
+  <StashSaveDialog v-if="dialog === 'stash'" :repository-id="repositoryId" :workspace-id="workspaceId" :initial-paths="context.paths" :area="context.area" @busy="busy = $event" @close="close" @saved="stashSaved" @uncertain="$emit('uncertain')" />
+  <Dialog v-else-if="dialog" visible modal :closable="!busy" :close-on-escape="!busy" :header="i18n.t(dialog === 'review' ? 'localReview' : dialog === 'blame' ? 'commitBlame' : dialog === 'lineHistory' ? 'localLinesHistory' : 'commitFileHistory')" class="workspace-action-dialog" @update:visible="close">
+    <template v-if="dialog === 'review'"><template v-if="plan"><p>{{ i18n.t(plan.action === 'discard' ? 'localDiscardWarning' : 'localIgnoreWarning') }}</p><pre>{{ plan.preview }}</pre><button class="local-confirm" :disabled="busy || uncertain" @click="confirm">{{ i18n.t(plan.action === 'discard' ? 'localDiscard' : 'localIgnore') }}</button></template></template>
     <table v-else-if="dialog === 'blame'" class="local-preview"><tbody><tr v-for="line in view?.blame.slice(0, 4000)" :key="line.line"><td>{{ line.line }}</td><td>{{ line.sha.slice(0, 8) }}</td><td>{{ line.author }}</td><td>{{ formatter.format(new Date(Number(line.time) * 1000)) }}</td><td><code>{{ line.text }}</code></td></tr></tbody></table>
     <template v-else><ul class="local-preview"><li v-for="commit in view?.history.slice(0, 100)" :key="commit.sha"><button @click="selectCommit(commit.sha)"><code>{{ commit.sha.slice(0, 8) }}</code> {{ commit.subject }} · {{ commit.author }}</button></li></ul><p v-if="!view?.history.length">{{ i18n.t('localNoHistory') }}</p></template>
     <p v-if="(view?.history.length ?? 0) > 100">{{ i18n.t('commitHistoryLimit') }}</p><p v-if="(view?.blame.length ?? 0) > 4000">{{ i18n.t('commitPreviewLimit') }}</p><p v-if="uncertain" role="alert">{{ i18n.t('linesUncertain') }}</p><p v-if="error" role="alert">{{ error }}</p><button :disabled="busy" @click="close">{{ i18n.t('editCancel') }}</button>

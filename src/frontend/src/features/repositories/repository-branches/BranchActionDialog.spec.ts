@@ -3,92 +3,180 @@ import { mount, flushPromises, type VueWrapper } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import Dialog from 'primevue/dialog';
 import BranchActionDialog from './BranchActionDialog.vue';
+import PushMergeDialog from './PushMergeDialog.vue';
+import RebaseCommitPreview from './RebaseCommitPreview.vue';
 import { RepositoryBranchApiService } from '../../../core/repositories/repository-branch-api.service';
+import { LocalFolderApiService } from '../../../core/file-system/local-folder-api.service';
 import { useLanguageStore } from '../../../core/i18n/language.store';
 import { ApiError } from '../../../core/api/api-error';
-import type { BranchItem, BranchOperation, BranchResources, RepositoryBranchPlan } from '../../../core/repositories/models/repository-branch.model';
+import type { BranchItem, BranchOperation, BranchResources, RepositoryBranchPlan, CommitActionContext } from '../../../core/repositories/models/repository-branch.model';
 import type { CustomResponse } from '../../../shared/models/custom-response.model';
-const branch: BranchItem = { name: 'feature', sha: 'a'.repeat(40), upstream: null, isCurrent: false, isCheckedOut: false, isRemote: false, remote: '', sourceBranch: 'feature' };
+const branch: BranchItem = { name: 'feature', sha: 'a'.repeat(40), upstream: 'refs/remotes/origin/feature', isCurrent: false, isCheckedOut: false, isRemote: false, remote: '', sourceBranch: 'feature' };
 const remoteBranch: BranchItem = { ...branch, name: 'origin/feature', isRemote: true, remote: 'origin' };
 const resources: BranchResources = { currentBranch: 'main', operationState: '', remotes: ['origin', 'backup'], branches: [{ name: 'origin/feature', remote: 'origin', branch: 'feature', sha: branch.sha }] };
-const plan: RepositoryBranchPlan = { token: 'token', operation: 'create', name: 'feature', newName: 'new', sha: branch.sha, head: 'b'.repeat(40), stateToken: 'state', currentBranch: 'main', target: 'main', targetSha: 'c'.repeat(40), commits: [{ sha: 'b'.repeat(40), subject: 'First' }, { sha: 'c'.repeat(40), subject: 'Second' }] };
+const plan: RepositoryBranchPlan = { token: 'token', operation: 'create', name: 'feature', newName: 'new', sha: branch.sha, head: 'b'.repeat(40), stateToken: 'state', currentBranch: 'main', target: 'main', commits: [{ sha: 'b'.repeat(40), subject: 'First' }, { sha: 'c'.repeat(40), subject: 'Second' }] };
 const ok = <T,>(result: T | null): CustomResponse<T> => ({ success: true, result, messages: ['Completed'], errors: [] });
 function deferred<T>() { let resolve!: (value: T) => void; let reject!: (error: Error) => void; const promise = new Promise<T>((ok, fail) => { resolve = ok; reject = fail; }); return { promise, resolve, reject }; }
 let view: VueWrapper | undefined;
 beforeEach(() => { localStorage.clear(); setActivePinia(createPinia()); });
-afterEach(() => { view?.unmount(); view = undefined; vi.unstubAllGlobals(); });
-function render(operation: BranchOperation = 'create', item = branch, options = resources) { view = mount(BranchActionDialog, { props: { repositoryId: 2, workspaceId: 1, branch: item, operation, resources: options }, global: { stubs: { Dialog: { props: ['visible', 'closable'], emits: ['update:visible'], template: '<div class="actions-dialog"><slot /></div>' } } } }); return view; }
-function mock() { return { prepare: vi.spyOn(RepositoryBranchApiService.prototype, 'prepare').mockImplementation(async request => ok({ ...plan, ...request, rewritesHistory: request.operation === 'rebase' || request.operation === 'interactiveRebase', published: request.operation === 'rebase' })), execute: vi.spyOn(RepositoryBranchApiService.prototype, 'execute').mockResolvedValue(ok('done')) }; }
-async function fill(page: VueWrapper) {
-  if (page.find('.branch-new-name').exists()) await page.get('.branch-new-name').setValue(' new ');
-  if (page.find('.branch-remote').exists()) await page.get('.branch-remote').setValue('backup');
-  if (page.find('.branch-remote-name').exists()) await page.get('.branch-remote-name').setValue('destination');
-  if (page.find('.branch-base').exists()) await page.get('.branch-base').setValue('main');
-  if (page.find('.branch-destination').exists()) await page.get('.branch-destination').setValue('C:/worktrees/new');
-  if (page.find('textarea').exists()) await page.get('textarea').setValue('Tag message');
-  if (page.find('.branch-upstream').exists()) await page.get('.branch-upstream').setValue('refs/remotes/origin/feature');
-  if (page.find('.branch-delete-confirmation').exists()) await page.get('.branch-delete-confirmation').setValue('origin/feature');
-}
-it.each(['create', 'rename', 'delete', 'checkout', 'worktree', 'fastForward', 'push', 'merge', 'rebase', 'tag', 'setUpstream', 'unsetUpstream', 'fetch', 'pull', 'continue', 'abort', 'checkoutRemote', 'deleteRemote'] as const)('reviews %s before executing its captured request and reports completion', async operation => {
-  const api = mock(); const page = render(operation, ['pull', 'checkoutRemote', 'deleteRemote'].includes(operation) ? remoteBranch : branch); await fill(page);
-  await page.get('form').trigger('submit'); await flushPromises(); expect(api.execute).not.toHaveBeenCalled();
-  expect(page.get('.branch-dialog').text()).toContain(branch.sha);
+afterEach(() => { view?.unmount(); view = undefined; vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+function render(operation: BranchOperation = 'create', item = branch, options = resources, context?: CommitActionContext) { view = mount(BranchActionDialog, { props: { repositoryId: 2, workspaceId: 1, branch: item, operation, resources: options, context }, global: { stubs: { RebaseCommitPreview: true, PushMergeDialog: true, Dialog: { props: ['visible', 'closable'], emits: ['update:visible'], template: '<div class="actions-dialog"><slot /></div>' } } } }); return view; }
+function mock() { return { prepare: vi.spyOn(RepositoryBranchApiService.prototype, 'prepare').mockImplementation(async request => ok({ ...plan, operation: request.operation, name: request.name, newName: request.newName })), execute: vi.spyOn(RepositoryBranchApiService.prototype, 'execute').mockResolvedValue(ok('done')), branches: vi.spyOn(RepositoryBranchApiService.prototype, 'getBranches').mockResolvedValue(ok({ currentBranch: 'main', hasCommits: true, isDetached: false, branches: [branch, { ...branch, name: 'main' }] })) }; }
+async function submit(page: VueWrapper) { await page.get('form').trigger('submit'); await flushPromises(); }
+it.each(['create', 'commitCreate', 'rename', 'delete', 'deleteRemote', 'worktree', 'tag', 'commitTag', 'setUpstream', 'unsetUpstream', 'rebase', 'commitRebase', 'commitCheckout', 'commitCherryPick', 'commitRevert', 'commitReset', 'commitReword', 'commitEdit', 'commitSquash', 'commitFixup', 'commitDrop', 'addSubmodule', 'stashApply', 'stashRename', 'stashDelete'] as const)('executes %s from a single form without another confirmation', async operation => {
+ const api = mock(); const page = render(operation); await flushPromises();
+ if(page.find('.branch-new-name').exists()) await page.get('.branch-new-name').setValue('new');
+ if(operation === 'addSubmodule') { await page.get('.group-url').setValue('https://example.com/repo.git'); await page.get('.group-submodule-path').setValue('libs/repo'); }
+ if(operation === 'worktree') await page.get('.branch-destination').setValue('C:/worktree');
+ const pending = deferred<CustomResponse<string>>(); api.execute.mockReturnValueOnce(pending.promise);
+ await submit(page); expect(api.execute).toHaveBeenCalledTimes(1); expect(page.find('.branch-confirm').exists()).toBe(false); expect(page.find('form').exists()).toBe(true);
+ expect(page.get('img').attributes('src')).toBe('/GitCosmos-favicon.svg');
+ pending.resolve(ok('done')); await flushPromises(); expect(page.emitted('changed')).toEqual([['Completed']]); expect(page.emitted('close')).toHaveLength(1);
+});
+it.each(['fetch','pull','checkout','checkoutRemote'] as const)('runs %s without opening a window and only shows errors when necessary', async operation => {
+ const api=mock(); const pending=deferred<CustomResponse<string>>(); api.execute.mockReturnValueOnce(pending.promise); const page=render(operation,operation==='checkoutRemote'||operation==='pull'?remoteBranch:branch); await flushPromises(); expect(page.findComponent(Dialog).exists()).toBe(false); pending.reject(new ApiError('Falha localizada')); await flushPromises(); expect(page.get('[role=alert]').text()).toBe('Falha localizada'); expect(page.find('.branch-confirm').exists()).toBe(false); expect(api.execute).toHaveBeenCalledTimes(1); await submit(page); expect(page.emitted('changed')).toHaveLength(1);
+});
+it.each(['create','commitCreate'] as const)('supports creating %s with or without checkout',async operation=>{const api=mock(); const page=render(operation); await page.get('.branch-new-name').setValue('feature/new'); await page.get('.branch-checkout-after').setValue(false); await submit(page); expect(api.execute.mock.calls[0]![0]).toMatchObject({checkoutAfterCreate:false,newName:'feature/new'});});
+it('prefills rename, restricts counterpart deletion to tracked branches and sends the explicit choice',async()=>{const api=mock(); const page=render('rename'); expect(page.get<HTMLInputElement>('.branch-new-name').element.value).toBe('feature'); page.unmount(); const second=render('delete'); await second.get('.branch-delete-remote').setValue(true); await submit(second); expect(api.execute.mock.calls[0]![0]).toMatchObject({deleteRemoteCounterpart:true}); second.unmount(); const third=render('delete',{...branch,upstream:null}); expect(third.get('.branch-delete-remote').attributes('disabled')).toBeDefined();});
+it('sends autostash only for normal rebase',async()=>{const api=mock();const page=render('rebase');await page.get('.rebase-autostash').setValue(true);await submit(page);expect(api.execute.mock.calls[0]![0]).toMatchObject({autoStash:true});});
+it.each(['interactiveRebase','commitInteractiveRebase'] as const)('loads and edits %s in the same window before executing once',async operation=>{
+ const api=mock();const page=render(operation);await flushPromises();expect(api.execute).not.toHaveBeenCalled();expect(page.find('.branch-confirm').exists()).toBe(false);
+ await page.get('.rebase-update-refs').setValue(true); await page.get('.rebase-backup').setValue(true); await page.findAll('.rebase-steps select')[1]!.setValue('fixup');
+ const buttons=page.findAll('.rebase-steps li')[0]!.findAll('button'); expect(buttons[0]!.attributes('disabled')).toBeDefined(); await buttons[1]!.trigger('click'); await page.findAll('.rebase-steps li')[1]!.findAll('button')[0]!.trigger('click');
+ await page.findAll('.rebase-commit-select')[1]!.trigger('click');expect(page.getComponent(RebaseCommitPreview).props('sha')).toBe('c'.repeat(40));
+ await submit(page);expect(api.prepare).toHaveBeenCalledTimes(2);expect(api.execute.mock.calls[0]![0]).toMatchObject({updateRefs:true,backupBranch:true,steps:[{sha:'b'.repeat(40),action:'pick'},{sha:'c'.repeat(40),action:'fixup'}]});
+});
+it('refreshes stale interactive commits without executing or silently replaying the changed plan',async()=>{const api=mock();const page=render('interactiveRebase');await flushPromises();api.prepare.mockResolvedValueOnce(ok({...plan,stateToken:'changed',commits:[{sha:branch.sha,subject:'Changed'}]}));await submit(page);expect(api.execute).not.toHaveBeenCalled();expect(page.get('[role=alert]').text()).toBeTruthy();expect(page.get('.rebase-commit-select').text()).toContain('Changed');});
+it.each([new ApiError('Localized'),new Error('private'),null])('reports unavailable interactive discovery and permits a manual retry: %s',async failure=>{const api=mock();if(failure)api.prepare.mockRejectedValueOnce(failure);else api.prepare.mockResolvedValueOnce(ok<RepositoryBranchPlan>(null));const page=render('interactiveRebase');await flushPromises();expect(page.get('[role=alert]').text()).not.toContain('private');expect(page.get('.branch-review').attributes('disabled')).toBeDefined();await page.findAll('button').find(button=>button.text()===useLanguageStore().t('diffRetry'))!.trigger('click');await flushPromises();expect(page.findAll('.rebase-commit-select')).toHaveLength(2);});
+it.each([true,false,null] as const)('reports cherry-pick preview %s without writing',async canMerge=>{const api=mock();api.prepare.mockResolvedValueOnce(ok({...plan,canMerge}));const page=render('commitCherryPick');await flushPromises();expect(page.get('.cherry-status').classes('cherry-clean')).toBe(canMerge===true);expect(api.execute).not.toHaveBeenCalled();await page.get('.cherry-commit').setValue(false);await page.get('.cherry-origin').setValue(true);await submit(page);expect(api.execute.mock.calls[0]![0]).toMatchObject({noCommit:true,appendOrigin:true});});
+it('refreshes cherry preview for mainline changes and keeps failures unknown',async()=>{const api=mock();api.prepare.mockRejectedValueOnce(new Error());const context:CommitActionContext={sha:branch.sha,head:branch.sha,currentBranch:'main',isAncestor:true,parents:[branch.sha,'b'.repeat(40)],stashReference:null};const page=render('commitCherryPick',branch,resources,context);await flushPromises();expect(page.get('.cherry-status').text()).toContain('Não foi possível');await page.get('.commit-mainline').setValue('2');await flushPromises();expect(api.prepare.mock.calls.at(-1)![0].destination).toBe('2');});
+it('configures annotated publication and recursive submodules',async()=>{const api=mock();const page=render('tag');await page.get('.branch-new-name').setValue('v1');await page.get('.tag-publish').setValue(true);await page.get('.branch-remote').setValue('backup');await submit(page);expect(api.execute.mock.calls[0]![0]).toMatchObject({annotatedTag:true,publishTag:true,remote:'backup'});page.unmount();const second=render('addSubmodule');await second.get('.group-url').setValue('https://example.com/r');await second.get('.group-submodule-path').setValue('libs/r');await second.get('.submodule-fetch-nested').setValue(true);await submit(second);expect(api.execute.mock.calls[1]![0]).toMatchObject({fetchNested:true});});
+it('blocks tag publication without a remote',async()=>{mock();const page=render('tag',branch,{...resources,remotes:[]});await page.get('.branch-new-name').setValue('v1');await page.get('.tag-publish').setValue(true);expect(page.get('.branch-review').attributes('disabled')).toBeDefined();});
+it.each(['selected','cancelled','failed','missing'] as const)('handles the native worktree folder picker: %s',async state=>{mock();const select=vi.spyOn(LocalFolderApiService.prototype,'selectFolder');if(state==='failed')select.mockRejectedValue(new ApiError('Picker failed'));else select.mockResolvedValue(ok(state==='missing'?null:{cancelled:state==='cancelled',localPath:'C:/Repos'}));const page=render('worktree');await flushPromises();await page.get('.branch-new-name').setValue('feature/new');await page.get('.folder-destination button').trigger('click');await flushPromises();expect(page.get<HTMLInputElement>('.branch-destination').element.value).toBe(state==='selected'?'C:/Repos/feature-new':'');if(state==='failed')expect(page.get('[role=alert]').text()).toBe('Picker failed');});
+it('loads worktree origins and uses the selected local branch',async()=>{const api=mock();const page=render('worktree',remoteBranch);await flushPromises();await page.get('.worktree-source').setValue('main');await page.get('.branch-new-name').setValue('new');await submit(page);expect(api.execute.mock.calls[0]![0]).toMatchObject({name:'main',newName:'new',isRemote:false});});
+it('shows discovery errors for worktrees and retains the original source',async()=>{const api=mock();api.branches.mockRejectedValueOnce(new ApiError('Branch list failed'));const page=render('worktree');await flushPromises();expect(page.get('[role=alert]').text()).toBe('Branch list failed');expect(page.get('.worktree-source').text()).toContain('feature');});
+it.each(['prepare','execute'] as const)('keeps single-form input after %s failure, never retries automatically',async target=>{const api=mock();api[target].mockRejectedValueOnce(new ApiError('Localized'));const page=render();await page.get('.branch-new-name').setValue('new');await submit(page);expect(page.get('[role=alert]').text()).toBe('Localized');expect(page.get<HTMLInputElement>('.branch-new-name').element.value).toBe('new');expect(api[target]).toHaveBeenCalledTimes(1);await submit(page);expect(page.emitted('changed')).toHaveLength(1);});
+it.each(['prepare','execute'] as const)('rejects missing %s results without false success',async target=>{const api=mock();api[target].mockResolvedValueOnce(ok(null) as never);const page=render();await page.get('.branch-new-name').setValue('new');await submit(page);expect(page.get('[role=alert]').text()).toBeTruthy();expect(page.emitted('changed')).toBeUndefined();});
+it('blocks duplicate sends and closing while writing',async()=>{const api=mock();const pending=deferred<CustomResponse<string>>();api.execute.mockReturnValueOnce(pending.promise);const page=render();await page.get('.branch-new-name').setValue('new');await submit(page);await submit(page);page.getComponent(Dialog).vm.$emit('update:visible',false);expect(page.emitted('close')).toBeUndefined();expect(api.execute).toHaveBeenCalledTimes(1);pending.resolve(ok('done'));await flushPromises();expect(page.emitted('close')).toHaveLength(1);});
+it.each(['prepare','execute','interactive','preview','branches','folder'] as const)('cancels pending %s and ignores late completions',async stage=>{const api=mock();const pending=deferred<CustomResponse<any>>();if(stage==='branches')api.branches.mockReturnValueOnce(pending.promise);else if(stage==='folder')vi.spyOn(LocalFolderApiService.prototype,'selectFolder').mockReturnValueOnce(pending.promise);else api[stage==='execute'?'execute':'prepare'].mockReturnValueOnce(pending.promise);const page=render(stage==='interactive'?'interactiveRebase':stage==='preview'?'commitCherryPick':stage==='branches'||stage==='folder'?'worktree':'create');if(stage==='prepare'||stage==='execute'){await page.get('.branch-new-name').setValue('new');await submit(page);}else if(stage==='folder'){await flushPromises();await page.get('.folder-destination button').trigger('click');}page.unmount();view=undefined;pending.resolve(ok({...plan,localPath:'C:/Repos',cancelled:false}));await flushPromises();expect(page.emitted('changed')).toBeUndefined();});
+it.each(['addRemote','updateSubmodules','fastForward','continue','abort'] as const)('retains review for the unchanged operation %s',async operation=>{const api=mock();const page=render(operation);await submit(page);expect(api.execute).not.toHaveBeenCalled();await page.get('.branch-confirm').trigger('click');await flushPromises();expect(api.execute).toHaveBeenCalledTimes(1);});
+it('opens only an external pull-request link instead of executing Git',async()=>{const api=mock();api.prepare.mockResolvedValueOnce(ok({...plan,url:'https://example.com/pr'}));const page=render('pullRequest');await submit(page);expect(page.get('a').attributes('rel')).toContain('noopener');expect(page.find('.branch-confirm').exists()).toBe(false);expect(api.execute).not.toHaveBeenCalled();});
+it.each(['push','merge'] as const)('delegates %s to its single-form implementation',async operation=>{mock();const page=render(operation);const child=page.getComponent(PushMergeDialog);child.vm.$emit('busy',true);child.vm.$emit('uncertain');child.vm.$emit('changed','Done');child.vm.$emit('close');expect(page.emitted('busy')).toEqual([[true]]);expect(page.emitted('uncertain')).toHaveLength(1);expect(page.emitted('changed')).toEqual([['Done']]);expect(page.emitted('close')).toHaveLength(1);});
+it.each(['pt-BR','es','en'] as const)('uses the selected language %s for execution',async language=>{const fetchMock=vi.fn().mockResolvedValue(new Response(JSON.stringify(ok(plan))));vi.stubGlobal('fetch',fetchMock);useLanguageStore().setLanguage(language);const page=render();await page.get('.branch-new-name').setValue('new');await submit(page);expect(fetchMock).toHaveBeenLastCalledWith('/api/RepositoryBranch/Execute',expect.objectContaining({headers:{'Accept-Language':language,'Content-Type':'application/json'}}));});
+
+it.each(['prepare','execute'] as const)('shows errors for unchanged review operations at %s without automatic retries',async stage=>{const api=mock();const page=render('addRemote');if(stage==='prepare')api.prepare.mockRejectedValueOnce(new ApiError('Failed'));await submit(page);if(stage==='execute'){api.execute.mockRejectedValueOnce(new ApiError('Failed'));await page.get('.branch-confirm').trigger('click');await flushPromises();}expect(page.get('[role=alert]').text()).toBe('Failed');expect(page.emitted('changed')).toBeUndefined();});
+it.each(['prepare','execute'] as const)('rejects an incomplete direct %s response',async stage=>{const api=mock();api[stage].mockResolvedValueOnce(ok(null) as never);const page=render('checkout');await flushPromises();expect(page.findComponent(Dialog).exists()).toBe(true);expect(page.find('[role=alert]').exists()).toBe(true);expect(page.emitted('changed')).toBeUndefined();});
+it('allows cancelling an idle form without preparing or executing Git',async()=>{const api=mock();const page=render('rename');await page.get('.branch-dialog-controls button').trigger('click');expect(page.emitted('close')).toHaveLength(1);expect(api.prepare).not.toHaveBeenCalled();expect(api.execute).not.toHaveBeenCalled();});
+it('preserves the origin when worktree branch discovery returns no data',async()=>{const api=mock();api.branches.mockResolvedValueOnce(ok(null) as never);const page=render('worktree');await flushPromises();expect(page.get('.worktree-source').text()).toBe('feature');});
+it('keeps interactive edits after a rejected execution for manual inspection',async()=>{const api=mock();const page=render('interactiveRebase');await flushPromises();await page.findAll('.rebase-steps select')[1]!.setValue('drop');api.execute.mockRejectedValueOnce(new ApiError('Rebase failed'));await submit(page);expect(page.get('[role=alert]').text()).toBe('Rebase failed');expect(page.findAll<HTMLSelectElement>('.rebase-steps select')[1]!.element.value).toBe('drop');expect(api.execute).toHaveBeenCalledTimes(1);});
+it.each(['interactiveRebase','commitCherryPick','worktree'] as const)('ignores a late failed discovery for %s',async operation=>{const api=mock();const pending=deferred<CustomResponse<RepositoryBranchPlan>>();if(operation==='worktree')api.branches.mockReturnValueOnce(pending.promise as never);else api.prepare.mockReturnValueOnce(pending.promise);const page=render(operation);page.unmount();view=undefined;pending.reject(new ApiError('late'));await flushPromises();expect(page.emitted('changed')).toBeUndefined();});
+it('retains busy state and avoids duplicate folder selection',async()=>{mock();const pending=deferred<Awaited<ReturnType<LocalFolderApiService['selectFolder']>>>();const pick=vi.spyOn(LocalFolderApiService.prototype,'selectFolder').mockReturnValueOnce(pending.promise);const page=render('worktree');await flushPromises();await page.get('.folder-destination button').trigger('click');await page.get('.folder-destination button').trigger('click');page.getComponent(Dialog).vm.$emit('update:visible',false);expect(pick).toHaveBeenCalledTimes(1);expect(page.emitted('close')).toBeUndefined();pending.resolve({success:true,result:{localPath:null,cancelled:true},messages:[],errors:[]});await flushPromises();});
+
+it('captures the remote name and URL before review and executes those exact values', async () => {
+  const api = mock(); const page = render('addRemote');
+  await page.get('.group-remote-name').setValue(' backup-two ');
+  await page.get('.group-url').setValue(' https://example.com/team/repo.git ');
+  await submit(page);
+  expect(page.get('.branch-dialog').text()).toContain('https://example.com/team/repo.git');
+  expect(api.execute).not.toHaveBeenCalled();
   await page.get('.branch-confirm').trigger('click'); await flushPromises();
-  expect(api.execute).toHaveBeenCalledWith(api.prepare.mock.calls[0]![0], 'token', expect.any(AbortSignal)); expect(page.emitted('changed')![0]).toEqual(['Completed']); expect(page.emitted('close')).toBeTruthy();
-  if (operation === 'create') expect(api.prepare.mock.calls[0]![0]).toEqual({ repositoryId: 2, workspaceId: 1, operation, name: 'feature', newName: 'new' });
-  if (operation === 'deleteRemote') expect(api.prepare.mock.calls[0]![0]).toMatchObject({ isRemote: true, confirmation: 'origin/feature' });
+  expect(api.execute).toHaveBeenCalledWith(expect.objectContaining({ operation: 'addRemote', name: 'backup-two', url: 'https://example.com/team/repo.git' }), 'token', expect.any(AbortSignal));
 });
-it('uses actual HTTP language propagation and never executes before review', async () => {
-  const minimal = { token: plan.token, operation: plan.operation, name: plan.name, newName: plan.newName, sha: plan.sha };
-  const fetchMock = vi.fn(async (url: string) => new Response(JSON.stringify(ok(url.endsWith('/Prepare') ? minimal : 'new')))); vi.stubGlobal('fetch', fetchMock); useLanguageStore().setLanguage('es');
-  const page = render(); await fill(page); await page.get('form').trigger('submit'); await flushPromises(); expect(fetchMock).toHaveBeenCalledTimes(1);
-  await page.get('.branch-confirm').trigger('click'); await flushPromises(); expect(fetchMock).toHaveBeenLastCalledWith('/api/RepositoryBranch/Execute', expect.objectContaining({ headers: { 'Accept-Language': 'es', 'Content-Type': 'application/json' } }));
+it.each([false, true])('captures the source, destination and remote of a pull request (remote=%s)', async isRemote => {
+  const api = mock(); api.prepare.mockResolvedValueOnce(ok({ ...plan, url: null }));
+  const page = render('pullRequest', isRemote ? remoteBranch : branch);
+  if (!isRemote) { await page.get('.branch-remote-name').setValue('feature/source'); await page.get('.branch-remote').setValue('backup'); }
+  await page.get('.branch-base').setValue('release'); await submit(page);
+  expect(api.prepare.mock.calls[0]![0]).toMatchObject({ baseBranch: 'release', remoteBranch: isRemote ? branch.sourceBranch : 'feature/source', remote: isRemote ? 'origin' : 'backup' });
+  expect(page.find('.branch-pr-link').exists()).toBe(false); expect(api.execute).not.toHaveBeenCalled();
 });
-it('opens a provider PR form without publishing or executing Git mutations', async () => {
-  const api = mock(); api.prepare.mockResolvedValue(ok({ ...plan, operation: 'pullRequest', url: 'https://github.com/owner/repo/compare/main...feature?expand=1' }));
-  const page = render('pullRequest', remoteBranch); await fill(page); await page.get('form').trigger('submit'); await flushPromises();
-  expect(page.get('a').attributes('target')).toBe('_blank'); expect(page.get('a').attributes('rel')).toContain('noopener'); expect(page.find('.branch-confirm').exists()).toBe(false); expect(api.execute).not.toHaveBeenCalled();
+it.each(['tag', 'commitTag', 'commitReword', 'stashRename'] as const)('sends the entered message for %s without an additional review', async operation => {
+  const api = mock(); const page = render(operation);
+  if (page.find('.branch-new-name').exists()) await page.get('.branch-new-name').setValue('v2');
+  await page.get('.commit-action-message').setValue('A specific message'); await submit(page);
+  expect(api.execute.mock.calls[0]![0]).toMatchObject({ operation, message: 'A specific message' });
+  expect(page.find('.branch-confirm').exists()).toBe(false);
 });
-it('reviews local PR fields, remote worktrees and empty remote defaults', async () => {
-  const api = mock(); const page = render('pullRequest'); await fill(page); await page.get('form').trigger('submit'); await flushPromises();
-  expect(api.prepare.mock.calls[0]![0]).toMatchObject({ remote: 'backup', remoteBranch: 'destination', baseBranch: 'main' }); page.unmount();
-  const worktree = render('worktree', remoteBranch); await fill(worktree); await worktree.get('form').trigger('submit'); await flushPromises(); expect(api.prepare.mock.calls[1]![0]).toMatchObject({ newName: 'new', destination: 'C:/worktrees/new', isRemote: true }); worktree.unmount();
-  const empty = render('push', branch, { ...resources, remotes: [], currentBranch: '' });
-  expect(empty.find('.branch-remote').exists()).toBe(true);
+it.each(['soft', 'mixed', 'hard'])('sends the explicitly selected reset mode %s and the confirmation SHA', async mode => {
+  const api = mock(); const page = render('commitReset');
+  await page.get('.commit-reset-mode').setValue(mode); await page.get('.commit-target-confirmation').setValue(branch.sha);
+  await submit(page); expect(api.execute.mock.calls[0]![0]).toMatchObject({ destination: mode, confirmation: branch.sha });
 });
-it('reorders and edits the interactive todo, revalidates its unchanged base state and executes the reviewed sequence', async () => {
-  const api = mock(); const page = render('interactiveRebase'); await page.get('form').trigger('submit'); await flushPromises();
-  await page.findAll('.rebase-steps button')[1]!.trigger('click'); await page.findAll('.rebase-steps button')[2]!.trigger('click');
-  await page.findAll('.rebase-steps select')[1]!.setValue('fixup');
-  await page.get('.branch-confirm').trigger('click'); await flushPromises();
-  expect(api.prepare).toHaveBeenCalledTimes(2); expect(api.prepare.mock.calls[1]![0].steps).toEqual([{ sha: 'b'.repeat(40), action: 'pick' }, { sha: 'c'.repeat(40), action: 'fixup' }]); expect(api.execute).toHaveBeenCalledTimes(1);
+it('sends the stash ordinal typed into its single confirmation form', async () => {
+  const api = mock(); const context: CommitActionContext = { sha: branch.sha, head: branch.sha, currentBranch: 'main', isAncestor: false, parents: [], stashReference: 'stash@{3}' };
+  const page = render('stashDelete', branch, resources, context);
+  expect(page.get('.commit-target-confirmation').attributes('placeholder')).toBe('stash@{3}');
+  await page.get('.commit-target-confirmation').setValue('stash@{3}'); await submit(page);
+  expect(api.execute.mock.calls[0]![0]).toMatchObject({ confirmation: 'stash@{3}' });
 });
-it('rejects an interactive plan whose state changed before final confirmation without executing', async () => {
-  const api = mock(); const page = render('interactiveRebase'); await page.get('form').trigger('submit'); await flushPromises();
-  api.prepare.mockResolvedValueOnce(ok({ ...plan, stateToken: 'changed' })); await page.get('.branch-confirm').trigger('click'); await flushPromises(); expect(api.execute).not.toHaveBeenCalled(); expect(page.emitted('uncertain')).toBeUndefined(); expect(page.get('[role="alert"]').text()).toBeTruthy();
+it.each(['setUpstream', 'fastForward'] as const)('sends the chosen upstream for %s and displays its resolved SHA when reviewed', async operation => {
+  const api = mock(); api.prepare.mockImplementationOnce(async request => ok({ ...plan, operation, name: request.name, target: 'refs/remotes/origin/feature', targetSha: branch.sha }));
+  const page = render(operation); await page.get('.branch-upstream').setValue('refs/remotes/origin/feature'); await submit(page);
+  if (operation === 'fastForward') { expect(page.get('.branch-dialog').text()).toContain(branch.sha); await page.get('.branch-confirm').trigger('click'); await flushPromises(); }
+  expect(api.execute.mock.calls[0]![0]).toMatchObject({ upstream: 'refs/remotes/origin/feature' });
 });
-it.each([new ApiError('Localized'), new Error('private'), null])('preserves editable fields after failed preflight or execution: %s', async error => {
-  const api = mock(); if (error) api.prepare.mockRejectedValueOnce(error); else api.prepare.mockResolvedValueOnce(ok<RepositoryBranchPlan>(null));
-  const page = render(); await fill(page); await page.get('form').trigger('submit'); await flushPromises(); expect(page.get('[role="alert"]').text()).not.toContain('private'); expect(page.get<HTMLInputElement>('input').element.value).toBe(' new ');
-  await page.get('form').trigger('submit'); await flushPromises(); if (error) api.execute.mockRejectedValueOnce(error); else api.execute.mockResolvedValueOnce(ok<string>(null));
-  await page.get('.branch-confirm').trigger('click'); await flushPromises(); expect(page.emitted('uncertain')).toBeTruthy(); expect(page.get<HTMLInputElement>('input').element.value).toBe(' new ');
+it('requires the explicit remote branch name in the remote deletion request', async () => {
+  const api = mock(); const page = render('deleteRemote', remoteBranch);
+  await page.get('.branch-delete-confirmation').setValue('origin/feature'); await submit(page);
+  expect(api.execute.mock.calls[0]![0]).toMatchObject({ name: 'origin/feature', isRemote: true, confirmation: 'origin/feature' });
 });
-it('blocks duplicate submissions and prevents closing during execution, but permits cancelling an idle review', async () => {
+it('sends the mainline selected when reverting a merge commit', async () => {
+  const api = mock(); const context: CommitActionContext = { sha: branch.sha, head: branch.sha, currentBranch: 'main', isAncestor: true, parents: [branch.sha, 'b'.repeat(40)], stashReference: null };
+  const page = render('commitRevert', branch, resources, context);
+  await page.get('.commit-mainline').setValue('2'); await submit(page);
+  expect(api.execute.mock.calls[0]![0]).toMatchObject({ operation: 'commitRevert', destination: '2' });
+});
+it('warns about published commits in the interactive editor before any mutation', async () => {
+  const api = mock(); api.prepare.mockResolvedValueOnce(ok({ ...plan, published: true }));
+  const page = render('interactiveRebase'); await flushPromises();
+  expect(page.get('.branch-warning').text()).toBe(useLanguageStore().t('branchPublishedWarning')); expect(api.execute).not.toHaveBeenCalled();
+});
+it('handles an empty interactive commit list without enabling execution', async () => {
+  const api = mock(); api.prepare.mockResolvedValueOnce(ok({ ...plan, commits: undefined }));
+  const page = render('interactiveRebase'); await flushPromises();
+  expect(page.findAll('.rebase-commit-select')).toHaveLength(0); expect(page.findComponent(RebaseCommitPreview).exists()).toBe(false);
+  expect(page.get('.branch-review').attributes('disabled')).toBeDefined(); expect(api.execute).not.toHaveBeenCalled();
+});
+it('clears a stale interactive list that no longer has replayable commits', async () => {
+  const api = mock(); const page = render('interactiveRebase'); await flushPromises();
+  api.prepare.mockResolvedValueOnce(ok({ ...plan, stateToken: 'changed', commits: undefined })); await submit(page);
+  expect(page.findAll('.rebase-commit-select')).toHaveLength(0); expect(page.findComponent(RebaseCommitPreview).exists()).toBe(false);
+  expect(page.get('[role=alert]').text()).toBe(useLanguageStore().t('branchStale')); expect(api.execute).not.toHaveBeenCalled();
+});
+it('supports a reviewed operation with no commit list or current branch', async () => {
+  const api = mock(); api.prepare.mockResolvedValueOnce(ok({ ...plan, commits: undefined, currentBranch: '', target: '', newName: '' }));
+  const page = render('addRemote', branch, { ...resources, currentBranch: '' });
+  await page.get('.group-remote-name').setValue('backup'); await page.get('.group-url').setValue('https://example.com/repo.git'); await submit(page);
+  expect(page.findAll('.rebase-commit-select')).toHaveLength(0); expect(api.execute).not.toHaveBeenCalled();
+});
+it.each([null, 'C:/Repos/'])('composes a worktree destination before a name is supplied (parent=%s)', async localPath => {
+  mock(); vi.spyOn(LocalFolderApiService.prototype, 'selectFolder').mockResolvedValueOnce(ok({ cancelled: false, localPath }));
+  const page = render('worktree'); await flushPromises(); await page.get('.folder-destination button').trigger('click'); await flushPromises();
+  expect(page.get<HTMLInputElement>('.branch-destination').element.value).toBe(localPath ? 'C:/Repos/worktree' : '');
+});
+it('uses the chosen language for the native folder picker HTTP request', async () => {
+  mock(); const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(ok({ localPath: 'C:/Repos', cancelled: false }))));
+  vi.stubGlobal('fetch', fetchMock); useLanguageStore().setLanguage('es'); const page = render('worktree'); await flushPromises();
+  await page.get('.branch-new-name').setValue('new'); await page.get('.folder-destination button').trigger('click'); await flushPromises();
+  expect(fetchMock).toHaveBeenCalledWith('/api/LocalFolder/SelectFolder', expect.objectContaining({ headers: { 'Accept-Language': 'es', 'Content-Type': 'application/json' } }));
+  expect(page.get<HTMLInputElement>('.branch-destination').element.value).toBe('C:/Repos/new');
+});
+it('rejects an incomplete confirmation response and returns to the editable remote form', async () => {
+  const api = mock(); const page = render('addRemote'); await page.get('.group-remote-name').setValue('backup'); await page.get('.group-url').setValue('https://example.com/repo.git'); await submit(page);
+  api.execute.mockResolvedValueOnce(ok<string>(null)); await page.get('.branch-confirm').trigger('click'); await flushPromises();
+  expect(page.find('[role=alert]').exists()).toBe(true); expect(page.get<HTMLInputElement>('.group-remote-name').element.value).toBe('backup');
+  expect(page.emitted('uncertain')).toHaveLength(1); expect(page.emitted('changed')).toBeUndefined();
+});
+it('blocks duplicate confirmation events before the disabled state is rendered', async () => {
   const api = mock(); const pending = deferred<CustomResponse<string>>(); api.execute.mockReturnValueOnce(pending.promise);
-  const page = render(); await fill(page); await page.get('form').trigger('submit'); await flushPromises();
-  await page.get('.branch-confirm').trigger('click'); await page.get('.branch-confirm').trigger('click'); page.getComponent(Dialog).vm.$emit('update:visible', false); await flushPromises(); expect(page.emitted('close')).toBeUndefined(); expect(api.execute).toHaveBeenCalledTimes(1);
-  pending.resolve(ok('new')); await flushPromises(); page.getComponent(Dialog).vm.$emit('update:visible', false); expect(page.emitted('close')).toBeTruthy();
+  const page = render('updateSubmodules'); await submit(page); const button = page.get('.branch-confirm').element;
+  button.dispatchEvent(new MouseEvent('click', { bubbles: true })); button.dispatchEvent(new MouseEvent('click', { bubbles: true })); await flushPromises();
+  expect(api.execute).toHaveBeenCalledTimes(1); pending.resolve(ok('done')); await flushPromises(); expect(page.emitted('changed')).toHaveLength(1);
 });
-it.each(['prepare', 'execute', 'interactive'].flatMap(stage => [false, true].map(failed => ({ stage, failed }))))('aborts pending $stage on unmount and ignores late response (failed=$failed)', async ({ stage, failed }) => {
-  const api = mock(); const preparing = deferred<CustomResponse<RepositoryBranchPlan>>(); const executing = deferred<CustomResponse<string>>(); const page = render(stage === 'interactive' ? 'interactiveRebase' : 'create'); await fill(page);
-  if (stage === 'prepare') api.prepare.mockReturnValueOnce(preparing.promise);
-  await page.get('form').trigger('submit'); await flushPromises();
-  if (stage === 'execute') api.execute.mockReturnValueOnce(executing.promise);
-  if (stage === 'interactive') api.prepare.mockReturnValueOnce(preparing.promise);
-  if (stage !== 'prepare') await page.get('.branch-confirm').trigger('click');
-  const signal = stage === 'execute' ? api.execute.mock.calls[0]![2]! : api.prepare.mock.calls.at(-1)![1]!;
-  page.unmount(); view = undefined; expect(signal.aborted).toBe(true);
-  if (stage === 'execute') { if (failed) executing.reject(new Error('late')); else executing.resolve(ok('new')); }
-  else { if (failed) preparing.reject(new Error('late')); else preparing.resolve(ok(plan)); }
-  await flushPromises(); expect(page.emitted('changed')).toBeUndefined();
+it.each([false, true])('cancels a pending confirmation and ignores its late outcome (failed=%s)', async failed => {
+  const api = mock(); const pending = deferred<CustomResponse<string>>(); api.execute.mockReturnValueOnce(pending.promise);
+  const page = render('updateSubmodules'); await submit(page); await page.get('.branch-confirm').trigger('click');
+  const signal = api.execute.mock.calls[0]![2]!; page.unmount(); view = undefined; expect(signal.aborted).toBe(true);
+  if (failed) pending.reject(new ApiError('late')); else pending.resolve(ok('done')); await flushPromises();
+  expect(page.emitted('changed')).toBeUndefined(); expect(page.emitted('uncertain')).toBeUndefined();
 });

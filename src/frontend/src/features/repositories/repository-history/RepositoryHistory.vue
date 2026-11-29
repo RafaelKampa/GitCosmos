@@ -19,6 +19,9 @@ import CommitFileMenu from '../commit-file-menu/CommitFileMenu.vue';
 import ResizeHandle from '../../../shared/components/resize-handle/ResizeHandle.vue';
 import { usePanelLayout } from '../../../core/preferences/panel-layout.store';
 import { useExplorerPreferences } from '../../../core/preferences/explorer-preferences.store';
+import { useExplorerStore } from '../../../core/catalog/explorer.store';
+import CommitContextMenu from '../commit-context-menu/CommitContextMenu.vue';
+import { sameSnapshot } from '../../../shared/utils/same-snapshot';
 
 const props = defineProps<{ workspaceId: number; repositoryId: number }>();
 const i18n = useLanguageStore();
@@ -28,6 +31,8 @@ const detailTab = ref<'commit' | 'changes' | 'tree'>('commit'); const treeFocus 
 function showTree(path: string) { treeFocus.value = path; detailTab.value = 'tree'; }
 const filters = ref(preferences.historyFilters[props.repositoryId] || { branch: '', search: '' });
 const historyList = ref<HTMLElement>(); const focusNotice = ref('');
+const commitMenu = ref<{ commit: GitCommit; x: number; y: number; apply: boolean; key: number } | null>(null); let commitMenuKey = 0;
+function openCommitMenu(commit: GitCommit, event: MouseEvent | KeyboardEvent, apply = false) { if (event instanceof KeyboardEvent && event.key !== 'ContextMenu' && !(event.key === 'F10' && event.shiftKey)) return; event.preventDefault(); event.stopPropagation(); const rect = (event.currentTarget as HTMLElement).getBoundingClientRect(); void selectCommit(commit.sha); commitMenu.value = { commit, x: event instanceof MouseEvent ? event.clientX : rect.left, y: event instanceof MouseEvent ? event.clientY : rect.bottom, apply, key: ++commitMenuKey }; }
 let pendingFocus = preferences.historyNavigation[props.repositoryId]?.sha || ''; let focusVersion = 0;
 const api = new RepositoryHistoryApiService(() => i18n.language, i18n.t);
 const accordionId = useId();
@@ -49,6 +54,7 @@ const diffLoading = ref(false); const diffError = ref('');
 let listRequest: AbortController | undefined;
 let detailsRequest: AbortController | undefined;
 let diffRequest: AbortController | undefined;
+let backgroundRequest: AbortController | undefined; let pendingBackground = false;
 function message(cause: unknown) { return cause instanceof ApiError ? cause.message : i18n.t('historyError'); }
 function clearSelection() {
   detailsRequest?.abort(); diffRequest?.abort();
@@ -57,6 +63,7 @@ function clearSelection() {
 }
 async function load(reset = true) {
   if (!reset && loading.value) return;
+  backgroundRequest?.abort(); pendingBackground = false;
   listRequest?.abort();
   if (reset) { focusVersion++; focusNotice.value = ''; pendingFocus = preferences.historyNavigation[props.repositoryId]?.sha || ''; commits.value = []; collapsedMerges.value = new Set(); snapshot.value = null; page.value = 0; hasMore.value = false; clearSelection(); }
   const current = new AbortController(); listRequest = current;
@@ -73,6 +80,38 @@ async function load(reset = true) {
     }
   } catch (cause: unknown) { if (!current.signal.aborted) error.value = message(cause); }
   finally { if (!current.signal.aborted) { loading.value = false; if (pendingFocus) { const sha = pendingFocus; pendingFocus = ''; void focusCommit(sha); } } }
+}
+async function refreshHistory() {
+  if (loading.value || commitMenu.value) { pendingBackground = true; return; }
+  pendingBackground = false; backgroundRequest?.abort(); const current = new AbortController(); backgroundRequest = current;
+  const read = (number: number, token: string | null) => filters.value.branch || filters.value.search
+    ? api.getHistory(props.workspaceId, props.repositoryId, number, token, current.signal, filters.value)
+    : api.getHistory(props.workspaceId, props.repositoryId, number, token, current.signal);
+  try {
+    const response = await read(0, null);
+    if (current.signal.aborted) return;
+    if (!response.result) throw new ApiError(i18n.t('historyError'));
+    // The backend snapshot identifies references, stash reflog and explicit filters.
+    // An unchanged snapshot never replaces rows, details or open file accordions.
+    if (response.result.snapshot === snapshot.value) { error.value = ''; return; }
+    let latest = response.result; const next = [...latest.commits]; let pages = 1;
+    while (pages < page.value && latest.hasMore) {
+      const more = await read(pages, latest.snapshot);
+      if (current.signal.aborted) return;
+      if (!more.result) throw new ApiError(i18n.t('historyError'));
+      latest = more.result; next.push(...latest.commits); pages++;
+    }
+    if (commitMenu.value) { pendingBackground = true; return; }
+    const scrollTop = historyList.value?.scrollTop;
+    if (!sameSnapshot(commits.value, next)) commits.value = next;
+    snapshot.value = latest.snapshot; hasMore.value = latest.hasMore; page.value = pages; error.value = '';
+    const selectedCommit = next.find(commit => commit.sha === selected.value);
+    if (selectedCommit && details.value) {
+      const updated = { ...details.value.commit, refs: selectedCommit.refs, subject: selectedCommit.subject, message: selectedCommit.message };
+      if (!sameSnapshot(updated, details.value.commit)) details.value = { ...details.value, commit: updated };
+    } else if (selected.value && !latest.hasMore) clearSelection();
+    await nextTick(); if (!current.signal.aborted && historyList.value && scrollTop !== undefined) historyList.value.scrollTop = scrollTop;
+  } catch (cause) { if (!current.signal.aborted) error.value = message(cause); }
 }
 async function focusCommit(sha: string) {
   if (!/^(?:[a-f\d]{40}|[a-f\d]{64})$/i.test(sha)) return;
@@ -129,22 +168,25 @@ watch([() => props.workspaceId, () => props.repositoryId, () => i18n.language], 
   if (value[0] !== old[0] || value[1] !== old[1]) filters.value = preferences.historyFilters[props.repositoryId] || { branch: '', search: '' };
   void load();
 });
-watch(() => preferences.historyNavigation[props.repositoryId], value => { if (value?.sha) { pendingFocus = value.sha; if (!loading.value) { pendingFocus = ''; void focusCommit(value.sha); } } });
-onUnmounted(() => { focusVersion++; listRequest?.abort(); clearSelection(); });
+watch(() => preferences.historyNavigation[props.repositoryId], value => { if (value?.sha) { pendingFocus = value.sha; if (value.stash) void load(); else if (!loading.value) { pendingFocus = ''; void focusCommit(value.sha); } } });
+watch(() => preferences.stashVersions[props.repositoryId], () => { void load(); });
+watch(() => preferences.resourceVersions[props.repositoryId], () => { void load(); });
+watch(() => useExplorerStore().localVersions[props.repositoryId], () => { void refreshHistory(); });
+watch([loading, commitMenu], ([busy, menu]) => { if (!busy && !menu && pendingBackground) void refreshHistory(); });
+onUnmounted(() => { focusVersion++; listRequest?.abort(); backgroundRequest?.abort(); clearSelection(); });
 </script>
 
 <template>
   <section class="repository-history" :aria-label="i18n.t('repositoryHistoryTab')">
-    <div class="history-toolbar"><p>{{ i18n.t('historyLocal') }}</p><button class="history-refresh" type="button" :disabled="loading" @click="load()">{{ i18n.t('dashboardRefresh') }}</button></div>
     <HistoryFilters :workspace-id="workspaceId" :repository-id="repositoryId" :branch="filters.branch" :search="filters.search" @apply="applyFilters" />
-    <p v-if="error" role="alert">{{ error }}</p>
+    <div v-if="error"><p role="alert">{{ error }}</p><button class="history-retry" type="button" @click="load()">{{ i18n.t('diffRetry') }}</button></div>
     <p v-if="focusNotice" role="status">{{ focusNotice }}</p>
     <p v-if="loading" role="status">{{ i18n.t('historyLoading') }}</p>
     <p v-else-if="!error && commits.length === 0" role="status">{{ i18n.t(filters.branch || filters.search ? 'historyNoMatches' : 'historyEmpty') }}</p>
     <div class="history-workbench">
       <section ref="historyList" class="history-list" :aria-label="i18n.t('historyCommits')" :style="{ '--history-graph-width': graphWidth + 'px', height: layout.sizes.historyGraph ? layout.sizes.historyGraph + 'px' : undefined, maxHeight: layout.sizes.historyGraph ? 'none' : undefined }">
         <div class="history-columns" aria-hidden="true"><span /><span>{{ i18n.t('historySubject') }}</span><span>{{ i18n.t('historyAuthor') }}</span><span>{{ i18n.t('historyCommit') }}</span><span>{{ i18n.t('historyDate') }}</span></div>
-        <div v-for="(commit, index) in folded.commits" :key="commit.sha" class="history-row" :data-sha="commit.sha" :class="{ selected: selected === commit.sha }" :style="{ height: graph[index]!.height + 'px' }">
+        <div v-for="(commit, index) in folded.commits" :key="commit.sha" class="history-row" :data-sha="commit.sha" :class="{ selected: selected === commit.sha }" :style="{ height: graph[index]!.height + 'px' }" @contextmenu="openCommitMenu(commit, $event)" @keydown="openCommitMenu(commit, $event)" @dblclick="commit.stashReference && openCommitMenu(commit, $event, true)">
           <span class="graph-cell">
             <svg :width="graphWidth" :height="graph[index]!.height" aria-hidden="true" class="commit-graph">
               <path v-for="(segment, edge) in graph[index]!.segments" :key="edge" :d="segment" :stroke="graphColor(graph[index]!.segmentColors[edge]!)" />
@@ -195,13 +237,13 @@ onUnmounted(() => { focusVersion++; listRequest?.abort(); clearSelection(); });
       </section>
       <ResizeHandle v-model="layout.sizes.historyDetails" axis="y" :min="160" :max="2400" :label="i18n.t('resizeHistoryDetails')" />
     </div>
+    <CommitContextMenu v-if="commitMenu" v-bind="commitMenu" :repository-id="repositoryId" :workspace-id="workspaceId" @close="commitMenu = null" />
   </section>
 </template>
 
 <style scoped>
-.history-toolbar { display: flex; gap: 1rem; justify-content: space-between; align-items: center; margin-block: .75rem; }
 button { color: var(--gc-text); background: var(--gc-surface); border: 1px solid var(--gc-border); border-radius: .4rem; padding: .5rem .75rem; }
-.history-toolbar p, .commit-comparison { color: var(--gc-text-muted); }
+.commit-comparison { color: var(--gc-text-muted); }
 .history-workbench { display: grid; grid-template-columns: minmax(0, 1fr); }
 .history-list, .commit-details { min-width: 0; border: 1px solid var(--gc-border); border-radius: .5rem; background: var(--gc-surface); overflow: auto; }
 .history-list { max-height: 36vh; }

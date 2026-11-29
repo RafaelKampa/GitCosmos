@@ -8,6 +8,90 @@ namespace GitCosmos.Application.Tests;
 
 public class BranchOperationEngineTests
 {
+    [Theory]
+    [InlineData(false)][InlineData(true)]
+    public async Task NormalRebaseOnlyAutostashesWhenExplicitlyRequested(bool autoStash)
+    {
+        using var f = new Fixture(); f.Read("status", "? local.txt\0"); var request = Request("rebase") with { AutoStash = autoStash };
+        if (!autoStash) { await Assert.ThrowsAsync<ConflictAppException>(() => f.Engine.PrepareAsync(f.Root, f.Local, request, default)); f.Writer.VerifyNoOtherCalls(); return; }
+        var plan = await f.Engine.PrepareAsync(f.Root, f.Local, request, default); await f.Engine.ExecuteAsync(f.Root, request, plan, default);
+        f.Writer.Verify(x => x.RunAsync(f.Root, It.Is<IReadOnlyList<string>>(args => args.Contains("--autostash") && !args.Contains("--no-autostash")), It.IsAny<CancellationToken>()), Times.Once);
+    }
+    [Theory]
+    [InlineData(false, false)][InlineData(true, false)][InlineData(false, true)][InlineData(true, true)]
+    public async Task InteractiveRebaseFlagsAreSignedWithoutInvalidatingTheDisplayedCommitSet(bool updateRefs, bool backup)
+    {
+        using var f = new Fixture(); var initial = Request("interactiveRebase"); var shown = await f.Engine.PrepareAsync(f.Root, f.Local, initial, default);
+        var request = initial with { UpdateRefs = updateRefs, BackupBranch = backup, Steps = shown.Commits.Select(commit => new RebaseStep(commit.Sha, "pick")).ToArray() };
+        var plan = await f.Engine.PrepareAsync(f.Root, f.Local, request, default); Assert.Equal(shown.StateToken, plan.StateToken); Assert.NotEqual(shown.Token, plan.Token);
+        await f.Engine.ExecuteAsync(f.Root, request, plan, default); Assert.Equal(backup ? 2 : 1, f.Writer.Invocations.Count);
+        var args = (IReadOnlyList<string>)f.Writer.Invocations.Last().Arguments[1]; Assert.Contains(updateRefs ? "--update-refs" : "--no-update-refs", args);
+        if (backup) { var first = (IReadOnlyList<string>)f.Writer.Invocations.First().Arguments[1]; Assert.Equal("branch", first[0]); Assert.Contains(Head, first); Assert.Contains(first, arg => arg.StartsWith("gitcosmos/backup-")); }
+    }
+    [Fact]
+    public async Task CreatesANewBranchInAWorktreeEvenWhenTheSourceIsCurrentlyCheckedOut()
+    {
+        using var f = new Fixture(); var request = Request("worktree") with { Name = "main", NewName = "new-worktree", Destination = Path.Combine(f.Folder.FullName, "child") };
+        var plan = await f.Engine.PrepareAsync(f.Root, f.Local, request, default); await f.Engine.ExecuteAsync(f.Root, request, plan, default);
+        f.Writer.Verify(x => x.RunAsync(f.Root, It.Is<IReadOnlyList<string>>(args => args[0] == "worktree" && args.Contains("-b") && args.Contains("new-worktree") && args.Last() == Head), It.IsAny<CancellationToken>()), Times.Once);
+    }
+    [Theory]
+    [InlineData("merge")][InlineData("rebase")][InlineData("interactiveRebase")]
+    public async Task ResolvesAnExplicitTagReferenceWithoutConfusingABranchWithTheSameName(string operation)
+    {
+        using var f = new Fixture(); f.Read("refs/tags/v1^{commit}", Source); f.Local = f.Local with { Branches = [.. f.Local.Branches, new("v1", Head, null, false, false)] };
+        var request = Request(operation) with { Name = "refs/tags/v1" }; var plan = await f.Engine.PrepareAsync(f.Root, f.Local, request, default); Assert.Equal(Source, plan.Sha); Assert.Equal("main", plan.CurrentBranch);
+        if (operation == "interactiveRebase") request = request with { Steps = plan.Commits.Select(commit => new RebaseStep(commit.Sha, "pick")).ToArray() };
+        await f.Engine.ExecuteAsync(f.Root, request, plan, default); Assert.NotEmpty(f.Writer.Invocations);
+    }
+    [Theory]
+    [InlineData(false)][InlineData(true)]
+    public async Task CreatesAnnotatedTagsWithOptionalPublicationAndKeepsLocalTagsWhenPushFails(bool failPush)
+    {
+        using var f = new Fixture(); f.Reader.Setup(x => x.RunLimitedAsync(f.Root, It.Is<IReadOnlyList<string>>(args => args[0] == "rev-parse" && args.Contains("refs/tags/new")), It.IsAny<int>(), It.IsAny<CancellationToken>())).ReturnsAsync(new LimitedGitOutput(0, Source, false)); var request = Request("tag") with { AnnotatedTag = true, PublishTag = true };
+        var plan = await f.Engine.PrepareAsync(f.Root, f.Local, request, default);
+        if (failPush) f.Writer.Setup(x => x.RunAsync(f.Root, It.Is<IReadOnlyList<string>>(args => args[0] == "push"), It.IsAny<CancellationToken>())).ReturnsAsync(new LimitedGitOutput(1, "", false));
+        if (failPush) { var error = await Assert.ThrowsAsync<OperationFailedAppException>(() => f.Engine.ExecuteAsync(f.Root, request, plan, default)); Assert.NotEqual("tag.created_push_failed", error.Message); }
+        else await f.Engine.ExecuteAsync(f.Root, request, plan, default);
+        Assert.Equal(2, f.Writer.Invocations.Count); var tag = (IReadOnlyList<string>)f.Writer.Invocations[0].Arguments[1]; Assert.Contains("-a", tag); Assert.Contains("-m", tag); Assert.Contains("new", tag);
+        var push = (IReadOnlyList<string>)f.Writer.Invocations[1].Arguments[1]; Assert.Contains(Source + ":refs/tags/new", push); Assert.DoesNotContain("--tags", push);
+    }
+    [Theory]
+    [InlineData("default", "--ff")][InlineData("noFastForward", "--no-ff")]
+    [InlineData("fastForwardOnly", "--ff-only")][InlineData("squash", "--squash")]
+    public async Task ExecutesTheMergeOptionChosenInTheSingleForm(string option, string argument)
+    {
+        using var f = new Fixture(); var request = Request("merge") with { MergeOption = option }; var plan = await f.Engine.PrepareAsync(f.Root, f.Local, request, default);
+        Assert.True(plan.CanMerge); f.Writer.VerifyNoOtherCalls(); await f.Engine.ExecuteAsync(f.Root, request, plan, default);
+        f.Writer.Verify(x => x.RunAsync(f.Root, It.Is<IReadOnlyList<string>>(args => args.Contains(argument) && args.Last() == Source && args.Contains("--no-autostash")), It.IsAny<CancellationToken>()), Times.Once);
+    }
+    [Theory]
+    [InlineData(0, false, true)][InlineData(1, false, false)][InlineData(128, false, null)][InlineData(0, true, null)]
+    public async Task ReportsMergeCleanlinessOnlyWhenGitCanVerifyIt(int exitCode, bool truncated, bool? expected)
+    {
+        using var f = new Fixture(); f.Read("merge-tree", "details", exitCode, truncated); var plan = await f.Engine.PrepareAsync(f.Root, f.Local, Request("merge"), default);
+        Assert.Equal(expected, plan.CanMerge); f.Writer.VerifyNoOtherCalls();
+    }
+    [Theory]
+    [InlineData(false, false)][InlineData(false, true)][InlineData(true, false)][InlineData(true, true)]
+    public async Task PushCapturesTagsAndUsesAnExplicitLeaseOnlyWhenForceIsSelected(bool force, bool allTags)
+    {
+        using var f = new Fixture(); var request = Request("push") with { ForcePush = force, PushAllTags = allTags }; var plan = await f.Engine.PrepareAsync(f.Root, f.Local, request, default);
+        await f.Engine.ExecuteAsync(f.Root, request, plan, default); var arguments = (IReadOnlyList<string>)f.Writer.Invocations.Single().Arguments[1];
+        Assert.Equal(allTags, arguments.Contains("--tags")); Assert.Equal(!force, arguments.Contains("--no-force")); Assert.DoesNotContain("--force", arguments);
+        if (force) Assert.Contains("--force-with-lease=refs/heads/feature:" + Source, arguments);
+        Assert.Contains(Source + ":refs/heads/feature", arguments); Assert.Contains("--no-mirror", arguments);
+        Assert.NotEqual(plan.Token, (await f.Engine.PrepareAsync(f.Root, f.Local, request with { ForcePush = !force }, default)).Token);
+        Assert.NotEqual(plan.Token, (await f.Engine.PrepareAsync(f.Root, f.Local, request with { PushAllTags = !allTags }, default)).Token);
+    }
+    [Fact]
+    public async Task ForcePushToAnUnknownBranchUsesAnEmptyReferenceLeaseAndRejectsUnsupportedMergeModes()
+    {
+        using var f = new Fixture(); var request = Request("push") with { ForcePush = true, RemoteBranch = "new-branch" }; var plan = await f.Engine.PrepareAsync(f.Root, f.Local, request, default);
+        await f.Engine.ExecuteAsync(f.Root, request, plan, default); Assert.Contains("--force-with-lease=refs/heads/new-branch:" + new string('0', 40), (IReadOnlyList<string>)f.Writer.Invocations.Single().Arguments[1]);
+        await Assert.ThrowsAsync<ValidationAppException>(() => f.Engine.PrepareAsync(f.Root, f.Local, Request("merge") with { MergeOption = "shell" }, default));
+        await Assert.ThrowsAsync<ValidationAppException>(() => f.Engine.ExecuteAsync(f.Root, Request("merge") with { MergeOption = "shell" }, plan, default));
+    }
     private const string Head = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
     private const string Source = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
     private const string Middle = "cccccccccccccccccccccccccccccccccccccccc";
@@ -107,7 +191,8 @@ public class BranchOperationEngineTests
         Assert.Equal("main", (await fixture.Engine.ResourcesAsync(fixture.Root, default)).CurrentBranch);
         File.WriteAllText(file, new string('x', 32769)); await Assert.ThrowsAsync<OperationFailedAppException>(() => fixture.Engine.ResourcesAsync(fixture.Root, default));
         File.Delete(file); directory.Delete(); File.WriteAllText(Path.Combine(fixture.GitDir, "CHERRY_PICK_HEAD"), Head);
-        Assert.Equal("other", (await fixture.Engine.ResourcesAsync(fixture.Root, default)).OperationState);
+        Assert.Equal("cherry-pick", (await fixture.Engine.ResourcesAsync(fixture.Root, default)).OperationState);
+        File.Delete(Path.Combine(fixture.GitDir, "CHERRY_PICK_HEAD")); File.WriteAllText(Path.Combine(fixture.GitDir, "REVERT_HEAD"), Head); Assert.Equal("revert", (await fixture.Engine.ResourcesAsync(fixture.Root, default)).OperationState); File.Delete(Path.Combine(fixture.GitDir, "REVERT_HEAD")); File.WriteAllText(Path.Combine(fixture.GitDir, "BISECT_LOG"), "pending"); Assert.Equal("other", (await fixture.Engine.ResourcesAsync(fixture.Root, default)).OperationState);
     }
     [Theory]
     [InlineData("get-url", 1, false)]

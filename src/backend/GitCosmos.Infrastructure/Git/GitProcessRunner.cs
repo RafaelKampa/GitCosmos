@@ -15,7 +15,13 @@ public class GitProcessRunner(string executable, TimeSpan timeout) : IGitProcess
         return new(result.ExitCode, result.Output);
     }
 
-    public async Task<LimitedGitOutput> RunLimitedAsync(string directory, IReadOnlyList<string> arguments, int maximumCharacters, CancellationToken cancellationToken = default)
+    public Task<LimitedGitOutput> RunLimitedAsync(string directory, IReadOnlyList<string> arguments, int maximumCharacters, CancellationToken cancellationToken = default) =>
+        RunCoreAsync(directory, arguments, maximumCharacters, null, cancellationToken);
+
+    internal Task<LimitedGitOutput> RunWithIndexAsync(string directory, IReadOnlyList<string> arguments, int maximumCharacters, string indexPath, CancellationToken cancellationToken) =>
+        RunCoreAsync(directory, arguments, maximumCharacters, indexPath, cancellationToken);
+
+    private async Task<LimitedGitOutput> RunCoreAsync(string directory, IReadOnlyList<string> arguments, int maximumCharacters, string? indexPath, CancellationToken cancellationToken)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(maximumCharacters);
         cancellationToken.ThrowIfCancellationRequested();
@@ -38,6 +44,7 @@ public class GitProcessRunner(string executable, TimeSpan timeout) : IGitProcess
         process.StartInfo.Environment["GIT_OPTIONAL_LOCKS"] = "0";
         // Read-only inspection must not fetch missing objects in partial clones.
         process.StartInfo.Environment["GIT_NO_LAZY_FETCH"] = "1";
+        if (indexPath is not null) process.StartInfo.Environment["GIT_INDEX_FILE"] = indexPath;
         try
         {
             process.Start();
@@ -48,13 +55,13 @@ public class GitProcessRunner(string executable, TimeSpan timeout) : IGitProcess
         }
         process.StandardInput.Close();
         var output = CaptureAsync(process.StandardOutput, maximumCharacters);
-        var errors = CaptureAsync(process.StandardError, 0);
+        var errors = CaptureAsync(process.StandardError, 20_000);
         try
         {
             await process.WaitForExitAsync(linked.Token);
             await Task.WhenAll(output, errors);
             var captured = await output;
-            return new(process.ExitCode, captured.Text, captured.Truncated);
+            return new(process.ExitCode, captured.Text, captured.Truncated) { Error = process.ExitCode == 0 ? "" : (await errors).Text };
         }
         catch (OperationCanceledException)
         {

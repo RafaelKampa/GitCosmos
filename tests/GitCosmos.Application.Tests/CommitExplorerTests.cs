@@ -9,6 +9,15 @@ namespace GitCosmos.Application.Tests;
 public class CommitExplorerTests
 {
     private const string Sha = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", Parent = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", Blob = "cccccccccccccccccccccccccccccccccccccccc";
+    [Fact]
+    public async Task StashTreeUnionsSavedSnapshotsAndBlameUsesTheNewFilesSnapshot()
+    {
+        using var f = new Fixture(); f.Details = f.Details with { Commit = f.Details.Commit with { Parents = [Parent, Sha, Blob], StashReference = "stash@{0}" }, Files = [new("new.vue", null, "A", Blob)] };
+        f.Override = args => args[0] == "ls-tree" && args[^1] == Blob ? new(0, $"100644 blob {Sha}\tnew.vue\0" + f.Tree, false) : null;
+        var tree = await f.Explorer.TreeAsync(f.Root, Sha, default); Assert.Equal(2, tree.Count); Assert.Contains(tree, entry => entry.Path == "new.vue");
+        await f.Explorer.BlameAsync(f.Root, Sha, "new.vue", default);
+        f.Runner.Verify(x => x.RunLimitedAsync(f.Root, It.Is<IReadOnlyList<string>>(a => a.Contains("blame") && a.Contains(Blob) && a.Contains("new.vue")), 2000000, It.IsAny<CancellationToken>()), Times.Once);
+    }
     private sealed class Fixture : IDisposable
     {
         public string Root { get; } = Directory.CreateTempSubdirectory("GitCosmos-commit-explorer-").FullName;

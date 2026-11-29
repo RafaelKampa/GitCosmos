@@ -21,6 +21,13 @@ public class RepositoryBranchUseCase(IRepositoryCatalogRepository catalog, IWork
         return (await links.GetAllAsync(request.WorkspaceId, cancellationToken)).SingleOrDefault(x => x.Id == request.RepositoryId)?.LocalPath ?? throw Missing();
     }
     private static NotFoundAppException Missing() => new(LocalizedText.Get("repository.link_not_found"));
+    private async Task<string> CommitRoot(CommitActionQuery request, CancellationToken token)
+    { new RepositoryCommitRequestValidator().ValidateAndThrowApp(new(request.RepositoryId, request.Sha, request.WorkspaceId)); return await FindAsync(new(request.RepositoryId, request.WorkspaceId), token); }
+    public async Task<CustomResponse<CommitActionContext>> GetCommitContextAsync(CommitActionQuery request, CancellationToken cancellationToken = default) => CustomResponse<CommitActionContext>.Ok(await branches.ReadCommitContextAsync(await CommitRoot(request, cancellationToken), request.Sha, cancellationToken));
+    public async Task<CustomResponse<string>> GetPatchAsync(CommitActionQuery request, CancellationToken cancellationToken = default) => CustomResponse<string>.Ok(await branches.ReadPatchAsync(await CommitRoot(request, cancellationToken), request, cancellationToken));
+    public async Task<CustomResponse<IReadOnlyList<GitCommitFile>>> GetComparisonAsync(CommitActionQuery request, CancellationToken cancellationToken = default) => CustomResponse<IReadOnlyList<GitCommitFile>>.Ok(await branches.ReadComparisonAsync(await CommitRoot(request, cancellationToken), request.Sha, cancellationToken));
+    public async Task<CustomResponse<SidebarResources>> GetSidebarAsync(RepositoryBranchQuery request, CancellationToken cancellationToken = default) =>
+        CustomResponse<SidebarResources>.Ok(await branches.ReadSidebarAsync(await FindAsync(request, cancellationToken), cancellationToken));
     public async Task<CustomResponse<LocalGitBranches>> GetAsync(RepositoryBranchQuery request, CancellationToken cancellationToken = default) =>
         CustomResponse<LocalGitBranches>.Ok(await branches.ReadAsync(await FindAsync(request, cancellationToken), cancellationToken));
     public async Task<CustomResponse<BranchResources>> GetResourcesAsync(RepositoryBranchQuery request, CancellationToken cancellationToken = default) =>

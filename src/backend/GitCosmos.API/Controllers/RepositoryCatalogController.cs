@@ -12,6 +12,18 @@ namespace GitCosmos.API.Controllers;
 [Route("api/[controller]")]
 public class RepositoryCatalogController(IRepositoryCatalogService service) : ControllerBase
 {
+    [HttpGet(Name = "RepositoryCatalog_GetStatus")]
+    [Route("GetStatus")]
+    [ProducesResponseType<CustomResponse<CatalogRepository>>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetStatus([FromQuery] int repositoryId, CancellationToken cancellationToken)
+    {
+        var response = await service.GetStatusAsync(repositoryId, cancellationToken);
+        if (!response.Success) return BadRequest(response);
+        return Ok(response);
+    }
+
     [HttpGet(Name = "RepositoryCatalog_GetExplorer")]
     [Route("GetExplorer")]
     [ProducesResponseType<CustomResponse<RepositoryCatalogResponse>>(StatusCodes.Status200OK)]

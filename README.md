@@ -2,7 +2,142 @@
 
 Um cliente Git local para gerenciar repositórios independentes em um workspace unificado.
 
-As Milestones 1 e 2, incluindo seleção nativa, clonagem e adição automática de repositórios, foram validadas pelos testes manuais do usuário. A Milestone 3 está em andamento. A interface utiliza Cosmic Explorer e Mission Control, com navegação persistente, catálogo global, alterações/diffs e histórico individual com grafo de commits. O incremento inicial de histórico foi validado por testes manuais: backend com 276 testes aprovados, 98,90% de linhas e 97,87% de branches; frontend com 210 testes aprovados, 100% de linhas e 99,86% de branches. Filtros por branch e busca de commits foram implementados e aguardam validação manual deste incremento; histórico por arquivo e blame foram acrescentados aos menus do commit e aguardam validação manual deste incremento.
+Na página do repositório, **Stash** (entre **Push** e **Console**) abre os stashes recentes e a opção **Salvar Snapshot**. Selecionar um stash abre sua posição no histórico. O Snapshot salva as alterações em um stash nativo sem remover os arquivos locais nem alterar seu Stage atual. A mensagem é opcional; **Incluir arquivos novos no Snapshot** prepara arquivos não rastreados somente no índice temporário usado para essa cópia. Sem essa opção, arquivos não rastreados são ignorados. Conflitos e alterações em submódulos devem ser resolvidos antes da criação. O fluxo existente de **Salvar stash** nos menus de arquivos continua retirando as alterações selecionadas da pasta de trabalho.
+
+As Milestones 1 e 2 foram validadas. A Milestone 3 está em finalização, com funcionalidades das Milestones 4 e 5 antecipadas. O [roadmap abaixo](#roadmap) consolida as implementações e pendências; a validação atual do frontend ainda aguarda nova execução manual após as últimas correções.
+
+## Roadmap
+
+Estado consolidado em **29/11/2026**. Itens marcados representam funcionalidades implementadas; a aprovação dos testes de cada incremento é registrada separadamente. As milestones mantêm a ordem do planejamento, mesmo quando uma funcionalidade foi antecipada. Não há prazo de entrega fixado.
+
+### Milestone 1 — Fundação (validada)
+
+- [x] Repositório GitHub, licença MIT e monorepo com backend e frontend.
+- [x] .NET 10 e Clean Architecture com API, Application, Domain e Infrastructure.
+- [x] Controllers, services, use cases, repositórios, paginação e CustomResponse.
+- [x] Exceptions e middlewares globais de erros, idioma e logs de requisição.
+- [x] Vue 3, TypeScript, Vite, Pinia, Vue Router e PrimeVue com frontend componentizado.
+- [x] SQLite, EF Core e migrations aplicadas no início da API.
+- [x] Português (pt-BR), espanhol e inglês no backend/frontend, incluindo erros.
+- [x] OpenAPI e Scalar.
+- [x] Testes unitários, coleta de cobertura e gates mínimos de 95% de linhas e branches.
+- [x] CI e scripts de build, execução e testes manuais.
+- [x] Temas Cosmic Dark/Light, identidade visual e preferências de tema/idioma no navegador.
+- [x] Debug do frontend pelo Visual Studio Code e execução integrada pela API.
+
+### Milestone 2 — Workspaces (validada)
+
+- [x] Criar, listar, renomear e excluir workspaces persistidos.
+- [x] Adicionar repositórios locais e validar caminhos/raízes Git.
+- [x] Compartilhar o mesmo repositório entre workspaces sem duplicar seu cadastro.
+- [x] Remover vínculos sem apagar os arquivos do repositório.
+- [x] Selecionar pastas pelo diálogo nativo do Windows.
+- [x] Detectar automaticamente repositórios nas subpastas do primeiro nível.
+- [x] Clonar por URL com seleção da pasta pai e prévia do destino (antecipado da Milestone 4).
+- [x] Catálogo global e gerenciamento de repositórios sem workspace.
+
+### Milestone 3 — Dashboard, histórico e diferenças (em finalização)
+
+- [x] Detectar branch atual, remotes, alterações locais e commits ahead/behind.
+- [x] Mission Control, dashboard de workspace, indicadores e listas/cards de repositórios.
+- [x] Busca, filtros, favoritos, ordenação e seleção de repositórios.
+- [x] Explorer com workspaces/repositórios expansíveis, branches, remotes, tags, stashes e submódulos.
+- [x] Busca unificada dos recursos do repositório e busca de repositórios no workspace.
+- [x] Histórico com grafo colorido, referências, autor/avatar, SHA e data/hora.
+- [x] Filtrar histórico por branch e pesquisar commits por mensagem ou SHA.
+- [x] Selecionar a ponta de branches e stashes no histórico sem alterar o filtro aplicado.
+- [x] Expandir/recolher commits internos de merges e visualizar stashes sem seus commits auxiliares.
+- [x] Abas Commit, Changes e File Tree com arquivos do snapshot selecionado.
+- [x] Diffs de arquivos locais e de commits, com numeração e indicadores de adição/modificação/remoção.
+- [x] Histórico de arquivos, acompanhamento de renomeações e blame/linha do tempo.
+- [x] Menus de arquivos para cópia, exportação, abertura, diff externo e restauração protegida.
+- [x] Painéis redimensionáveis com dimensões salvas no navegador.
+- [x] Menus de contexto, aliases e cores de repositórios/workspaces.
+- [x] Atualização híbrida por mudanças locais e verificação de segurança, preservando a interface quando nada mudou.
+- [x] Validação mais recente do backend: 883 testes aprovados, 98,94% de linhas e 95,16% de branches.
+- [ ] Concluir a validação manual atual do frontend e confirmar cobertura após as últimas correções.
+
+### Milestone 4 — Fluxo básico de um repositório (parcialmente antecipada)
+
+- [x] Abrir/adicionar repositório existente e clonar repositório remoto.
+- [ ] Inicializar um novo repositório Git pela interface.
+- [x] Árvores Staged/Unstaged, seleção múltipla com Ctrl/Shift e Stage/Unstage por arquivos/pastas.
+- [x] Stage/Unstage de blocos e linhas individuais selecionadas.
+- [x] Commit com mensagem/descrição, Amend e Commit and Push.
+- [x] Descarte protegido de arquivos/blocos/linhas e edição de .gitignore pelos menus.
+- [x] Criar, renomear, excluir e trocar branches locais.
+- [x] Checkout de branches remotas com tracking e exclusão de branches remotas.
+- [x] Definir/remover upstream e executar fast-forward.
+- [x] Criar worktrees a partir de branches locais/remotas.
+- [x] Criar tags anotadas, consultar detalhes, publicar e excluir tags locais.
+- [x] Adicionar e editar remotes, renomear remoto e testar a conexão da URL.
+- [ ] Remover um remoto configurado pela interface.
+- [x] Fetch, Pull e Push individuais, incluindo opções de tags e force push com lease.
+- [x] Abrir formulário externo de Pull Request para provedores reconhecidos.
+- [x] Listar, adicionar, atualizar, mover e remover submódulos pelo Git.
+- [x] Abrir repositórios/submódulos no console, Explorer e editor compatível instalado.
+- [x] Formulários únicos para as operações ajustadas e troca de branch/commit normal sem confirmação adicional.
+- [x] Campo e contrato de identificação de conta preparados no diálogo de edição de remoto.
+- [ ] Gerenciamento de contas e integração efetiva da seleção de conta às operações Git.
+- [ ] Perfis de publicação: usar configuração global da máquina ou configuração específica por workspace/repositório.
+- [ ] Consolidar e validar o fluxo individual completo, com os testes e a cobertura exigidos.
+
+### Milestone 5 — Integração e recuperação (parcialmente antecipada)
+
+- [x] Salvar stash com nome e seleção de arquivos, listar, aplicar, renomear, exportar patch e excluir.
+- [x] Salvar Snapshot individual sem retirar as alterações locais nem alterar o Stage original.
+- [x] Merge com modos padrão, sem fast-forward, somente fast-forward e squash.
+- [x] Rebase normal com autostash opcional.
+- [x] Rebase interativo com reordenação/ações, inspeção dos commits, atualização de branches dependentes e backup opcional.
+- [x] Checkout de commit, cherry-pick e revert.
+- [x] Reset soft/mixed/hard, reword, edit, squash/fixup e drop de commits.
+- [x] Resolução de conflitos e controles de continuar/abortar operações pendentes.
+- [x] Pré-validação, tokens de estado e mensagens localizadas para falhas e resultados parciais.
+- [ ] Consolidar a validação integrada dos cenários de recuperação, conflitos e falhas parciais.
+
+### Milestone 6 — Operações coletivas
+
+- [x] Seleção de repositórios e estrutura visual dos atalhos de operações em lote.
+- [ ] Fetch All / Fetch dos repositórios selecionados.
+- [ ] Pull All / Pull dos repositórios selecionados.
+- [ ] Push All / Push dos repositórios selecionados.
+- [ ] Checkout All / Checkout dos repositórios selecionados.
+- [ ] Pré-validação e revisão das operações por repositório no lote.
+- [ ] Resultado por repositório, sucessos parciais e continuação controlada após falhas.
+
+### Milestone 7 — Execução e observabilidade
+
+- [x] Cancelamento de requisições/processos e descarte de respostas antigas nos fluxos individuais implementados.
+- [x] Bloqueio de mutações pelo diretório Git compartilhado, inclusive entre worktrees/workspaces.
+- [x] Logs de requisições, correlação e classificação de falhas Git sem expor stderr bruto ou credenciais.
+- [x] Testes de falhas, estado alterado, cancelamento e preservação de arquivos nos fluxos implementados.
+- [x] Monitoramento de alterações locais com FileSystemWatcher e notificações por consulta longa.
+- [x] Registro básico de SignalR no backend.
+- [ ] Hubs/eventos SignalR para acompanhamento das operações.
+- [ ] Painel de operações com fila, progresso em tempo real e resultados.
+- [ ] Histórico de execução, consulta e política de retenção de logs operacionais.
+- [ ] Cancelamento de lotes e limite de paralelismo entre repositórios.
+- [ ] Validação integrada de concorrência, falhas e desempenho das operações coletivas.
+
+### Milestone 8 — Distribuição v0.1.0
+
+- [x] Documentação de desenvolvimento, arquitetura de pastas, execução e testes no README.
+- [x] Build de produção do frontend e execução integrada com o backend.
+- [ ] Empacotamento Windows e build self-contained com runtime .NET incluído.
+- [ ] Fluxo de instalação/distribuição para o usuário final.
+- [ ] Diagramas de arquitetura e documentação final da versão.
+- [ ] Validação final do MVP, cobertura, instalação e atualização.
+- [ ] Publicação da versão v0.1.0.
+
+### Evoluções após o MVP
+
+O Snapshot individual já implementado não representa o snapshot coletivo previsto abaixo.
+
+- [ ] v0.2: exportar/importar workspaces em JSON portável e compartilhar configurações sem caminhos locais obrigatórios.
+- [ ] v0.2: perfis de branches.
+- [ ] v0.3: snapshots de conjuntos de repositórios, registro de SHAs e restauração protegida do conjunto.
+- [ ] v1.0: polimento, estabilidade e documentação para a versão estável.
+- [ ] Avaliar colaboração, sincronização e recursos cloud opcionais após o MVP.
 
 ## Requisitos
 
@@ -137,7 +272,7 @@ O resumo mostra total de repositórios, modificados, atrás e à frente do upstr
 
 A consulta usa [`git status --porcelain=v2 -z`](https://git-scm.com/docs/git-status), com nomes separados por NUL e detecção de renomeações, sem editar arquivos, atualizar o índice ou acessar remotes. As consultas são sequenciais por workspace, com no máximo duas leituras de estado simultâneas no processo da API. Cada comando mantém o timeout de 10 segundos; o cliente não aplica timeout fixo ao conjunto e cancela a requisição ao sair da página ou trocar workspace/idioma. Uma pasta removida, movida ou que deixou de ser raiz Git aparece indisponível sem ocultar os demais repositórios.
 
-Clique em **Atualizar estado** para consultar novamente após alterações externas. Não há atualização em tempo real neste incremento. As mensagens de erro são localizadas em pt-BR/es/en. A navegação de retorno permite gerenciar os vínculos pelo fluxo existente.
+Alterações externas são detectadas pelo monitoramento local descrito abaixo. Para consultar manualmente sem acessar remotes, abra a seta ao lado de **Fetch** e escolha **Atualizar somente estado local**. As mensagens de erro são localizadas em pt-BR/es/en.
 
 Endpoint no Scalar: `GET /api/WorkspaceDashboard/GetDashboard?workspaceId=1`, retornando `CustomResponse<WorkspaceDashboardResponse>` com identificação do workspace, instante de conclusão da leitura (`checkedAt`) e resultados por repositório. IDs inválidos retornam 400 e workspaces inexistentes/inativos retornam 404. Sem nova migration ou dependência.
 
@@ -153,7 +288,7 @@ Binários, conflitos e submódulos são identificados com explicações específ
 
 O backend verifica workspace ativo e vínculo em cada consulta, usa o caminho persistido e revalida a lista de alterações antes de gerar o diff. Seleções removidas ou que mudaram de grupo retornam 409 e pedem atualização. Caminhos são tratados literalmente, com rejeição de escapes do diretório, metadados `.git` e links/junctions em caminhos de arquivos. O [`git diff`](https://git-scm.com/docs/git-diff) é chamado sem shell, diff externo ou textconv. São apenas consultas: não há stage, unstage, commit ou escrita nos arquivos/índice por esta tela.
 
-Use **Atualizar estado** após edições externas. Trocar arquivo, repositório ou idioma, atualizar a lista ou sair cancela as consultas anteriores e descarta respostas tardias. Falhas de diff preservam a seleção e permitem **Tentar novamente**. Listagens e comparações têm mensagens em pt-BR/es/en. Não há dependências ou migrations novas.
+Use **Atualizar somente estado local**, na seta de **Fetch**, para solicitar uma nova leitura após edições externas. Trocar arquivo, repositório ou idioma, atualizar a lista ou sair cancela as consultas anteriores e descarta respostas tardias. Falhas de diff preservam a seleção e permitem **Tentar novamente**. Listagens e comparações têm mensagens em pt-BR/es/en. Não há dependências ou migrations novas.
 
 Endpoints documentados no Scalar, ambos com envelope `CustomResponse`:
 
@@ -168,17 +303,21 @@ A entrada `/` é o **Mission Control**: quatro indicadores de estado, atalhos pa
 
 O Explorer permanece à esquerda, com workspaces expansíveis e a seção **Sem workspace**. Nomes longos são abreviados visualmente; a largura pode ser ajustada em **Configurações**. O botão do cabeçalho recolhe a árvore. Em telas estreitas ela começa recolhida se não houver preferência salva. A barra inferior informa a disponibilidade do catálogo local e o total registrado. A antiga página de conexão continua em `/connection`, acessível por Configurações.
 
-Nome/link navega; checkbox seleciona para um contexto independente. **Selecionar os visíveis** considera apenas as linhas resultantes da busca/filtros. Alternar lista/cards e trocar tema não apaga a seleção ou os filtros. Favoritos, tema, idioma, visualização, largura e recolhimento do Explorer ficam no navegador; filtros/seleção por escopo e aba do repositório permanecem durante a sessão.
+Os ícones Git reutilizam os SVGs em `src/frontend/src/shared/assets/icons/git` pelo componente compartilhado `GitIcon`: `git-branch-cosmic-violet.svg`, `git-remotes-cosmic-violet.svg`, `git-tags-cosmic-violet.svg`, `git-stashes-cosmic-violet.svg` e `git-submodules-cosmic-violet.svg`. Eles aparecem nos grupos do Explorer, nas referências do histórico e na lista de stashes. `BranchIcon` reutiliza o mesmo componente para as linhas de branches locais/remotas. O indicador de branch atual permanece distinto. Os assets são importados pelo Vite e podem ser incorporados como URLs `data:`; testes comparam a URL importada em vez de pressupor o nome do arquivo no `src`.
 
-**Adicionar repositório** no catálogo permite selecionar uma raiz Git ou um contêiner para detecção automática dos filhos imediatos, sem criar um workspace implícito. **Clonar repositório** também funciona sem workspace, preservando revisão/confirmação do destino e autenticação Git existente. Um cadastro por caminho canônico é reutilizado em todos os contextos. Remover um vínculo ou excluir workspace mantém o registro global e os arquivos; sem vínculos ativos, ele aparece em Sem workspace. A rota `/repositories/{id}` abre os diffs diretamente, sem depender de workspace.
+Nome/link navega; checkbox seleciona para um contexto independente. **Selecionar os visíveis** considera apenas as linhas resultantes da busca/filtros. Alternar lista/cards e trocar tema não apaga a seleção ou os filtros. Favoritos, tema, idioma, visualização, largura e recolhimento do Explorer ficam no navegador; filtros/seleção por escopo permanecem durante a sessão. Clicar no nome do repositório, pelo sidebar, catálogo ou workspace, sempre abre **Histórico**, mesmo que **Alterações locais** estivesse selecionada anteriormente. A aba escolhida manualmente continua ativa nas atualizações e mudanças de idioma, até uma nova navegação pelo nome do repositório. Na página do repositório, **Histórico** fica à esquerda e **Alterações locais** à direita.
 
-O detalhe do repositório tem cabeçalho compacto, indicadores de arquivos/ahead/behind e somente duas abas centrais: **Alterações locais** e **Histórico**. No Explorer, cada repositório possui uma seta independente para expandir sua navegação: atalhos para essas duas abas e grupos **Branches**, **Remotes**, **Tags**, **Stashes** e **Submódulos**. A estrutura também atende repositórios sem workspace, com recuo progressivo entre os níveis da árvore. Expandir o repositório não navega nem consulta o Git; abrir **Branches** consulta as branches locais e **Remotes** consulta as referências remotas já presentes no computador. Nenhum fetch ocorre ao abrir esses grupos. O estado de expansão do repositório permanece durante a sessão, separado por workspace/repositório. Listagem de Tags, Stashes e Submódulos continua futura; criar uma tag já está disponível no menu da branch.
+**Adicionar repositório** no catálogo permite selecionar uma raiz Git ou um contêiner para detecção automática dos filhos imediatos, sem criar um workspace implícito. **Clonar repositório** também funciona sem workspace, preservando revisão/confirmação do destino e autenticação Git existente. Um cadastro por caminho canônico é reutilizado em todos os contextos. Remover um vínculo ou excluir workspace mantém o registro global e os arquivos; sem vínculos ativos, ele aparece em Sem workspace. A rota `/repositories/{id}` abre o repositório sem depender de workspace, com Histórico como aba inicial.
+
+O detalhe do repositório tem cabeçalho compacto, indicadores de arquivos/ahead/behind e somente duas abas centrais: **Alterações locais** e **Histórico**. No Explorer, cada repositório possui uma seta independente para expandir sua navegação: atalhos para essas duas abas e grupos **Branches**, **Remotes**, **Tags**, **Stashes** e **Submódulos**. A estrutura também atende repositórios sem workspace, com recuo progressivo entre os níveis da árvore. Expandir o repositório não navega nem consulta o Git; abrir **Branches** consulta as branches locais, **Remotes** consulta as referências remotas já presentes no computador e **Stashes** lê os stashes locais. Nenhum fetch ocorre ao abrir esses grupos. O estado de expansão do repositório permanece durante a sessão, separado por workspace/repositório. Tags e submódulos configurados também são listados. Os títulos dos grupos oferecem menus com botão direito, conforme a seção de menus do Explorer.
 
 ### Branches locais
 
-Expanda um repositório no Explorer e abra **Branches**. A lista identifica a branch atual, upstream conhecido localmente e uso em outra worktree. **Buscar branch por nome** filtra a lista sem diferenciar caixa. Clicar no nome apenas abre o histórico e move a seleção para seu commit da ponta; conserva **Todos os commits** ou qualquer filtro que você tenha aplicado explicitamente. Não faz checkout nem filtra automaticamente a ancestralidade dessa branch. Se necessário, carrega páginas adicionais e revela o commit recolhido dentro de um merge, mantendo os demais commits. Se o filtro excluir a ponta, os detalhes continuam acessíveis com aviso e o filtro é mantido.
+Expanda um repositório no Explorer e abra **Branches**. A lista identifica a branch atual, upstream conhecido localmente e uso em outra worktree. O campo compacto **Buscar**, acima de **Alterações locais**, é compartilhado pelos recursos daquele repositório: filtra branches locais/remotas e stashes por nome, referência, upstream ou SHA, sem diferenciar caixa. Ao buscar, os grupos são abertos para mostrar os resultados; não há campos duplicados dentro deles. Cada workspace também possui uma busca própria por nome ou caminho dos seus repositórios. Os campos usam a lupa SVG, placeholder traduzido em itálico e nome acessível, sem label visível. Clicar na branch apenas abre o histórico e move a seleção para seu commit da ponta; conserva **Todos os commits** ou qualquer filtro que você tenha aplicado explicitamente. Não faz checkout nem filtra automaticamente a ancestralidade dessa branch. Se necessário, carrega páginas adicionais e revela o commit recolhido dentro de um merge, mantendo os demais commits. Se o filtro excluir a ponta, os detalhes continuam acessíveis com aviso e o filtro é mantido.
 
-Cada linha possui um botão **⋯** com o menu daquela branch. O menu pode ser usado pelo teclado (setas, Home, End e Escape), fecha ao escolher uma ação ou clicar fora e abre um diálogo específico da operação. Não há formulário genérico de ações no sidebar. As mutações exigem pré-validação, revisão de origem/destino/SHA e confirmação. **Copiar nome** usa a área de transferência sem operação Git.
+Após confirmar um checkout local ou remoto, o GitCosmos consulta novamente as alterações locais. Se a árvore estiver limpa, abre automaticamente o **Histórico** e seleciona a ponta da branch. Se ainda houver alterações locais, mantém a aba em uso. A resposta de uma consulta antiga é ignorada ao trocar de repositório ou iniciar outra ação; falha na consulta não presume estado limpo.
+
+Clique com o **botão direito** na linha de uma branch local ou remota, incluindo seus metadados de upstream, para abrir o menu daquele item. Os botões de três pontos foram removidos dessas linhas. Com a branch em foco, **Shift+F10** ou a tecla de menu de contexto também abre as opções; setas, Home, End e Escape permitem navegar/fechar. O menu fecha ao escolher uma ação, clicar fora ou mover o foco para outro item, e devolve o foco à branch após escolha/Escape. O clique simples continua selecionando o commit da branch no histórico e preserva seus filtros. Fetch e Pull executam diretamente ao selecionar a ação, sem revisão ou confirmação em diálogo; a pré-validação e os tokens de estado continuam internos. Falhas são exibidas sem repetição automática. Push e Merge usam uma única tela de configuração: Push permite escolher branch/destino, enviar tags e habilitar force push com lease explícito; Merge mostra origem/destino, modos padrão/sem fast-forward/somente fast-forward/squash e prévia de conflitos via merge-tree, sem tocar no working tree. A prévia não é uma garantia contra mudanças externas. Aplicar, renomear e excluir stash também executam no primeiro formulário, sem segunda confirmação. As demais operações mantêm suas revisões existentes. **Copiar nome** usa a área de transferência sem operação Git. Tags e submódulos listados também oferecem menus de contexto próprios, com ações limitadas ao item selecionado.
 
 - **Criar:** informe o nome e selecione a branch de origem. Cria a partir do SHA exibido, sem trocar a branch atual, configurar upstream ou propagar a criação para submódulos.
 - **Renomear:** altera o nome da referência e preserva sua configuração local. Permite renomear a branch atual; bloqueia branches em uso em outra worktree e destinos já existentes.
@@ -191,7 +330,7 @@ O menu local também oferece **checkout em nova worktree**, **fast-forward para 
 
 O grupo **Remotes** organiza branches por remoto configurado, ignora aliases simbólicos como `origin/HEAD` e permite buscar nomes. Seu menu tem checkout, worktree, pull para a branch atual, merge, rebase normal/interativo, Pull Request, nova branch/tag, exclusão remota e cópia do nome. Checkout cria uma branch local com tracking; se o nome escolhido já existir e acompanhar aquela mesma referência, abre sua ponta local sem fazer pull. Worktree remota cria uma branch local nova com tracking na nova pasta. Uma branch em uso em outra worktree não pode ser reutilizada como checkout local.
 
-**Fetch** é uma ação explícita no grupo Remotes. **Pull** faz fetch da branch escolhida e tenta merge `--ff-only`, preservando alterações e arquivos ignorados; divergência gera falha sem merge automático. A exclusão remota exige digitar o nome completo e usa `--force-with-lease` exclusivamente como comparação do SHA revisado para remover a referência: se o servidor mudou, a exclusão é recusada. Isso não habilita push forçado de commits ou reescrita de branches remotas. URLs/destinos de push são revalidados e incluídos apenas no hash do estado; credenciais permanecem no Git Credential Manager/SSH.
+**Fetch** é uma ação explícita ao lado do nome do repositório e na barra de ações de sua página. **Pull** faz fetch da branch escolhida e tenta merge `--ff-only`, preservando alterações e arquivos ignorados; divergência gera falha sem merge automático. A exclusão remota exige digitar o nome completo e usa `--force-with-lease` exclusivamente como comparação do SHA revisado para remover a referência: se o servidor mudou, a exclusão é recusada. Isso não habilita push forçado de commits ou reescrita de branches remotas. URLs/destinos de push são revalidados e incluídos apenas no hash do estado; credenciais permanecem no Git Credential Manager/SSH.
 
 Merge e rebase exigem árvore limpa e branch atual ativa. Rebase avisa sobre reescrita e referências remotas conhecidas; não usa autostash, atualizações implícitas de outras branches nem push automático. O modo interativo permite reordenar de 1 a 200 commits lineares e escolher **Pick**, **Drop**, **Squash** e **Fixup**; Squash combina mensagens existentes. Não aceita comandos `exec` ou texto livre na sequência. O editor de sequência é um arquivo temporário gerado pelo servidor com apenas ações/SHA validados e removido após a chamada. Merges dentro do intervalo exigem tratamento separado.
 
@@ -229,7 +368,15 @@ Stage/Unstage por linhas atualiza somente a entrada do arquivo no índice e pres
 
 Descartar linhas/blocos desfaz somente as alterações não preparadas escolhidas no arquivo working, preservando o índice. Descartar toda uma adição não rastreada pode remover o arquivo, com aviso na revisão. CRLF uniforme é preservado; combinações de fim de arquivo inconsistentes, mixed EOL ou resultados de filtros que não correspondam ao texto canônico são recusados nesse fluxo parcial. O menu de arquivo também oferece descarte inteiro em Unstaged: restaura o conteúdo do índice e remove somente arquivos novos selecionados. Não há descarte na área Staged.
 
-Clique com o botão direito em um arquivo de Unstaged/Staged para abrir o menu, preservando uma seleção múltipla que já o contenha. Fora dela, o clique seleciona somente o alvo. Opções: **Open**, External Diff, mostrar no Explorer, blame, histórico, Stage/Unstage, ação de todos os arquivos do grupo, stash dos selecionados, salvar como patch e copiar caminhos relativos/completos. Unstaged também oferece descarte e Ignore (arquivo, extensão ou pasta), permitido somente para não rastreados. Ignore acrescenta regras literais ao .gitignore da raiz, sem preparar arquivos. Stash guarda tanto o lado staged como o unstaged dos caminhos escolhidos e exige HEAD existente; não aplica nem remove stashes automaticamente. Descarte, stash e ignore exigem revisão e token do estado. Esses menus limitam lotes a 500 caminhos, 2 MB por arquivo e 20 MB no conjunto lido; consultas e patches completos têm limites de saída.
+Clique com o botão direito em um arquivo de Unstaged/Staged para abrir o menu, preservando uma seleção múltipla que já o contenha. Fora dela, o clique seleciona somente o alvo. Opções: **Open**, External Diff, mostrar no Explorer, blame, histórico, Stage/Unstage, ação de todos os arquivos do grupo, stash dos selecionados, salvar como patch e copiar caminhos relativos/completos. Unstaged também oferece descarte e Ignore (arquivo, extensão ou pasta), permitido somente para não rastreados. Ignore acrescenta regras literais ao .gitignore da raiz, sem preparar arquivos. Descarte e ignore exigem revisão e token do estado. Esses menus limitam lotes a 500 caminhos, 2 MB por arquivo e 20 MB no conjunto lido; consultas e patches completos têm limites de saída.
+
+**Salvar stash** abre um diálogo com os arquivos alterados elegíveis e caixas de seleção, inicialmente marcadas conforme a seleção no menu. É possível incluir arquivos dos dois grupos, ajustar a seleção e informar uma mensagem opcional de até 200 caracteres, sem quebras de linha. **Salvar stash** confirma essa seleção e revalida o estado antes da escrita. A mensagem faz parte do token de revisão; em branco, o Git usa sua mensagem padrão. O comando nativo `git stash push --include-untracked` é limitado aos caminhos escolhidos e guarda tanto o lado staged como o unstaged. Exige commit inicial, ausência de conflitos/operações pendentes e mantém as restrições de arquivos compatíveis dos menus. Uma execução com resultado incerto exige atualização explícita, sem repetição automática. Não há apply, pop ou drop automático.
+
+O grupo **Stashes** lê até 500 entradas do Git local, incluindo as criadas por outras ferramentas, e oferece atualização manual. Após salvar pelo GitCosmos, a lista aberta e o histórico são atualizados sem apagar o rascunho do formulário de commit. Cada entrada mostra mensagem/referência e apresenta SHA e data no tooltip. Clicar em um stash abre o **Histórico**, seleciona seu SHA e posiciona a lista nessa linha, preservando os filtros atuais. Os detalhes usam as mesmas abas **Commit**, **Changes** e **File Tree**, com arquivos, diffs e conteúdo no painel existente, sem diálogo separado. Se um filtro explícito excluir o stash, seus detalhes ficam acessíveis com aviso, assim como ao selecionar uma branch.
+
+Em **Todos os commits**, o grafo inclui os stashes anteriores do reflog, cada um identificado por uma pill `stash@{n}` e ligado ao commit de origem. Os commits auxiliares que guardam índice e arquivos novos são omitidos do grafo. A paginação conta as linhas visíveis, e o snapshot também detecta alterações no reflog dos stashes. O filtro explícito de branch mantém sua ancestralidade. As leituras são limitadas a 500 stashes e 10.000 commits examinados por consulta que precise filtrar os auxiliares; ao exceder um limite, a API informa a falha em vez de devolver resultado incompleto.
+
+Arquivos novos são mantidos no terceiro parent do formato nativo do stash; um stash só com arquivos novos pode ter o diff principal vazio sem estar vazio. Os detalhes e a árvore consultam esses snapshots adicionais. Arquivos existentes apenas no índice salvo também são incluídos, com diff contra a base correta. A leitura não aplica nem remove stashes e não altera arquivos locais. Aplicar, retirar e excluir stashes continuam para um incremento posterior.
 
 **Open** abre a janela **Abrir com** do Windows, para o usuário escolher o programa. External Diff usa as ferramentas suportadas detectadas (VS Code/Visual Studio), sobre snapshots temporários. No texto selecionado, o botão direito oferece **Abrir na linha em…**, histórico das linhas, copiar o texto e copiar como patch. A lista de navegação por linha é descoberta em instalações reconhecidas de VS Code, Rider (incluindo Toolbox), Visual Studio, Notepad++ e Sublime Text, filtrada por extensões de código/texto e capacidades do adaptador. Um programa ausente não aparece; nenhum caminho de executável vem do navegador. O diálogo Abrir com permite escolher outros aplicativos instalados.
 
@@ -325,9 +472,22 @@ O Vue é executado no navegador. O Node.js é necessário para desenvolver e com
 
 ## Atualização automática do estado local
 
-Enquanto a interface estiver aberta, todos os repositórios cadastrados são consultados ao iniciar e a cada 60 segundos, inclusive os que não estão expandidos no Explorer. O botão Atualizar estado continua disponível no Explorer e nas telas existentes. Consultas automáticas não se sobrepõem: uma rodada ainda em andamento é concluída antes de aceitar outra. A consulta é local e não executa fetch, pull ou push. Temporizadores de abas em segundo plano podem ser limitados pelo navegador.
+Enquanto a interface estiver aberta, o backend monitora os arquivos e os metadados Git dos repositórios cadastrados, inclusive os que não estão expandidos no Explorer. Eventos são agrupados em janelas de **750 ms**, e somente os repositórios afetados têm o estado local consultado. A comunicação usa uma consulta de notificações que aguarda até 20 segundos no servidor, sem executar Git enquanto está ociosa. Worktrees também monitoram seus diretórios de metadados e o diretório Git compartilhado. Dados internos de objetos e locks do Git são ignorados pelo monitor; alterações no reflog de stashes são observadas.
 
-Repositórios com arquivos alterados (incluindo staged, untracked ou conflitos) e todos os workspaces que os contêm recebem nome e bolinha na cor laranja dos títulos. O destaque desaparece após uma consulta bem-sucedida indicar ausência de alterações. Falhas mantêm o último estado conhecido e apresentam erro; ahead/behind sem alterações de arquivos não produz esse destaque. O sidebar, catálogo, Mission Control, lista de workspaces e dashboard compartilham essas informações. A atualização não recarrega automaticamente o diff nem descarta rascunhos de commit.
+Uma consulta geral ao iniciar e a cada **60 segundos** serve de segurança para eventos perdidos, pastas indisponíveis e falhas do monitoramento. Leituras por repositório são deduplicadas; o processamento das notificações é sequencial, e a API mantém o limite de concorrência de leituras Git. Falhas da conexão de notificações têm nova tentativa após cinco segundos; sessões e cursores permitem retomar após reinício do backend. Essas atualizações automáticas são locais e não executam fetch, pull ou push. Temporizadores e conexões de abas em segundo plano podem ser limitados pelo navegador.
+
+As verificações automáticas não esvaziam nem remontam os painéis. O catálogo preserva os objetos cujo estado continua igual. Branches, remotes, tags e stashes permanecem visíveis durante consultas e só recebem dados diferentes. O Histórico compara o snapshot de referências/stashes: se ele não mudou, mantém linhas, detalhes, acordeão, paginação, expansão de merges e scroll. Alterações apenas em arquivos locais não fazem o Histórico reiniciar. Se houver commits ou referências novos, atualiza em segundo plano as páginas já carregadas e preserva o commit selecionado enquanto ele continuar disponível. A aplicação de mudanças no Histórico aguarda o fechamento de um menu de commit aberto.
+
+Em Alterações locais, a comparação da lista não depende apenas dos contadores. O diff selecionado também é conferido para detectar novas edições no mesmo arquivo; conteúdo idêntico mantém o componente e a seleção de linhas. Atualizações aguardam operações de edição e menus de arquivo abertos. Respostas antigas, erros e cancelamentos preservam os dados conhecidos. A checagem de segurança de 60 segundos continua funcionando em segundo plano, sem recarregar visualmente a página quando nada mudou.
+A seta ao lado de **Fetch**, somente na página do repositório, oferece **Atualizar somente estado local**, sem acesso aos remotes. O clique principal continua fazendo Fetch e atualização de estado. O cabeçalho redundante de atualização do Histórico foi removido. Atualizações locais preservam os rascunhos de commit e a seleção de arquivo enquanto ele existir, e aguardam operações de edição em andamento. O Histórico preserva o commit selecionado e seus filtros ao receber notificações locais.
+
+No sidebar, o botão com SVG de Fetch fica ao lado do nome de cada repositório e reúne **Fetch e atualizar estado**. Não há botões de atualização ou Fetch duplicados dentro de Branches, Remotes ou Stashes; falhas de leitura oferecem apenas **Tentar novamente**. O clique consulta os remotes configurados e faz fetch de cada um sequencialmente, usando a pré-validação/token do backend, sem force, prune ou repetição automática. Ao concluir ou falhar parcialmente, atualiza estado e recursos conhecidos. Repositórios sem remote ainda têm seu estado local atualizado. Chamadas concorrentes para o mesmo repositório, mesmo por workspaces diferentes, são deduplicadas. Uma atualização manual substitui uma consulta de estado anterior ainda em andamento para evitar aplicar dados anteriores ao fetch.
+
+Na página do repositório, **Fetch**, **Pull**, **Push** e **Console** são botões quadrados com os SVGs fornecidos e o nome abaixo. Fetch reúne a atualização de estado e a consulta remota; Pull e Push usam os diálogos de revisão e confirmação existentes. Pull usa o upstream da branch atual, que deve estar configurado, e mantém o comportamento fast-forward only. A atualização após as ações preserva o formulário montado e seu rascunho de commit.
+
+**Console** abre um diálogo com as ferramentas instaladas reconhecidas: Git Bash e PowerShell (PowerShell 7 preferido quando disponível, com fallback para Windows PowerShell). Após a escolha e confirmação, abre uma janela visível na raiz local cadastrada do repositório. O backend resolve e valida o caminho por ID e workspace; o navegador envia apenas o identificador da ferramenta, sem executável, caminho ou comando livre. PowerShell inicia sem carregar profiles, mantendo o diretório solicitado. A abertura é local e não depende de Node no ambiente integrado.
+
+Repositórios com arquivos alterados (incluindo staged, untracked ou conflitos) e todos os workspaces que os contêm recebem nome e bolinha na cor escolhida no menu de contexto. Sem escolha personalizada, o padrão permanece o laranja dos títulos. O destaque desaparece após uma consulta bem-sucedida indicar ausência de alterações. Falhas mantêm o último estado conhecido e apresentam erro; ahead/behind sem alterações de arquivos não produz esse destaque. O sidebar, catálogo, Mission Control, lista de workspaces e dashboard compartilham essas informações. A atualização preserva rascunhos e seleções. Um diff aberto só recebe novo conteúdo quando a comparação detecta uma alteração real.
 
 ## Redimensionamento dos painéis
 
@@ -362,3 +522,59 @@ Os ícones da interface usam [Material Icons do Google](https://developers.googl
 SQLite e EF Core possuem o modelo inicial de Workspace, GitRepository e WorkspaceRepository. A API aplica migrations pendentes automaticamente antes de aceitar requisições, sem recriar o banco. A conexão padrão usa `Data Source=gitcosmos.db`, relativa ao diretório de trabalho do processo. Para fixar o local, configure `ConnectionStrings__GitCosmos` com caminho absoluto. O relacionamento permite compartilhar repositórios entre workspaces e impede vínculos repetidos; esses vínculos já podem ser gerenciados pela interface e pela API. O MVP usa Git CLI, respeita a autenticação já configurada no computador e não requer Azure ou Docker.
 
 Licença MIT. Consulte [LICENSE](LICENSE).
+
+## Menus do Explorer e cores
+
+O sidebar mantém apenas o ícone principal de Fetch junto ao nome do repositório. A seta com a opção de atualização exclusivamente local fica na barra de ações da página. A listagem do Mission Control compartilha as colunas entre as linhas, mantendo branches, estado e contadores alinhados mesmo quando os textos de estado têm larguras diferentes. Nomes longos de branches na listagem têm reticências e tooltip.
+
+Clique com o botão direito no título de um grupo para acessar:
+
+- **Branches:** criar branch, selecionar branches locais inativas e ordenar alfabeticamente, em ordem inversa ou por uso recente.
+- **Remotes:** adicionar remote e ordenar suas referências pelos mesmos critérios. Adicionar remote configura o Git local; o Fetch continua explícito.
+- **Tags:** criar tag e ordenar a listagem. Clicar numa tag seleciona seu commit no Histórico.
+- **Submódulos:** adicionar por URL HTTP(S), SSH ou Git e pasta relativa dentro do repositório; atualizar os submódulos configurados para os commits registrados no índice. A atualização usa `--init --checkout`, sem `--remote`, `--recursive` ou `--force`. Submódulos com alterações locais impedem a operação. Pastas externas, links e protocolos `file`/`ext` são recusados. As ações passam por revisão e confirmação; a adição pode preparar a entrada do submódulo e `.gitmodules`, conforme o Git nativo. Referência: [documentação de submódulos do Git](https://git-scm.com/docs/git-submodule).
+
+A seleção de branches inativas usa a data do commit na ponta da branch, com prazo configurável e padrão de 90 dias; exclui a branch atual e branches em uso por worktrees. Selecionar não exclui branches. A ordenação e as referências visitadas no GitCosmos ficam no navegador, por repositório e grupo. Uso recente considera navegação no próprio GitCosmos.
+
+O menu do nome do **repositório** oferece console, Explorador de Arquivos, nome de exibição, movimentação entre workspaces e remoção de vínculos. Remover um, os outros ou todos os repositórios de um workspace exige confirmação e preserva pastas e histórico Git; eles continuam no catálogo. Mover adiciona o vínculo no destino antes de remover o vínculo na origem. Se uma etapa falhar, a lista é atualizada para mostrar os vínculos confirmados, sem apagar ou mover pastas. O nome de exibição é um alias salvo neste navegador; não renomeia a pasta nem o remote.
+
+O menu do **workspace** permite abrir, renomear, expandir/recolher seus repositórios e escolher cor. **Não oferece exclusão nem remoção de workspace**; o gerenciamento dessas ações permanece na página própria. Repositórios e workspaces têm cores independentes, escolhidas entre tokens globais da paleta e persistidas no navegador; o botão de limpar restaura o padrão do tema. Os menus também podem ser abertos por `Shift+F10` ou pela tecla de menu de contexto.
+
+## Ações de commits e stashes
+
+O botão direito em uma linha do Histórico oferece criação de branch/tag naquele SHA, checkout destacado, cherry-pick, revert, reset, patch, comparação com alterações locais e cópia do SHA/informações. Commits já pertencentes ao histórico do branch atual oferecem o submenu de rebase interativo e ações rápidas de mensagem, edição, squash/fixup no pai e descarte. Commits externos à ancestralidade atual também oferecem rebase do branch atual para aquele ponto.
+
+Mutações usam token do estado e nova validação sob o bloqueio do diretório Git compartilhado antes de executar; essa preparação é interna nos formulários de envio único. Operações que alteram o histórico requerem branch atual e árvore de trabalho limpa; o Reset permite Soft/Mixed/Hard e exige digitar o SHA completo. O modo é escolhido no próprio formulário de Reset. Cherry-pick/revert de merges exigem escolher o pai principal. Nenhum desses fluxos faz push automático ou habilita force push.
+
+Rebase interativo e ações rápidas ficam limitados a intervalos lineares de até 200 commits, sem merges no intervalo; branches publicadas recebem aviso. Editar interrompe o rebase para alteração do commit. Stage/Unstage de arquivos e Commit com Amend são permitidos no ponto de edição identificado pelo Git, sem Push; depois use Continuar ou Abortar. Conflitos de merge, rebase, cherry-pick e revert usam o resolvedor e os controles de recuperação existentes. A API não tenta resolver, continuar ou abortar automaticamente.
+
+O menu de **stash**, no sidebar e no grafo, oferece aplicar, renomear, salvar como patch e excluir. Duplo clique abre o formulário único de aplicação. Aplicar usa `stash apply --index`, preserva o stash e não executa Pop. Exclusão exige digitar a referência ordinal exibida. Renomear preserva o snapshot nativo, usando store e remoção da entrada anterior; uma falha parcial pode manter uma entrada duplicada, que deve ser conferida antes de repetir. A leitura usa SHAs e a ordem real do reflog, sem depender do formato de data do Git.
+
+Patches e comparações são leituras locais limitadas a dois milhões de caracteres, sem truncamento silencioso. A comparação mostra os arquivos rastreados diferentes entre o commit e a árvore de trabalho, com seleção individual para o diff. Arquivos não rastreados não são incluídos implicitamente nessa comparação.
+
+## Diagnóstico de falhas Git
+
+Falhas de Push/Fetch e outras operações passam a distinguir resolução DNS, conexão, autenticação/permissão, rejeição por divergência e hooks. O executor captura uma quantidade limitada de stderr apenas para classificação interna; a interface recebe mensagens localizadas em pt-BR/es/en, sem devolver stderr bruto ou credenciais. Uma falha de envio não apaga um commit local, e não provoca repetição automática de Push.
+
+### Tags, submódulos e cherry-pick
+
+Cherry-pick, criação de tag e adição de submódulo usam um único formulário: o botão da ação prepara/revalida e executa, sem abrir uma segunda confirmação. Cherry-pick permite criar o commit automaticamente ou somente aplicar as alterações no índice, além de anexar a origem à mensagem. A indicação de conflitos vem de uma prévia do Git; se a verificação não estiver disponível, a interface apresenta estado desconhecido.
+
+A criação de tag gera uma tag anotada no ponto selecionado. A mensagem é opcional; quando vazia, o nome da tag é usado na anotação. Push é opcional e permite escolher o remoto. Se a publicação falhar, a tag local é preservada e a mensagem orienta publicar essa tag sem repetir a criação. O menu de uma tag permite checkout do commit, detalhes, Push, merge/rebase normal ou interativo na branch atual, criação de branch/tag, exclusão local e cópia do nome. A integração usa explicitamente `refs/tags/...`, sem confundir uma branch com o mesmo nome. Excluir uma tag local não a exclui do remoto.
+
+Ao adicionar submódulos, **Buscar submódulos aninhados** habilita a atualização recursiva após a adição. O menu de cada submódulo permite abrir o repositório filho no GitCosmos, console, Explorer ou VS Code instalado, abrir histórico, atualizar, mover, excluir, adicionar outro submódulo e copiar caminhos. Abrir o filho reutiliza seu cadastro global e não cria um vínculo implícito no workspace do pai. Caminhos são resolvidos somente entre submódulos cadastrados. Mover e excluir usam Git, preservando a consistência de `.gitmodules` e do índice; alterações locais, arquivos ignorados e operações pendentes bloqueiam essas ações. As mudanças de metadados ficam preparadas para commit no repositório pai. Atualizar mantém a revisão referenciada pelo pai, sem avançar automaticamente para a ponta remota. Console e editor são descobertos no computador e não são instalados pela aplicação.
+### Formulários de operações Git
+
+Criar/renomear/excluir branch, criar worktree, configurar/remover tracking, rebase normal/interativo e ações sobre commits usam uma única janela com envio direto. A troca de branch local/remoto executa sem janela de confirmação; se falhar, apresenta o erro e permite uma tentativa manual. O commit normal usa a mensagem/descrição da área de commit sem abrir revisão. Erros continuam abrindo uma janela, preservando o rascunho. Amend e Commit and Push mantêm a revisão existente. Clonagem e resolução de conflitos também preservam seus fluxos.
+
+Criar branch oferece **trocar após criar**, marcada por padrão; desligada, cria somente a referência. Excluir branch oferece excluir também o remoto correspondente quando existe upstream remoto; essa escolha é explícita, usa lease para a referência remota e não força exclusão de branch local não mesclada. Se somente a exclusão remota falhar, a mensagem informa que a referência local já foi excluída. A criação de worktree aceita a origem, nome de uma nova branch e caminho de destino ainda inexistente; selecionar pasta escolhe a pasta pai e compõe uma nova subpasta com o nome informado.
+
+Rebase normal oferece autostash opt-in, realizado pelo Git; arquivos não rastreados não são guardados por essa opção. Conflitos continuam exigindo resolução manual. O rebase interativo carrega os commits ao abrir, permite reordenar/escolher ações e consultar Commit, Changes e File Tree na mesma janela. Antes de executar, revalida a lista e bloqueia execução se o estado mudou. Oferece atualizar referências dependentes e criar um branch de backup em `gitcosmos/backup-<identificador>`, preservado mesmo se o rebase falhar. A prévia de cherry-pick só informa ausência de conflitos quando a verificação nativa fornece resultado válido. Os dialogs usam o SVG existente do símbolo GitCosmos, sem a escrita, e cores dos temas Cosmic.
+
+Ainda têm duas etapas: fast-forward, adicionar remoto, atualizar todos os submódulos pelo grupo, continuar/abortar operações pendentes, Amend, Commit and Push, clonagem e resolução de conflitos. A configuração e as confirmações internas da API não acrescentam telas aos demais formulários.
+
+### Editar remoto
+
+Clique com o botão direito no nome de um remoto (por exemplo, origin) ou em uma de suas branches e escolha **Editar remoto**. A janela única permite alterar nome e URL e oferece **Testar conexão**. O teste consulta a URL preenchida com ls-remote sem salvar a configuração, fazer fetch ou atualizar referências. A edição usa os comandos nativos remote rename/set-url, com revalidação do token do estado antes de executar. Uma URL de Push configurada separadamente é preservada. Falhas não provocam repetição automática; uma falha de URL após renomeação informa que o nome já mudou.
+
+O campo **Conta** está reservado para a milestone 4 e, por enquanto, permanece na configuração Git da máquina. O contrato prevê opções de conta por identificador, sem transportar credenciais pelo formulário; a API atual rejeita uma conta específica até que o gerenciamento de contas seja implementado. Não há armazenamento de senhas/tokens no banco. URLs com senha embutida não são aceitas na edição e senhas de URLs legadas são removidas da resposta exibida. A identidade Git existente continua sendo usada pelo Credential Manager/SSH da máquina.

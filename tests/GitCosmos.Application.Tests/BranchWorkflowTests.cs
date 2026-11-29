@@ -6,6 +6,40 @@ namespace GitCosmos.Application.Tests;
 
 public class BranchWorkflowTests
 {
+    [Theory]
+    [InlineData("default")][InlineData("noFastForward")][InlineData("fastForwardOnly")][InlineData("squash")]
+    public async Task RealGitHonorsMergeModesWithoutAPreliminaryMergeInTheWorkingTree(string mode)
+    {
+        await using var fixture = await GitTestDirectory.CreateAsync(); var root = fixture.RepositoryPath;
+        await fixture.RunAsync(root, "config", "user.name", "Tests"); await fixture.RunAsync(root, "config", "user.email", "tests@example.invalid"); await fixture.RunAsync(root, "config", "commit.gpgSign", "false");
+        await File.WriteAllTextAsync(Path.Combine(root, "base.txt"), "base\n"); await fixture.RunAsync(root, "add", "--all"); await fixture.RunAsync(root, "commit", "-qm", "Base"); await fixture.RunAsync(root, "branch", "-M", "main");
+        var original = (await fixture.RunAsync(root, "rev-parse", "HEAD")).Trim(); await fixture.RunAsync(root, "switch", "-c", "feature"); await File.WriteAllTextAsync(Path.Combine(root, "feature.txt"), "feature\n"); await fixture.RunAsync(root, "add", "--all"); await fixture.RunAsync(root, "commit", "-qm", "Feature");
+        var feature = (await fixture.RunAsync(root, "rev-parse", "HEAD")).Trim(); await fixture.RunAsync(root, "switch", "main");
+        var runner = new GitProcessRunner("git", TimeSpan.FromSeconds(10)); var inspector = new GitRepositoryInspector(runner); var adapter = new RepositoryBranches(runner, new GitMutationRunner(), inspector, new RepositoryChangesReader(runner, inspector));
+        var request = new RepositoryBranchRequest(1, 0, "merge", "feature", MergeOption: mode); var plan = await adapter.PrepareAsync(root, request);
+        Assert.True(plan.CanMerge); Assert.False(File.Exists(Path.Combine(root, "feature.txt"))); Assert.Equal(original, (await fixture.RunAsync(root, "rev-parse", "HEAD")).Trim());
+        await adapter.ExecuteAsync(root, new(request, plan.Token)); Assert.True(File.Exists(Path.Combine(root, "feature.txt")));
+        var actual = (await fixture.RunAsync(root, "rev-parse", "HEAD")).Trim();
+        if (mode == "squash") { Assert.Equal(original, actual); Assert.Contains("feature.txt", await fixture.RunAsync(root, "diff", "--cached", "--name-only")); }
+        else if (mode == "noFastForward") { Assert.NotEqual(feature, actual); Assert.Equal(3, (await fixture.RunAsync(root, "rev-list", "--parents", "-1", "HEAD")).Trim().Split(' ').Length); }
+        else Assert.Equal(feature, actual);
+    }
+    [Fact]
+    public async Task RealGitPushesAllTagsAndProtectsForcePushAgainstAnUnexpectedRemoteUpdate()
+    {
+        await using var fixture = await GitTestDirectory.CreateAsync(); var root = fixture.RepositoryPath;
+        await fixture.RunAsync(root, "config", "user.name", "Tests"); await fixture.RunAsync(root, "config", "user.email", "tests@example.invalid"); await fixture.RunAsync(root, "config", "commit.gpgSign", "false"); await fixture.RunAsync(root, "config", "tag.gpgSign", "false");
+        await File.WriteAllTextAsync(Path.Combine(root, "base.txt"), "base\n"); await fixture.RunAsync(root, "add", "--all"); await fixture.RunAsync(root, "commit", "-qm", "Base"); await fixture.RunAsync(root, "branch", "-M", "main"); var original = (await fixture.RunAsync(root, "rev-parse", "HEAD")).Trim();
+        await fixture.RunAsync(root, "switch", "-c", "feature"); await File.WriteAllTextAsync(Path.Combine(root, "feature.txt"), "feature\n"); await fixture.RunAsync(root, "add", "--all"); await fixture.RunAsync(root, "commit", "-qm", "Feature"); var feature = (await fixture.RunAsync(root, "rev-parse", "HEAD")).Trim();
+        var remote = Path.Combine(fixture.Root, "remote.git"); await fixture.RunAsync(fixture.Root, "init", "--bare", "--quiet", "--template=", remote); await fixture.RunAsync(root, "remote", "add", "origin", remote); await fixture.RunAsync(root, "push", "origin", "feature"); await fixture.RunAsync(root, "tag", "snapshot-tag");
+        var runner = new GitProcessRunner("git", TimeSpan.FromSeconds(10)); var inspector = new GitRepositoryInspector(runner); var adapter = new RepositoryBranches(runner, new GitMutationRunner(), inspector, new RepositoryChangesReader(runner, inspector));
+        var request = new RepositoryBranchRequest(1, 0, "push", "feature", Remote: "origin", RemoteBranch: "feature", PushAllTags: true); var plan = await adapter.PrepareAsync(root, request); await adapter.ExecuteAsync(root, new(request, plan.Token));
+        Assert.Equal(feature, (await fixture.RunAsync(remote, "rev-parse", "refs/tags/snapshot-tag")).Trim());
+        await fixture.RunAsync(root, "switch", "main"); await fixture.RunAsync(root, "update-ref", "refs/heads/feature", original); request = request with { ForcePush = true, PushAllTags = false }; plan = await adapter.PrepareAsync(root, request); await adapter.ExecuteAsync(root, new(request, plan.Token));
+        Assert.Equal(original, (await fixture.RunAsync(remote, "rev-parse", "refs/heads/feature")).Trim());
+        plan = await adapter.PrepareAsync(root, request); await fixture.RunAsync(remote, "update-ref", "refs/heads/feature", feature);
+        await Assert.ThrowsAsync<OperationFailedAppException>(() => adapter.ExecuteAsync(root, new(request, plan.Token))); Assert.Equal(feature, (await fixture.RunAsync(remote, "rev-parse", "refs/heads/feature")).Trim());
+    }
     [Fact]
     public async Task RealGitWorkflowsUseOnlyTemporaryRepositoriesAndRecoverExplicitlyFromConflicts()
     {

@@ -7,7 +7,7 @@ using GitCosmos.Application.Common.Localization;
 using GitCosmos.Application.DTOs.Requests.Repository;
 using GitCosmos.Application.Interfaces.Git;
 namespace GitCosmos.Infrastructure.Git;
-public class LocalFiles(IBoundedGitProcessRunner reader, IGitMutationRunner writer, IGitRepositoryInspector inspector,
+public partial class LocalFiles(IBoundedGitProcessRunner reader, IGitMutationRunner writer, IGitRepositoryInspector inspector,
     IRepositoryChangesReader changes, IGitBlobReader blobs, ICommitFileDesktop desktop, IWorkingFileEditors editors) : ILocalFiles
 {
     private record State(string Token, GitChangesSnapshot Changes, Dictionary<string, byte[]?> Working, string Index, string Head, byte[]? Ignore);
@@ -37,8 +37,8 @@ public class LocalFiles(IBoundedGitProcessRunner reader, IGitMutationRunner writ
         foreach (var path in request.Paths)
         {
             var file = status.Files.SingleOrDefault(file => file.Path == path) ?? throw Stale();
-            if (file.IsSubmodule || file.IsConflicted || file.OriginalPath is not null && mutable) throw Invalid();
-            if (request.Area == "staged" ? file.IndexStatus == "." : file.WorkTreeStatus == ".") throw Stale();
+            if (file.IsSubmodule || file.IsConflicted || file.OriginalPath is not null && mutable && request.Action != "snapshot") throw Invalid();
+            if (request.Action is not ("stash" or "snapshot") && (request.Area == "staged" ? file.IndexStatus == "." : file.WorkTreeStatus == ".")) throw Stale();
             var full = CommitExplorer.SafePath(root, path); if (Directory.Exists(full)) throw Invalid();
             working[path] = mutable || request.Action is "patch" or "blame" or "lineHistory" or "diff" ? await Working(root, path, ct) : null;
             if (working.Values.Sum(bytes => bytes?.Length ?? 0) > 20_000_000) throw Invalid();
@@ -50,7 +50,7 @@ public class LocalFiles(IBoundedGitProcessRunner reader, IGitMutationRunner writ
         var pending = new[] { "MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "BISECT_LOG", "rebase-apply", "rebase-merge" }.Any(name => Path.Exists(Path.Combine(gitDir, name)));
         if (mutable && (pending || status.Status.Conflicted > 0)) throw Invalid();
         var ignore = request.Action == "ignore" ? await Working(root, ".gitignore", ct) : null;
-        var token = Hash(JsonSerializer.Serialize(new { root, request.RepositoryId, request.WorkspaceId, request.Paths, request.Area, request.Action, request.Pattern, index, head, pending, status, Files = working.ToDictionary(pair => pair.Key, pair => pair.Value is null ? "absent" : Hash(pair.Value)), Ignore = ignore is null ? "absent" : Hash(ignore) }));
+        var token = Hash(JsonSerializer.Serialize(new { root, request.RepositoryId, request.WorkspaceId, request.Paths, request.Area, request.Action, request.Pattern, request.StashMessage, request.IncludeUntracked, index, head, pending, status, Files = working.ToDictionary(pair => pair.Key, pair => pair.Value is null ? "absent" : Hash(pair.Value)), Ignore = ignore is null ? "absent" : Hash(ignore) }));
         return new(token, status, working, index, head, ignore);
     }
     private static (string Mode, string Oid)? Entry(string index, string path)
@@ -77,7 +77,12 @@ public class LocalFiles(IBoundedGitProcessRunner reader, IGitMutationRunner writ
     }
     private static LocalFilesPlan Plan(State state, LocalFilesRequest request)
     {
-        if (request.Action is not ("discard" or "stash" or "ignore") || request.Action == "discard" && request.Area != "working" || request.Action == "stash" && state.Head.Length == 0) throw Invalid();
+        if (request.Action is not ("discard" or "stash" or "snapshot" or "ignore") || request.Action == "discard" && request.Area != "working" || request.Action is "stash" or "snapshot" && state.Head.Length == 0) throw Invalid();
+        if (request.Action == "snapshot")
+        {
+            var candidates = state.Changes.Files.Where(file => !file.IsUntracked || request.IncludeUntracked).ToArray();
+            if (candidates.Any(file => file.IsConflicted || file.IsSubmodule) || !candidates.Select(file => file.Path).ToHashSet(StringComparer.Ordinal).SetEquals(request.Paths)) throw Invalid();
+        }
         var preview = request.Action == "ignore" ? IgnoreRules(state, request) : string.Join('\n', request.Paths);
         return new(Hash(state.Token + "\n" + preview), request.Action, request.Paths, preview);
     }
@@ -91,7 +96,13 @@ public class LocalFiles(IBoundedGitProcessRunner reader, IGitMutationRunner writ
             var original = state.Ignore ?? []; var text = Text(original);
             await Save(root, ".gitignore", Encoding.UTF8.GetBytes(text + (text.Length > 0 && !text.EndsWith('\n') ? "\n" : "") + plan.Preview), state.Ignore, ct);
         }
-        else if (request.Action == "stash") await Mutate(root, ["--literal-pathspecs", "stash", "push", "--include-untracked", "--message", "GitCosmos selected files", "--", .. request.Paths], ct);
+        else if (request.Action == "snapshot") await SaveSnapshot(root, request, state, ct);
+        else if (request.Action == "stash")
+        {
+            var args = new List<string> { "--literal-pathspecs", "stash", "push", "--include-untracked" };
+            if (!string.IsNullOrWhiteSpace(request.StashMessage)) args.AddRange(["--message", request.StashMessage.Trim()]);
+            args.AddRange(["--", .. request.Paths]); await Mutate(root, args, ct);
+        }
         else
         {
             var tracked = request.Paths.Where(path => Entry(state.Index, path) is not null).ToArray();

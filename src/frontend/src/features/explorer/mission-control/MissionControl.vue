@@ -5,11 +5,13 @@ import Button from 'primevue/button';
 import { CatalogApiService } from '../../../core/catalog/catalog-api.service';
 import type { CatalogSnapshot } from '../../../core/catalog/catalog.model';
 import { useExplorerStore } from '../../../core/catalog/explorer.store';
+import { useExplorerAppearance } from '../../../core/preferences/explorer-appearance.store';
 import { useLanguageStore } from '../../../core/i18n/language.store';
 import { ApiError } from '../../../core/api/api-error';
 import RepositoryOverview from '../repository-overview/RepositoryOverview.vue';
 import CatalogAddDialog from '../catalog-add-dialog/CatalogAddDialog.vue';
 const props = defineProps<{ all?: boolean }>();
+const appearance = useExplorerAppearance();
 const i18n = useLanguageStore(); const explorer = useExplorerStore(); const api = new CatalogApiService(() => i18n.language, i18n.t);
 const data = ref<CatalogSnapshot>({ workspaces: [], repositories: [] }); const loading = ref(true); const error = ref(''); const adding = ref(false);
 let request: AbortController | undefined;
@@ -43,7 +45,7 @@ watch(() => explorer.index, snapshot => { data.value = snapshot; });
 </div>
 <div class="workspace-tiles">
 <RouterLink v-for="workspace in data.workspaces" :key="workspace.id" class="workspace-tile" :to="'/workspaces/' + workspace.id">
-<strong :class="{ 'has-local-changes': explorer.changedWorkspaceIds.includes(workspace.id) }"><span v-if="explorer.changedWorkspaceIds.includes(workspace.id)" class="local-changes-dot" aria-hidden="true" />{{ workspace.name }}</strong>
+<strong :class="{ 'has-local-changes': explorer.changedWorkspaceIds.includes(workspace.id) }" :style="appearance.style('workspace:' + workspace.id)"><span v-if="explorer.changedWorkspaceIds.includes(workspace.id)" class="local-changes-dot" aria-hidden="true" />{{ workspace.name }}</strong>
 <small>{{ data.repositories.filter(repo => repo.workspaceIds.includes(workspace.id)).length }} {{ i18n.t('repositoriesMetric') }}</small>
 </RouterLink>
 <p v-if="!loading && data.workspaces.length === 0" class="muted">{{ i18n.t('explorerNoWorkspaces') }}</p>

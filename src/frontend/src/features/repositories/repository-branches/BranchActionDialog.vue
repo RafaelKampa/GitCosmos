@@ -1,53 +1,74 @@
 <script setup lang="ts">
-import { computed, onUnmounted, ref, watch } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import Dialog from 'primevue/dialog';
 import { RepositoryBranchApiService } from '../../../core/repositories/repository-branch-api.service';
 import { useLanguageStore } from '../../../core/i18n/language.store';
 import { ApiError } from '../../../core/api/api-error';
 import type { BranchItem, BranchOperation, BranchResources, RepositoryBranchPlan, RepositoryBranchRequest, RebaseStep } from '../../../core/repositories/models/repository-branch.model';
 import { branchActionLabels } from './branch-action-labels';
-const props = defineProps<{ repositoryId: number; workspaceId: number; branch: BranchItem; operation: BranchOperation; resources: BranchResources }>();
+import PushMergeDialog from './PushMergeDialog.vue';
+import OperationIdentity from '../../../shared/components/operation-identity/OperationIdentity.vue';
+import RebaseCommitPreview from './RebaseCommitPreview.vue';
+import { LocalFolderApiService } from '../../../core/file-system/local-folder-api.service';
+import type { CommitActionContext } from '../../../core/repositories/models/repository-branch.model';
+const props = defineProps<{ repositoryId: number; workspaceId: number; branch: BranchItem; operation: BranchOperation; resources: BranchResources; context?: CommitActionContext }>();
 const emit = defineEmits<{ close: []; changed: [message: string]; uncertain: []; busy: [value: boolean] }>();
 const i18n = useLanguageStore(); const api = new RepositoryBranchApiService(() => i18n.language, i18n.t);
-const name = ref(props.operation === 'checkoutRemote' || props.operation === 'worktree' ? props.branch.sourceBranch : '');
+const name = ref(props.operation === 'rename' ? props.branch.name : props.operation === 'checkoutRemote' ? props.branch.sourceBranch : '');
+const startBranch = ref(props.branch.name); const checkoutAfterCreate = ref(true); const deleteRemoteCounterpart = ref(false); const autoStash = ref(false); const updateRefs = ref(false); const backupBranch = ref(false); const selectedCommit = ref('');
+const localBranches = ref([props.branch]); const folders = new LocalFolderApiService(() => i18n.language, i18n.t);
 const remote = ref(props.branch.remote || props.resources.remotes[0] || ''); const remoteBranch = ref(props.branch.sourceBranch);
-const destination = ref(''); const message = ref(''); const upstream = ref(props.branch.upstream || ''); const baseBranch = ref(props.resources.currentBranch); const confirmation = ref('');
+const destination = ref(props.operation === 'commitReset' ? 'mixed' : props.context && props.context.parents.length > 1 ? '1' : ''); const message = ref(''); const upstream = ref(props.branch.upstream || ''); const baseBranch = ref(props.resources.currentBranch); const confirmation = ref('');
+const url = ref('');
+const commitChanges = ref(true); const appendOrigin = ref(false); const fetchNested = ref(false); const publishTag = ref(false);
+const cherryStatus = ref<boolean | null>(null); const previewLoading = ref(false); let previewController: AbortController | undefined;
+const singleForm = computed(() => ['stashApply', 'stashRename', 'stashDelete', 'create', 'commitCreate', 'rename', 'delete', 'deleteRemote', 'worktree', 'tag', 'commitTag', 'setUpstream', 'unsetUpstream', 'rebase', 'interactiveRebase', 'commitCheckout', 'commitCherryPick', 'commitRevert', 'commitReset', 'commitRebase', 'commitInteractiveRebase', 'commitReword', 'commitEdit', 'commitSquash', 'commitFixup', 'commitDrop', 'addSubmodule'].includes(props.operation));
+const tagForm = computed(() => props.operation === 'tag' || props.operation === 'commitTag');
 const busy = ref(false); const error = ref(''); const plan = ref<RepositoryBranchPlan | null>(null); const steps = ref<RebaseStep[]>([]);
-const needsName = computed(() => ['create', 'rename', 'tag', 'checkoutRemote'].includes(props.operation) || props.operation === 'worktree' && props.branch.isRemote);
-const needsRemote = computed(() => ['push', 'pullRequest', 'fetch'].includes(props.operation) && !props.branch.isRemote);
+const needsName = computed(() => ['create', 'rename', 'tag', 'checkoutRemote', 'commitCreate', 'commitTag'].includes(props.operation) || props.operation === 'worktree');
+const interactive = computed(() => props.operation === 'interactiveRebase' || props.operation === 'commitInteractiveRebase');
+const needsRemote = computed(() => ['push', 'pullRequest', 'fetch'].includes(props.operation) && !props.branch.isRemote || tagForm.value && publishTag.value);
+const direct = computed(() => ['fetch', 'pull', 'checkout', 'checkoutRemote'].includes(props.operation));
+
 let controller: AbortController | undefined; let reviewed: RepositoryBranchRequest | undefined;
 watch(busy, value => emit('busy', value));
 function failure(cause: unknown) { return cause instanceof ApiError ? cause.message : i18n.t('branchError'); }
 function request(): RepositoryBranchRequest {
-  const basic: RepositoryBranchRequest = { repositoryId: props.repositoryId, workspaceId: props.workspaceId, operation: props.operation, name: props.branch.name, newName: needsName.value ? name.value.trim() : '' };
-  if (['checkout', 'create', 'rename', 'delete'].includes(props.operation) && !props.branch.isRemote) return basic;
-  return { ...basic, isRemote: props.branch.isRemote, remote: remote.value, remoteBranch: remoteBranch.value, destination: destination.value, message: message.value, upstream: upstream.value, baseBranch: baseBranch.value, confirmation: confirmation.value };
+  if (['addRemote', 'addSubmodule', 'updateSubmodules'].includes(props.operation)) return { repositoryId: props.repositoryId, workspaceId: props.workspaceId, operation: props.operation, name: props.operation === 'addRemote' ? name.value.trim() : 'repository', newName: '', url: url.value.trim(), destination: destination.value.trim(), ...(props.operation === 'addSubmodule' ? { fetchNested: fetchNested.value } : {}) };
+  const basic: RepositoryBranchRequest = { repositoryId: props.repositoryId, workspaceId: props.workspaceId, operation: props.operation, name: props.operation === 'worktree' ? startBranch.value : props.branch.name, newName: needsName.value ? name.value.trim() : '' };
+  if (['checkout', 'create', 'rename', 'delete'].includes(props.operation) && !props.branch.isRemote) return { ...basic, ...(props.operation === 'create' ? { checkoutAfterCreate: checkoutAfterCreate.value } : props.operation === 'delete' ? { deleteRemoteCounterpart: deleteRemoteCounterpart.value } : {}) };
+  return { ...basic, isRemote: props.operation === 'worktree' ? startBranch.value === props.branch.name && props.branch.isRemote : props.branch.isRemote, remote: remote.value, remoteBranch: remoteBranch.value, destination: destination.value, message: message.value, upstream: upstream.value, baseBranch: baseBranch.value, confirmation: confirmation.value, ...(props.operation === 'commitCherryPick' ? { noCommit: !commitChanges.value, appendOrigin: appendOrigin.value } : {}), ...(tagForm.value ? { annotatedTag: true, publishTag: publishTag.value } : {}), ...(props.operation === 'commitCreate' ? { checkoutAfterCreate: checkoutAfterCreate.value } : {}), ...(['rebase', 'commitRebase'].includes(props.operation) ? { autoStash: autoStash.value } : {}), ...(interactive.value ? { updateRefs: updateRefs.value, backupBranch: backupBranch.value, steps: steps.value.map(step => ({ ...step })) } : {}) };
+}
+async function previewCherry() {
+  previewController?.abort(); const signal = (previewController = new AbortController()).signal; previewLoading.value = true; cherryStatus.value = null;
+  try { const response = await api.prepare(request(), signal); if (!signal.aborted) cherryStatus.value = response.result?.canMerge ?? null; }
+  catch { /* An unavailable check must not be presented as a clean cherry-pick. */ }
+  finally { if (!signal.aborted) previewLoading.value = false; }
 }
 async function prepare() {
-  if (busy.value || plan.value) return;
-  controller = new AbortController(); const signal = controller.signal; busy.value = true; error.value = '';
+  if (busy.value || previewLoading.value || plan.value && !singleForm.value) return;
+  controller = new AbortController(); const signal = controller.signal; busy.value = true; error.value = ''; let executing = false;
   try {
-    const value = request(); const response = await api.prepare(value, signal);
+    const previous = interactive.value ? plan.value : null; const value = request(); const response = await api.prepare(value, signal);
     if (!signal.aborted) {
       if (!response.result) throw new ApiError(i18n.t('branchError'));
+      if (previous && previous.stateToken !== response.result.stateToken) { plan.value = response.result; steps.value = (response.result.commits || []).map(commit => ({ sha: commit.sha, action: 'pick' })); selectedCommit.value = steps.value[0]?.sha || ''; error.value = i18n.t('branchStale'); return; }
       reviewed = value; plan.value = response.result;
-      steps.value = (response.result.commits || []).map(commit => ({ sha: commit.sha, action: 'pick' }));
+      if (!interactive.value) steps.value = (response.result.commits || []).map(commit => ({ sha: commit.sha, action: 'pick' }));
+      if (direct.value || singleForm.value) {
+        executing = true; const result = await api.execute(value, response.result.token, signal);
+        if (signal.aborted) return; if (!result.result) throw new ApiError(i18n.t('branchError'));
+        emit('changed', result.messages.join(' ')); emit('close');
+      }
     }
-  } catch (cause: unknown) { if (!signal.aborted) error.value = failure(cause); }
+  } catch (cause: unknown) { if (!signal.aborted) { error.value = failure(cause); if (!interactive.value) plan.value = null; if (executing) emit('uncertain'); } }
   finally { if (!signal.aborted) busy.value = false; }
 }
 async function confirm() {
   if (busy.value || !plan.value || !reviewed) return;
   controller = new AbortController(); const signal = controller.signal; busy.value = true; error.value = ''; let executing = false;
   try {
-    let value = reviewed; let token = plan.value.token;
-    if (props.operation === 'interactiveRebase') {
-      value = { ...reviewed, steps: steps.value.map(step => ({ ...step })) };
-      const response = await api.prepare(value, signal);
-      if (signal.aborted) return;
-      if (!response.result || response.result.stateToken !== plan.value.stateToken) throw new ApiError(i18n.t('branchStale'));
-      token = response.result.token;
-    }
+    const value = reviewed; const token = plan.value.token;
     executing = true;
     const response = await api.execute(value, token, signal);
     if (!signal.aborted) {
@@ -57,27 +78,74 @@ async function confirm() {
   } catch (cause: unknown) { if (!signal.aborted) { error.value = failure(cause); plan.value = null; if (executing) emit('uncertain'); } }
   finally { if (!signal.aborted) busy.value = false; }
 }
+async function loadInteractive() {
+  previewController?.abort(); const signal = (previewController = new AbortController()).signal; previewLoading.value = true; error.value = '';
+  try { const value = { ...request(), steps: undefined }; const response = await api.prepare(value, signal); if (!signal.aborted) { if (!response.result) throw new Error(); plan.value = response.result; steps.value = (response.result.commits || []).map(commit => ({ sha: commit.sha, action: 'pick' })); selectedCommit.value = steps.value[0]?.sha || ''; } }
+  catch (cause) { if (!signal.aborted) error.value = failure(cause); }
+  finally { if (!signal.aborted) previewLoading.value = false; }
+}
+async function selectFolder() {
+  if (busy.value) return; busy.value = true; error.value = ''; controller = new AbortController(); const signal = controller.signal;
+  try { const result = await folders.selectFolder({ initialPath: destination.value || null }, signal); if (!signal.aborted && result.result && !result.result.cancelled) destination.value = result.result.localPath ? result.result.localPath.replace(/[\\/]$/, '') + '/' + (name.value.trim().replace(/[\\/]/g, '-') || 'worktree') : ''; }
+  catch (cause) { if (!signal.aborted) error.value = failure(cause); } finally { if (!signal.aborted) busy.value = false; }
+}
+async function discoverBranches() {
+  const signal = (previewController = new AbortController()).signal;
+  try { const response = await api.getBranches(props.repositoryId, props.workspaceId, signal); if (!signal.aborted && response.result) localBranches.value = response.result.branches.map(branch => ({ ...branch, isRemote: false, remote: '', sourceBranch: branch.name })); }
+  catch (cause) { if (!signal.aborted) error.value = failure(cause); }
+}
+const submitLabel = computed(() => direct.value ? i18n.t(branchActionLabels[props.operation]) : props.operation === 'create' || props.operation === 'commitCreate' ? i18n.t(checkoutAfterCreate.value ? 'actionCreateCheckout' : 'branchCreate') : props.operation === 'worktree' ? i18n.t('actionCreate') : singleForm.value ? i18n.t(branchActionLabels[props.operation]) : i18n.t('branchReview'));
 function close() { if (!busy.value) emit('close'); }
 function move(index: number, offset: number) { const next = [...steps.value]; const target = index + offset; if (target < 0 || target >= next.length) return; [next[index], next[target]] = [next[target]!, next[index]!]; steps.value = next; }
-onUnmounted(() => controller?.abort());
+onUnmounted(() => { controller?.abort(); previewController?.abort(); });
+onMounted(() => { if (direct.value) void prepare(); else if (props.operation === 'commitCherryPick') void previewCherry(); else if (interactive.value) void loadInteractive(); else if (props.operation === 'worktree') void discoverBranches(); });
+watch(destination, () => { if (props.operation === 'commitCherryPick' && !busy.value) void previewCherry(); });
 </script>
 <template>
-  <Dialog visible modal :closable="!busy" :close-on-escape="!busy" :dismissable-mask="false" :header="i18n.t(branchActionLabels[operation])" class="workspace-action-dialog" @update:visible="close">
-    <p v-if="!['fetch', 'continue', 'abort'].includes(operation)"><strong>{{ i18n.t('gitBranch') }}:</strong> {{ branch.name }}</p>
-    <p v-if="plan ? plan.currentBranch : resources.currentBranch">{{ i18n.t('branchCurrentTarget') }}: <strong>{{ plan ? plan.currentBranch : resources.currentBranch }}</strong></p>
+  <PushMergeDialog v-if="operation === 'push' || operation === 'merge'" :repository-id="repositoryId" :workspace-id="workspaceId" :branch="branch" :operation="operation" :resources="resources" @close="emit('close')" @busy="emit('busy', $event)" @changed="emit('changed', $event)" @uncertain="emit('uncertain')" />
+  <Dialog v-else-if="!direct || error" visible modal :closable="!busy" :close-on-escape="!busy" :dismissable-mask="false" :header="tagForm ? i18n.t('tagCreate') : i18n.t(branchActionLabels[operation])" :style="{ width: interactive ? 'min(70rem, 96vw)' : 'min(40rem, 96vw)' }" class="workspace-action-dialog" @update:visible="close">
+    <p v-if="!tagForm && operation !== 'commitCherryPick' && !['fetch', 'continue', 'abort', 'addRemote', 'addSubmodule', 'updateSubmodules'].includes(operation)"><strong>{{ i18n.t('gitBranch') }}:</strong> {{ branch.name }}</p>
+    <p v-if="!singleForm && (plan ? plan.currentBranch : resources.currentBranch)">{{ i18n.t('branchCurrentTarget') }}: <strong>{{ plan ? plan.currentBranch : resources.currentBranch }}</strong></p>
     <p v-if="error" role="alert">{{ error }}</p>
-    <form v-if="!plan" class="branch-action-form" @submit.prevent="prepare">
+    <form v-if="!plan || singleForm" class="branch-action-form" @submit.prevent="prepare">
+      <OperationIdentity :description="i18n.t(tagForm ? 'tagCreateDescription' : operation === 'addSubmodule' ? 'submoduleCreateDescription' : operation === 'create' || operation === 'commitCreate' ? 'actionBranchFolders' : interactive || operation === 'rebase' || operation === 'commitRebase' ? 'actionRebaseDescription' : 'actionDescription')" />
+      <p v-if="tagForm"><strong>{{ i18n.t('tagCreateAt') }}:</strong> <code>{{ branch.name }}</code></p>
+      <p v-if="operation === 'commitCherryPick'"><code>{{ branch.sha.slice(0, 8) }}</code> {{ context?.subject }}</p>
+      <label v-if="operation === 'addRemote'">{{ i18n.t('branchRemote') }}<input v-model="name" class="group-remote-name" required maxlength="255" :disabled="busy" /></label>
+      <label v-if="operation === 'addRemote' || operation === 'addSubmodule'">URL<input v-model="url" class="group-url" required maxlength="3000" :disabled="busy" /></label>
+      <label v-if="operation === 'addSubmodule'">{{ i18n.t('groupSubmodulePath') }}<input v-model="destination" class="group-submodule-path" required maxlength="3000" :disabled="busy" /></label>
+      <label v-if="operation === 'addSubmodule'" class="single-operation-check"><input v-model="fetchNested" class="submodule-fetch-nested" type="checkbox" :disabled="busy" />{{ i18n.t('submoduleFetchNested') }}</label>
+      <template v-if="operation === 'commitCherryPick'"><label class="single-operation-check"><input v-model="commitChanges" class="cherry-commit" type="checkbox" :disabled="busy" />{{ i18n.t('cherryCommit') }}</label><label class="single-operation-check"><input v-model="appendOrigin" class="cherry-origin" type="checkbox" :disabled="busy" />{{ i18n.t('cherryAppendOrigin') }}</label><p class="cherry-status" :class="{ 'cherry-clean': cherryStatus === true }" role="status">{{ i18n.t(previewLoading ? 'mergeChecking' : cherryStatus === true ? 'cherryClean' : cherryStatus === false ? 'cherryConflicts' : 'mergeUnknown') }}</p></template>
+      <p v-if="operation === 'updateSubmodules'">{{ i18n.t('groupUpdateNotice') }}</p>
+      <p v-if="operation === 'create' || operation === 'commitCreate'"><strong>{{ i18n.t('actionStartFrom') }}:</strong> {{ branch.name }}</p>
+      <label v-if="operation === 'worktree'">{{ i18n.t('actionStartFrom') }}<select v-model="startBranch" class="worktree-source" :disabled="busy"><option v-for="item in localBranches" :key="item.name" :value="item.name">{{ item.name }}</option><option v-if="branch.isRemote" :value="branch.name">{{ branch.name }}</option></select></label>
       <label v-if="needsName">{{ i18n.t('branchNewName') }}<input v-model="name" class="branch-new-name" required maxlength="255" :disabled="busy" /></label>
+      <label v-if="operation === 'create' || operation === 'commitCreate'" class="single-operation-check"><input v-model="checkoutAfterCreate" class="branch-checkout-after" type="checkbox" :disabled="busy" />{{ i18n.t('actionCheckoutAfter') }}</label>
+      <label v-if="operation === 'delete'" class="single-operation-check"><input v-model="deleteRemoteCounterpart" class="branch-delete-remote" type="checkbox" :disabled="busy || !branch.upstream?.startsWith('refs/remotes/')" />{{ i18n.t('actionDeleteRemote') }}</label>
+      <label v-if="operation === 'rebase' || operation === 'commitRebase'" class="single-operation-check"><input v-model="autoStash" class="rebase-autostash" type="checkbox" :disabled="busy" />{{ i18n.t('actionAutoStash') }}</label>
+      <p v-if="interactive || operation === 'rebase' || operation === 'commitRebase'">{{ i18n.t('branchCurrentTarget') }}: <strong>{{ resources.currentBranch }}</strong> → <strong>{{ branch.name }}</strong></p>
+      <label v-if="interactive" class="single-operation-check"><input v-model="updateRefs" class="rebase-update-refs" type="checkbox" :disabled="busy" />{{ i18n.t('actionUpdateRefs') }}</label>
+      <p v-if="plan?.published" class="branch-warning">{{ i18n.t('branchPublishedWarning') }}</p>
+      <p v-if="previewLoading" role="status">{{ i18n.t('branchLoading') }}</p>
+      <div v-if="interactive" class="interactive-editor"><ol class="rebase-steps"><li v-for="(step, index) in steps" :key="step.sha" :class="{ selected: selectedCommit === step.sha }"><button type="button" :disabled="busy || index === 0" :aria-label="i18n.t('branchMoveUp')" @click="move(index, -1)">↑</button><button type="button" :disabled="busy || index === steps.length - 1" :aria-label="i18n.t('branchMoveDown')" @click="move(index, 1)">↓</button><select v-model="step.action" :disabled="busy" :aria-label="i18n.t('branchAction')"><option v-for="action in ['pick', 'drop', 'squash', 'fixup']" :key="action" :value="action">{{ action }}</option></select><button type="button" class="rebase-commit-select" @click="selectedCommit = step.sha"><code>{{ step.sha.slice(0, 8) }}</code> {{ plan?.commits?.find(commit => commit.sha === step.sha)?.subject }}</button></li></ol><RebaseCommitPreview v-if="selectedCommit" :repository-id="repositoryId" :workspace-id="workspaceId" :sha="selectedCommit" /></div>
+      <label v-if="interactive" class="single-operation-check"><input v-model="backupBranch" class="rebase-backup" type="checkbox" :disabled="busy" />{{ i18n.t('actionBackupBranch') }}</label>
+      <button v-if="interactive && !plan && !previewLoading" type="button" @click="loadInteractive">{{ i18n.t('diffRetry') }}</button>
       <label v-if="needsRemote">{{ i18n.t('branchRemote') }}<select v-model="remote" class="branch-remote" required :disabled="busy"><option v-for="item in resources.remotes" :key="item" :value="item">{{ item }}</option></select></label>
-      <label v-if="operation === 'push' || operation === 'pullRequest' && !branch.isRemote">{{ i18n.t('branchRemoteBranch') }}<input v-model="remoteBranch" class="branch-remote-name" required maxlength="255" :disabled="busy" /></label>
+      <label v-if="operation === 'pullRequest' && !branch.isRemote">{{ i18n.t('branchRemoteBranch') }}<input v-model="remoteBranch" class="branch-remote-name" required maxlength="255" :disabled="busy" /></label>
       <label v-if="operation === 'pullRequest'">{{ i18n.t('branchBase') }}<input v-model="baseBranch" class="branch-base" required maxlength="255" :disabled="busy" /></label>
-      <label v-if="operation === 'worktree'">{{ i18n.t('branchDestination') }}<input v-model="destination" class="branch-destination" required :disabled="busy" /></label>
-      <label v-if="operation === 'tag'">{{ i18n.t('branchTagMessage') }}<textarea v-model="message" maxlength="10000" :disabled="busy" /></label>
+      <label v-if="operation === 'worktree'">{{ i18n.t('branchDestination') }}<span class="folder-destination"><input v-model="destination" class="branch-destination" required :disabled="busy" /><button type="button" :disabled="busy" @click="selectFolder">{{ i18n.t('actionBrowse') }}</button></span></label>
+      <label v-if="['tag', 'commitTag', 'commitReword', 'stashRename'].includes(operation)">{{ i18n.t(operation === 'stashRename' ? 'stashMessage' : operation === 'commitReword' ? 'editSubject' : 'branchTagMessage') }}<textarea v-model="message" class="commit-action-message" :required="operation === 'commitReword' || operation === 'stashRename'" :maxlength="operation === 'stashRename' ? 200 : 10000" :disabled="busy" /></label>
+      <label v-if="tagForm" class="single-operation-check"><input v-model="publishTag" class="tag-publish" type="checkbox" :disabled="busy" />Push</label>
+      <label v-if="operation === 'commitReset'">{{ i18n.t('commitResetMode') }}<select v-model="destination" class="commit-reset-mode" :disabled="busy"><option value="soft">Soft</option><option value="mixed">Mixed</option><option value="hard">Hard</option></select><small>{{ i18n.t('commitResetWarning') }}</small></label>
+      <label v-if="operation === 'commitReset' || operation === 'stashDelete'">{{ i18n.t('commitConfirmTarget') }}<input v-model="confirmation" class="commit-target-confirmation" :placeholder="operation === 'stashDelete' ? context?.stashReference ?? '' : branch.sha" required :disabled="busy" /></label>
+      <label v-if="context && context.parents.length > 1 && (operation === 'commitCherryPick' || operation === 'commitRevert')">{{ i18n.t('commitMainline') }}<select v-model="destination" class="commit-mainline" :disabled="busy"><option v-for="(parent, index) in context.parents" :key="parent" :value="String(index + 1)">{{ index + 1 }} · {{ parent }}</option></select></label>
       <label v-if="operation === 'setUpstream' || operation === 'fastForward'">{{ i18n.t(operation === 'fastForward' ? 'branchTarget' : 'branchSetUpstream') }}<select v-model="upstream" class="branch-upstream" required :disabled="busy"><option v-for="item in resources.branches" :key="item.name" :value="'refs/remotes/' + item.name">{{ item.name }}</option></select></label>
       <label v-if="operation === 'deleteRemote'">{{ i18n.t('branchDeleteConfirm') }}<input v-model="confirmation" class="branch-delete-confirmation" required :placeholder="branch.name" :disabled="busy" /></label>
-      <div class="branch-dialog-controls"><button type="button" :disabled="busy" @click="close">{{ i18n.t('editCancel') }}</button><button class="branch-review" type="submit" :disabled="busy">{{ i18n.t('branchReview') }}</button></div>
+      <div class="branch-dialog-controls"><button type="button" :disabled="busy" @click="close">{{ i18n.t('editCancel') }}</button><button class="branch-review" type="submit" :disabled="busy || previewLoading || needsName && !name.trim() || interactive && (!plan || !steps.length) || tagForm && (!name.trim() || publishTag && !remote) || operation === 'addSubmodule' && (!url.trim() || !destination.trim())">{{ submitLabel }}</button></div>
     </form>
     <section v-else class="branch-dialog">
+      <p v-if="operation === 'commitReset'">{{ i18n.t('commitResetMode') }}: <strong>{{ reviewed?.destination }}</strong><br />{{ i18n.t('commitResetWarning') }}</p>
+      <p v-if="reviewed?.url"><strong>URL:</strong> {{ reviewed.url }}</p>
       <p><code>{{ plan.sha }}</code><span v-if="plan.newName"> → {{ plan.newName }}</span></p>
       <p v-if="plan.target">{{ i18n.t('branchTarget') }}: <strong>{{ plan.target }}</strong></p>
       <p v-if="operation === 'checkoutRemote' && plan.target">{{ i18n.t('branchCheckoutExisting') }}</p>
@@ -89,19 +157,19 @@ onUnmounted(() => controller?.abort());
       <p v-if="['push', 'pull', 'fetch', 'deleteRemote'].includes(operation)" class="branch-warning">{{ i18n.t('branchNetworkWarning') }}</p>
       <p v-if="operation === 'delete' || operation === 'deleteRemote'" class="branch-warning">{{ i18n.t(operation === 'deleteRemote' ? 'branchRemoteDeleteWarning' : 'branchDeleteNotice') }}</p>
       <p v-if="operation === 'abort'" class="branch-warning">{{ i18n.t('branchAbortWarning') }}</p>
-      <ol v-if="operation === 'interactiveRebase'" class="rebase-steps"><li v-for="(step, index) in steps" :key="step.sha">
-        <button type="button" :disabled="busy || index === 0" :aria-label="i18n.t('branchMoveUp')" @click="move(index, -1)">↑</button><button type="button" :disabled="busy || index === steps.length - 1" :aria-label="i18n.t('branchMoveDown')" @click="move(index, 1)">↓</button>
-        <select v-model="step.action" :disabled="busy" :aria-label="i18n.t('branchAction')"><option value="pick">Pick</option><option value="drop">Drop</option><option value="squash">Squash</option><option value="fixup">Fixup</option></select>
-        <code>{{ step.sha.slice(0, 8) }}</code> {{ plan.commits?.find(commit => commit.sha === step.sha)?.subject }}
-      </li></ol>
-      <p v-if="plan.url">{{ i18n.t('branchPrNotice') }} <a class="branch-pr-link" :href="plan.url" target="_blank" rel="noopener noreferrer">{{ i18n.t('branchOpenPr') }}</a></p>
-      <div class="branch-dialog-controls"><button type="button" :disabled="busy" @click="close">{{ i18n.t('editCancel') }}</button><button v-if="!plan.url" class="branch-confirm" type="button" :disabled="busy" @click="confirm">{{ i18n.t('branchConfirm') }}</button></div>
+      <p v-if="operation === 'pullRequest' && plan.url">{{ i18n.t('branchPrNotice') }} <a class="branch-pr-link" :href="plan.url" target="_blank" rel="noopener noreferrer">{{ i18n.t('branchOpenPr') }}</a></p>
+      <div class="branch-dialog-controls"><button type="button" :disabled="busy" @click="close">{{ i18n.t('editCancel') }}</button><button v-if="operation !== 'pullRequest'" class="branch-confirm" type="button" :disabled="busy" @click="confirm">{{ i18n.t('branchConfirm') }}</button></div>
     </section>
   </Dialog>
 </template>
 <style scoped>
 .branch-action-form, label { display: grid; gap: .4rem; }
 .branch-action-form { gap: .8rem; }
+.branch-action-form > label:not(.single-operation-check) { grid-template-columns: 8rem minmax(0, 1fr); align-items: center; }
+.branch-action-form input:not([type='checkbox']), .branch-action-form select, .branch-action-form textarea { width: 100%; min-width: 0; }
+@media (max-width: 560px) { .branch-action-form > label:not(.single-operation-check) { grid-template-columns: 1fr; } }
+.single-operation-check { display: flex; align-items: center; gap: .5rem; }.single-operation-check input { width: 1rem; height: 1rem; margin: 0; }
+.cherry-status { color: var(--gc-text-muted); }.cherry-clean { color: var(--gc-success); }
 .branch-dialog-controls { display: flex; justify-content: flex-end; gap: .5rem; margin-top: 1rem; }
 button { color: var(--gc-text); background: var(--gc-surface-raised); border: 1px solid var(--gc-border); border-radius: .3rem; padding: .4rem .65rem; }
 .branch-warning { color: var(--gc-warning); }
@@ -109,4 +177,9 @@ button { color: var(--gc-text); background: var(--gc-surface-raised); border: 1p
 .rebase-steps li { margin-block: .4rem; overflow-wrap: anywhere; }
 .rebase-steps select { margin-inline: .4rem; }
 .branch-dialog code { overflow-wrap: anywhere; }
+.interactive-editor { display: grid; gap: .75rem; min-height: 25rem; }
+.interactive-editor .rebase-steps { max-height: 30vh; overflow: auto; }
+.selected { background: var(--gc-surface-raised); }
+.folder-destination { display: flex; gap: .5rem; }
+.folder-destination input { flex: 1; min-width: 0; }
 </style>

@@ -14,6 +14,7 @@ public class RepositoryCatalogService(IRepositoryCatalogRepository catalog, IRep
     IRepositoryChangesReader changes, IGitRepositoryInspector inspector, IChildFolderReader folders, IRepositoryCloner cloner) : IRepositoryCatalogService
 {
     private readonly RepositoryCatalogUseCase _useCase = new(catalog, status, changes, inspector, folders, cloner);
+    public Task<CustomResponse<CatalogRepository>> GetStatusAsync(int repositoryId, CancellationToken cancellationToken = default) => _useCase.GetStatusAsync(repositoryId, cancellationToken);
     public Task<CustomResponse<RepositoryCatalogResponse>> GetAsync(bool includeStatus, CancellationToken cancellationToken = default) => _useCase.GetAsync(includeStatus, cancellationToken);
     public Task<CustomResponse<RepositoryImportResponse>> AddAsync(CatalogAddRequest request, CancellationToken cancellationToken = default) => _useCase.AddAsync(request, cancellationToken);
     public Task<CustomResponse<RepositoryChangesResponse>> GetChangesAsync(int repositoryId, CancellationToken cancellationToken = default) => _useCase.GetChangesAsync(repositoryId, cancellationToken);

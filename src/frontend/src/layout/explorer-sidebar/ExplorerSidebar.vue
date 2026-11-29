@@ -6,8 +6,16 @@ import { useExplorerStore } from '../../core/catalog/explorer.store';
 import { useLanguageStore } from '../../core/i18n/language.store';
 import { useExplorerPreferences } from '../../core/preferences/explorer-preferences.store';
 import ExplorerRepositoryNode from './ExplorerRepositoryNode.vue';
+import CompactSearch from '../../shared/components/compact-search/CompactSearch.vue';
+import WorkspaceContextMenu from './WorkspaceContextMenu.vue';
+import RepositoryContextMenu from './RepositoryContextMenu.vue';
+import { useExplorerAppearance } from '../../core/preferences/explorer-appearance.store';
 const i18n = useLanguageStore(); const explorer = useExplorerStore(); const preferences = useExplorerPreferences();
 const closed = ref<number[]>([]);
+const appearance = useExplorerAppearance(); const menu = computed({ get: () => preferences.workspaceContext, set: value => { preferences.workspaceContext = value; } });
+function openWorkspace(workspace: { id: number; name: string }, event: MouseEvent | KeyboardEvent) { if (event instanceof KeyboardEvent && event.key !== 'ContextMenu' && !(event.key === 'F10' && event.shiftKey)) return; event.preventDefault(); const rect = (event.currentTarget as HTMLElement).getBoundingClientRect(); preferences.openWorkspaceContext({ workspaceId: workspace.id, name: workspace.name, x: event instanceof MouseEvent ? event.clientX : rect.left, y: event instanceof MouseEvent ? event.clientY : rect.bottom }); }
+const workspaceSearch = ref<Record<number, string>>({});
+function repositoriesFor(workspaceId: number) { const query = (workspaceSearch.value[workspaceId] ?? '').trim().toLocaleLowerCase(); return explorer.index.repositories.filter(repo => repo.workspaceIds.includes(workspaceId) && (appearance.name(repo.id, repo.name).toLocaleLowerCase().includes(query) || repo.localPath.toLocaleLowerCase().includes(query))); }
 defineProps<{ activeRepositoryId?: number }>();
 const ungrouped = computed(() => explorer.index.repositories.filter(repo => repo.workspaceIds.length === 0));
 function toggle(id: number) { closed.value = closed.value.includes(id) ? closed.value.filter(value => value !== id) : [...closed.value, id]; }
@@ -15,7 +23,6 @@ function toggle(id: number) { closed.value = closed.value.includes(id) ? closed.
 <template>
 <aside id="explorer-sidebar" class="explorer-sidebar" :inert="preferences.collapsed ? true : undefined" :aria-label="i18n.t('explorer')">
 <h2 class="explorer-heading">{{ i18n.t('explorer') }}</h2>
-<button class="text-action explorer-refresh" type="button" :disabled="explorer.refreshingStatus" @click="explorer.refreshStatus">{{ i18n.t('dashboardRefresh') }}</button>
 <nav :aria-label="i18n.t('navigation')">
   <RouterLink to="/" class="explorer-root">
 <MaterialIcon name="dashboard" />{{ i18n.t('missionControl') }}</RouterLink>
@@ -33,10 +40,11 @@ function toggle(id: number) { closed.value = closed.value.includes(id) ? closed.
   <div v-for="workspace in explorer.index.workspaces" :key="workspace.id" class="explorer-workspace">
 <div class="explorer-workspace-heading">
 <button class="tree-toggle" type="button" :aria-label="i18n.t('toggleWorkspace') + ': ' + workspace.name" :aria-expanded="!closed.includes(workspace.id)" @click="toggle(workspace.id)"><MaterialIcon :name="closed.includes(workspace.id) ? 'chevron_right' : 'expand_more'" /></button>
-<RouterLink :to="'/workspaces/' + workspace.id" :class="{ 'has-local-changes': explorer.changedWorkspaceIds.includes(workspace.id) }"><span v-if="explorer.changedWorkspaceIds.includes(workspace.id)" class="local-changes-dot" aria-hidden="true" />{{ workspace.name }}</RouterLink>
+<RouterLink :to="'/workspaces/' + workspace.id" :class="{ 'has-local-changes': explorer.changedWorkspaceIds.includes(workspace.id) }" :style="appearance.style('workspace:' + workspace.id)" @contextmenu="openWorkspace(workspace, $event)" @keydown="openWorkspace(workspace, $event)"><span v-if="explorer.changedWorkspaceIds.includes(workspace.id)" class="local-changes-dot" aria-hidden="true" />{{ workspace.name }}</RouterLink>
 </div>
+<CompactSearch v-if="!closed.includes(workspace.id)" class="workspace-search" :model-value="workspaceSearch[workspace.id] || ''" :context="workspace.name" @update:model-value="workspaceSearch[workspace.id] = $event" />
 <ul v-if="!closed.includes(workspace.id)">
-<ExplorerRepositoryNode v-for="repo in explorer.index.repositories.filter(item => item.workspaceIds.includes(workspace.id))" :key="repo.id" :repository-id="repo.id" :workspace-id="workspace.id" :name="repo.name" :active="activeRepositoryId === repo.id" :to="'/workspaces/' + workspace.id + '/repositories/' + repo.id" />
+<ExplorerRepositoryNode v-for="repo in repositoriesFor(workspace.id)" :key="repo.id" :repository-id="repo.id" :workspace-id="workspace.id" :name="repo.name" :active="activeRepositoryId === repo.id" :to="'/workspaces/' + workspace.id + '/repositories/' + repo.id" />
 </ul>
 </div>
   <p v-if="!explorer.loading && !explorer.error && explorer.index.workspaces.length === 0" class="explorer-feedback">{{ i18n.t('explorerNoWorkspaces') }}</p>
@@ -48,5 +56,10 @@ function toggle(id: number) { closed.value = closed.value.includes(id) ? closed.
   <button type="button" class="explorer-root operations-toggle" :aria-expanded="preferences.operationsOpen" aria-controls="operations-drawer" @click="preferences.operationsOpen = !preferences.operationsOpen">
 <MaterialIcon name="history" />{{ i18n.t('operations') }}</button>
 </nav>
+<WorkspaceContextMenu v-if="menu" v-bind="menu" @close="menu = null" @expand="value => closed = value ? closed.filter(id => id !== menu!.workspaceId) : [...new Set([...closed, menu!.workspaceId])]" />
+<RepositoryContextMenu v-if="preferences.repositoryContext" v-bind="preferences.repositoryContext" @close="preferences.repositoryContext = null" />
 </aside>
 </template>
+<style scoped>
+.workspace-search { margin: .3rem .6rem .4rem 1.8rem; }
+</style>

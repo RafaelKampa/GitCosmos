@@ -36,6 +36,18 @@ public class RepositoryEditorTests
         }
         public void Read(string flag, string output, int exit = 0, bool truncated = false) => Reader.Setup(x => x.RunLimitedAsync(Root, It.Is<IReadOnlyList<string>>(a => a.Contains(flag)), It.IsAny<int>(), It.IsAny<CancellationToken>())).ReturnsAsync(new LimitedGitOutput(exit, output, truncated));
     }
+    [Fact]
+    public async Task AllowsAmendingOnlyTheCommitStoppedByAnEditRebaseAndBlocksPushingIt()
+    {
+        var folder = Directory.CreateTempSubdirectory("gitcosmos-rebase-editor-tests-");
+        try
+        {
+            var pending = Path.Combine(folder.FullName, "rebase-merge"); Directory.CreateDirectory(pending); var marker = Path.Combine(pending, "amend"); File.WriteAllText(marker, Sha + "\n"); var f = new Fixture(); f.Read("--absolute-git-dir", folder.FullName); var clean = Snapshot(); f.Changes.Setup(x => x.ReadAsync(Root, It.IsAny<CancellationToken>())).ReturnsAsync(clean with { Status = clean.Status with { IsDetached = true } });
+            Assert.True((await f.Editor.PrepareAsync(Root, Request("commit", amend: true))).Amend); await Assert.ThrowsAsync<ConflictAppException>(() => f.Editor.PrepareAsync(Root, Request("commit", amend: false))); await Assert.ThrowsAsync<ConflictAppException>(() => f.Editor.PrepareAsync(Root, Request("commit", amend: true, push: true)));
+            File.WriteAllText(marker, NewSha); await Assert.ThrowsAsync<ConflictAppException>(() => f.Editor.PrepareAsync(Root, Request("commit", amend: true))); File.WriteAllText(marker, new string('x', 257)); await Assert.ThrowsAsync<ConflictAppException>(() => f.Editor.PrepareAsync(Root, Request("commit", amend: true)));
+        }
+        finally { File.Delete(Path.Combine(folder.FullName, "rebase-merge", "amend")); Directory.Delete(Path.Combine(folder.FullName, "rebase-merge")); folder.Delete(); }
+    }
 
     [Fact]
     public async Task PreflightDoesNotMutateAndTokensRejectChangedIndexHeadAndRequests()

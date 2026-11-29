@@ -82,6 +82,13 @@ public class RepositoryCatalogUseCase(IRepositoryCatalogRepository catalog, IRep
         if (id <= 0) throw new ValidationAppException(LocalizedText.Get("repository.invalid_id"));
         return await catalog.FindAsync(id, cancellationToken) ?? throw new NotFoundAppException(LocalizedText.Get("repository.link_not_found"));
     }
+    public async Task<CustomResponse<CatalogRepository>> GetStatusAsync(int id, CancellationToken cancellationToken = default)
+    {
+        var repository = await FindAsync(id, cancellationToken);
+        var status = await statusReader.ReadAsync(repository.LocalPath, cancellationToken);
+        return CustomResponse<CatalogRepository>.Ok(new(repository.Id, repository.Name, repository.LocalPath, [],
+            status.Conflicted > 0 ? "conflicted" : status.ChangedFiles > 0 ? "modified" : "clean", status));
+    }
     public async Task<CustomResponse<RepositoryChangesResponse>> GetChangesAsync(int id, CancellationToken cancellationToken = default)
     {
         var repository = await FindAsync(id, cancellationToken);

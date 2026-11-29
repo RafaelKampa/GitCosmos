@@ -31,6 +31,34 @@ public class RepositoryBranchesTests
         public void Read(string flag, string output, int exit = 0, bool truncated = false) => Reader.Setup(x => x.RunLimitedAsync(Root, It.Is<IReadOnlyList<string>>(args => args.Contains(flag)), It.IsAny<int>(), It.IsAny<CancellationToken>())).ReturnsAsync(new LimitedGitOutput(exit, output, truncated));
         public void Status(string branch = "main", bool detached = false, bool commits = true) => Changes.Setup(x => x.ReadAsync(Root, It.IsAny<CancellationToken>())).ReturnsAsync(new GitChangesSnapshot(new(branch, detached, commits, 0, 0, 0, 0, 0, 0, 0, 0, 0), []));
     }
+    [Theory]
+    [InlineData(false)][InlineData(true)]
+    public async Task CreatesBranchesWithOptionalCheckoutInOneNativeOperation(bool checkout)
+    {
+        var fixture = new Fixture(); var request = Request() with { CheckoutAfterCreate = checkout }; var plan = await fixture.Branches.PrepareAsync(Root, request);
+        fixture.Writer.VerifyNoOtherCalls(); await fixture.Branches.ExecuteAsync(Root, new(request, plan.Token));
+        var args = (IReadOnlyList<string>)fixture.Writer.Invocations.Single().Arguments[1]; Assert.Equal(checkout ? "switch" : "branch", args[0]); Assert.Equal(checkout, args.Contains("-c")); Assert.Contains(Sha, args);
+        fixture = new Fixture(); fixture.Read("status", "? untracked\0");
+        if (checkout) await Assert.ThrowsAsync<ConflictAppException>(() => fixture.Branches.PrepareAsync(Root, request));
+        else await fixture.Branches.PrepareAsync(Root, request);
+    }
+    [Theory]
+    [InlineData(false)][InlineData(true)]
+    public async Task DeletesTheTrackedCounterpartOnlyWhenExplicitlyRequestedAndReportsPartialFailure(bool failRemote)
+    {
+        var fixture = new Fixture(); fixture.Read("for-each-ref", Refs().Replace($"refs/heads/feature/existing\0{Sha}\0\0", $"refs/heads/feature/existing\0{Sha}\0refs/remotes/origin/feature/existing\0"));
+        fixture.Read("--format=%(refname)%00%(objectname)%00%(symref)", $"refs/remotes/origin/feature/existing\0{Sha}\0\n"); fixture.Read("remote", "origin\n"); fixture.Read("get-url", "https://github.com/example/repo.git\n"); fixture.Read("--short", "main");
+        var request = Request("delete") with { DeleteRemoteCounterpart = true }; var plan = await fixture.Branches.PrepareAsync(Root, request); fixture.Writer.VerifyNoOtherCalls();
+        if (failRemote) fixture.Writer.Setup(x => x.RunAsync(Root, It.Is<IReadOnlyList<string>>(args => args[0] == "push"), It.IsAny<CancellationToken>())).ReturnsAsync(new LimitedGitOutput(1, "", false));
+        if (failRemote) { var error = await Assert.ThrowsAsync<OperationFailedAppException>(() => fixture.Branches.ExecuteAsync(Root, new(request, plan.Token))); Assert.NotEqual("branch.local_deleted_remote_failed", error.Message); }
+        else await fixture.Branches.ExecuteAsync(Root, new(request, plan.Token));
+        Assert.Equal(2, fixture.Writer.Invocations.Count); var args = (IReadOnlyList<string>)fixture.Writer.Invocations[1].Arguments[1]; Assert.Contains(":refs/heads/feature/existing", args); Assert.Contains("--force-with-lease=refs/heads/feature/existing:" + Sha, args);
+    }
+    [Fact]
+    public async Task RefusesCounterpartDeletionWithoutAnUpstreamBeforeWriting()
+    {
+        var fixture = new Fixture(); await Assert.ThrowsAsync<ValidationAppException>(() => fixture.Branches.PrepareAsync(Root, Request("delete") with { DeleteRemoteCounterpart = true })); fixture.Writer.VerifyNoOtherCalls();
+    }
     [Fact]
     public async Task ListsCurrentLocalBranchesUpstreamsAndOtherWorktreesWithoutWriting()
     {

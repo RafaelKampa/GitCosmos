@@ -1,6 +1,11 @@
 import { expect, it } from 'vitest';
 import { parseCommitReferences, formatCommitDate } from './history-presentation';
 
+it('identifies stash references without treating internal commits or arbitrary names as stashes', () => {
+  expect(parseCommitReferences('stash@{0}, stash@{12}').map(ref => ({ kind: ref.kind, label: ref.label }))).toEqual([{ kind: 'stash', label: 'stash@{0}' }, { kind: 'stash', label: 'stash@{12}' }]);
+  expect(parseCommitReferences('stash@{bad}')[0]!.kind).toBe('head');
+});
+
 it('identifies current local branches, remote branches, tags and detached HEAD with short labels', () => {
   expect(parseCommitReferences('  ')).toEqual([]);
   expect(parseCommitReferences('HEAD -> refs/heads/main, refs/heads/feature/a,b, refs/remotes/origin/main, tag: refs/tags/v1, HEAD, refs/notes/commits')).toEqual([

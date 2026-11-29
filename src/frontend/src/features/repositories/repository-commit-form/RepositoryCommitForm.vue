@@ -2,6 +2,7 @@
 import MaterialIcon from '../../../shared/components/material-icon/MaterialIcon.vue';
 import { computed, onUnmounted, ref, watch } from 'vue';
 import Dialog from 'primevue/dialog';
+import OperationIdentity from '../../../shared/components/operation-identity/OperationIdentity.vue';
 import { useLanguageStore } from '../../../core/i18n/language.store';
 import { ApiError } from '../../../core/api/api-error';
 import { RepositoryEditApiService } from '../../../core/repositories/repository-edit-api.service';
@@ -36,7 +37,7 @@ async function prepare(value: RepositoryEditRequest) {
     const response = await api.prepare(value, signal);
     if (signal.aborted) return;
     if (!response.result) throw new ApiError(i18n.t('editError'));
-    if (value.operation === 'commit') { request = value; plan.value = response.result; }
+    if (value.operation === 'commit' && (value.amend || value.push)) { request = value; plan.value = response.result; }
     else await execute(value, response.result.token, signal);
   } catch (cause: unknown) { if (!signal.aborted) error.value = message(cause); }
   finally { if (!signal.aborted) busy.value = false; }
@@ -48,7 +49,7 @@ async function confirm() {
   catch (cause: unknown) { if (!signal.aborted) { plan.value = null; error.value = message(cause); } }
   finally { if (!signal.aborted) busy.value = false; }
 }
-function close() { if (!busy.value) plan.value = null; }
+function close() { if (!busy.value) { plan.value = null; error.value = ''; } }
 function move(value: MoveFilesRequest) { return prepare(make(value.operation, [...value.paths])); }
 defineExpose({ move });
 onUnmounted(() => controller?.abort());
@@ -68,8 +69,8 @@ onUnmounted(() => controller?.abort());
       </div>
     </div>
   </form>
-  <Dialog :visible="plan !== null" modal :closable="!busy" :close-on-escape="!busy" :dismissable-mask="false" :header="i18n.t('editReview')" class="workspace-action-dialog" @update:visible="close">
-    <template v-if="plan">
+  <Dialog :visible="plan !== null || !!error" modal :closable="!busy" :close-on-escape="!busy" :dismissable-mask="false" :header="i18n.t('editReview')" class="workspace-action-dialog" @update:visible="close">
+    <OperationIdentity :description="i18n.t('actionDescription')" /><p v-if="error" role="alert">{{ error }}</p><button v-if="error && !plan" type="button" @click="error = ''">{{ i18n.t('editCancel') }}</button><template v-if="plan">
       <p>{{ request?.subject }}</p><pre class="review-description">{{ request?.description }}</pre><p>{{ plan.fileCount }} {{ i18n.t('editFiles') }}</p>
       <p v-if="plan.amend" class="amend-warning">{{ i18n.t('editAmendWarning') }}</p>
       <p v-if="plan.published" class="amend-warning">{{ i18n.t('editPublishedWarning') }}</p>

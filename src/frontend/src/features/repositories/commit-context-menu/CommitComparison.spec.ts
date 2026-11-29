@@ -1,0 +1,27 @@
+import { beforeEach, afterEach, expect, it, vi } from 'vitest';
+import { createPinia, setActivePinia } from 'pinia';
+import { mount, flushPromises, type VueWrapper } from '@vue/test-utils';
+import CommitComparison from './CommitComparison.vue';
+import DiffViewer from '../diff-viewer/DiffViewer.vue';
+import { RepositoryBranchApiService } from '../../../core/repositories/repository-branch-api.service';
+import { ApiError } from '../../../core/api/api-error';
+import Dialog from 'primevue/dialog';
+import { useLanguageStore } from '../../../core/i18n/language.store';
+const sha = 'a'.repeat(40); const files = [{ path: 'src/file.cs', originalPath: null, status: 'M' }]; const ok = <T,>(result: T | null) => ({ success: true, result, errors: [], messages: [] }); let view: VueWrapper | undefined;
+beforeEach(() => { localStorage.clear(); setActivePinia(createPinia()); }); afterEach(() => { view?.unmount(); view = undefined; vi.unstubAllGlobals(); });
+function mock() { return { list: vi.spyOn(RepositoryBranchApiService.prototype, 'getComparison').mockResolvedValue(ok(files)), patch: vi.spyOn(RepositoryBranchApiService.prototype, 'getPatch').mockResolvedValue(ok('@@ -1 +1 @@\n-old\n+new\n')) }; }
+function render() { view = mount(CommitComparison, { props: { repositoryId: 2, workspaceId: 1, sha }, global: { stubs: { Dialog: { emits: ['update:visible'], template: '<div role="dialog"><slot /></div>' }, DiffViewer: true } } }); return view; }
+it('lists only compared files and reads a scoped diff on selection', async () => { const api = mock(); const page = render(); await flushPromises(); expect(page.text()).toContain('src/file.cs'); await page.get('li button').trigger('click'); await flushPromises(); expect(api.patch).toHaveBeenCalledWith(2, 1, sha, true, 'src/file.cs', expect.any(AbortSignal)); expect(page.getComponent(DiffViewer).props('diff')).toMatchObject({ path: 'src/file.cs', area: 'working', kind: 'text' }); });
+it('shows an empty comparison explicitly', async () => { mock().list.mockResolvedValueOnce(ok([])); const page = render(); await flushPromises(); expect(page.text()).toContain('Nenhum item'); });
+it('requests the comparison in the current language and allows closing its dialog', async () => {
+  const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(ok(files)))); vi.stubGlobal('fetch', fetchMock);
+  useLanguageStore().setLanguage('es'); const page = render(); await flushPromises();
+  expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining('GetComparison?repositoryId=2&workspaceId=1&sha=' + sha), expect.objectContaining({ headers: { 'Accept-Language': 'es' } }));
+  expect(page.text()).toContain('src/file.cs'); page.getComponent(Dialog).vm.$emit('update:visible', false);
+  expect(page.emitted('close')).toEqual([[]]);
+});
+it.each([['GIT binary patch', 'binary'], ['Binary files differ', 'binary'], ['', 'empty']] as const)('shows the comparison kind for %s', async (patch, kind) => { mock().patch.mockResolvedValueOnce(ok(patch)); const page = render(); await flushPromises(); await page.get('li button').trigger('click'); await flushPromises(); expect(page.getComponent(DiffViewer).props('diff').kind).toBe(kind); });
+it.each([new ApiError('Localized'), new Error('private'), null])('retries comparison list errors %s', async cause => { const api = mock(); if (cause) api.list.mockRejectedValueOnce(cause); else api.list.mockResolvedValueOnce(ok(null)); const page = render(); await flushPromises(); expect(page.get('[role=alert]').text()).not.toContain('private'); await page.get('button').trigger('click'); await flushPromises(); expect(page.findAll('li')).toHaveLength(1); });
+it.each([new ApiError('Localized'), new Error('private'), null])('retries a selected file error %s', async cause => { const api = mock(); if (cause) api.patch.mockRejectedValueOnce(cause); else api.patch.mockResolvedValueOnce(ok(null)); const page = render(); await flushPromises(); await page.get('li button').trigger('click'); await flushPromises(); expect(page.get('[role=alert]').text()).not.toContain('private'); await page.get('section button').trigger('click'); await flushPromises(); expect(page.findComponent(DiffViewer).exists()).toBe(true); });
+it.each([true, false])('ignores late list completion after unmount (error=%s)', async failed => { const api = mock(); let resolve!: (value: never) => void; let reject!: (error: Error) => void; api.list.mockReturnValueOnce(new Promise<never>((done, fail) => { resolve = done; reject = fail; })); const page = render(); page.unmount(); view = undefined; if (failed) reject(new Error('late')); else resolve(ok(files) as never); await flushPromises(); expect(api.list.mock.calls[0]![3]!.aborted).toBe(true); });
+it.each([true, false])('cancels a superseded file diff and ignores its late result (error=%s)', async failed => { const api = mock(); let resolve!: (value: never) => void; let reject!: (error: Error) => void; api.patch.mockReturnValueOnce(new Promise<never>((done, fail) => { resolve = done; reject = fail; })); const page = render(); await flushPromises(); await page.get('li button').trigger('click'); await page.get('li button').trigger('click'); await flushPromises(); if (failed) reject(new Error('late')); else resolve(ok('old') as never); await flushPromises(); expect(api.patch.mock.calls[0]![5]!.aborted).toBe(true); expect(page.getComponent(DiffViewer).props('diff').patch).not.toBe('old'); });
