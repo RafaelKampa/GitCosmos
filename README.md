@@ -4,7 +4,7 @@ Um cliente Git local para gerenciar repositórios independentes em um workspace 
 
 Na página do repositório, **Stash** (entre **Push** e **Console**) abre os stashes recentes e a opção **Salvar Snapshot**. Selecionar um stash abre sua posição no histórico. O Snapshot salva as alterações em um stash nativo sem remover os arquivos locais nem alterar seu Stage atual. A mensagem é opcional; **Incluir arquivos novos no Snapshot** prepara arquivos não rastreados somente no índice temporário usado para essa cópia. Sem essa opção, arquivos não rastreados são ignorados. Conflitos e alterações em submódulos devem ser resolvidos antes da criação. O fluxo existente de **Salvar stash** nos menus de arquivos continua retirando as alterações selecionadas da pasta de trabalho.
 
-As Milestones 1 e 2 foram validadas. A Milestone 3 está em finalização, com funcionalidades das Milestones 4 e 5 antecipadas. O [roadmap abaixo](#roadmap) consolida as implementações e pendências; a validação atual do frontend ainda aguarda nova execução manual após as últimas correções.
+As Milestones 1, 2 e 3 foram concluídas e validadas. Há funcionalidades das Milestones 4 e 5 antecipadas. O [roadmap abaixo](#roadmap) consolida as implementações e pendências; o próximo incremento é o gerenciamento de contas e perfis de publicação da Milestone 4.
 
 ## Roadmap
 
@@ -36,7 +36,7 @@ Estado consolidado em **29/11/2026**. Itens marcados representam funcionalidades
 - [x] Clonar por URL com seleção da pasta pai e prévia do destino (antecipado da Milestone 4).
 - [x] Catálogo global e gerenciamento de repositórios sem workspace.
 
-### Milestone 3 — Dashboard, histórico e diferenças (em finalização)
+### Milestone 3 — Dashboard, histórico e diferenças (validada)
 
 - [x] Detectar branch atual, remotes, alterações locais e commits ahead/behind.
 - [x] Mission Control, dashboard de workspace, indicadores e listas/cards de repositórios.
@@ -55,7 +55,7 @@ Estado consolidado em **29/11/2026**. Itens marcados representam funcionalidades
 - [x] Menus de contexto, aliases e cores de repositórios/workspaces.
 - [x] Atualização híbrida por mudanças locais e verificação de segurança, preservando a interface quando nada mudou.
 - [x] Validação mais recente do backend: 883 testes aprovados, 98,94% de linhas e 95,16% de branches.
-- [ ] Concluir a validação manual atual do frontend e confirmar cobertura após as últimas correções.
+- [x] Validação do frontend: 1.117 testes aprovados, 99,95% de linhas e 98,18% de branches, com todos os arquivos atendendo aos limites configurados.
 
 ### Milestone 4 — Fluxo básico de um repositório (parcialmente antecipada)
 
@@ -79,7 +79,8 @@ Estado consolidado em **29/11/2026**. Itens marcados representam funcionalidades
 - [x] Formulários únicos para as operações ajustadas e troca de branch/commit normal sem confirmação adicional.
 - [x] Campo e contrato de identificação de conta preparados no diálogo de edição de remoto.
 - [ ] Gerenciamento de contas e integração efetiva da seleção de conta às operações Git.
-- [ ] Perfis de publicação: usar configuração global da máquina ou configuração específica por workspace/repositório.
+- [ ] Perfis de publicação por contexto: workspace tem prioridade sobre repositório; configuração global é o fallback sem perfil específico.
+- [ ] Ao receber falha de autenticação/permissão, oferecer outro perfil cadastrado ou acesso ao cadastro de novo perfil, sem repetição automática da operação.
 - [ ] Consolidar e validar o fluxo individual completo, com os testes e a cobertura exigidos.
 
 ### Milestone 5 — Integração e recuperação (parcialmente antecipada)
@@ -578,3 +579,19 @@ Ainda têm duas etapas: fast-forward, adicionar remoto, atualizar todos os subm�
 Clique com o botão direito no nome de um remoto (por exemplo, origin) ou em uma de suas branches e escolha **Editar remoto**. A janela única permite alterar nome e URL e oferece **Testar conexão**. O teste consulta a URL preenchida com ls-remote sem salvar a configuração, fazer fetch ou atualizar referências. A edição usa os comandos nativos remote rename/set-url, com revalidação do token do estado antes de executar. Uma URL de Push configurada separadamente é preservada. Falhas não provocam repetição automática; uma falha de URL após renomeação informa que o nome já mudou.
 
 O campo **Conta** está reservado para a milestone 4 e, por enquanto, permanece na configuração Git da máquina. O contrato prevê opções de conta por identificador, sem transportar credenciais pelo formulário; a API atual rejeita uma conta específica até que o gerenciamento de contas seja implementado. Não há armazenamento de senhas/tokens no banco. URLs com senha embutida não são aceitas na edição e senhas de URLs legadas são removidas da resposta exibida. A identidade Git existente continua sendo usada pelo Credential Manager/SSH da máquina.
+
+### Perfis de publicação por contexto — Milestone 4 (planejado)
+
+O perfil definido no **workspace tem prioridade sobre o perfil do repositório**. O mesmo repositório pode usar perfis diferentes conforme o workspace de onde a operação foi iniciada. Fora de um workspace, aplica-se o perfil do repositório. Sem perfil específico aplicável, utiliza-se a configuração Git global da máquina. Se o workspace definir explicitamente o uso da configuração global, essa escolha também tem prioridade sobre o perfil do repositório.
+
+| Contexto da operação | Configuração | Perfil usado |
+|---|---|---|
+| Repositório fora de workspace | Repositório com perfil A | A |
+| Mesmo repositório no Workspace 1 | Workspace com perfil B | B |
+| Mesmo repositório no Workspace 2 | Workspace com perfil C | C |
+
+A resolução do perfil será feita por operação, considerando o workspace informado e seu vínculo com o repositório. Uma operação em um workspace não deve sobrescrever a configuração permanente de outro workspace ou do repositório compartilhado. A interface deverá identificar o perfil efetivo usado. Identidade do commit (nome/e-mail) e autenticação no remoto são configurações distintas; definir o autor não concede permissão no servidor Git.
+
+Quando o Git retornar falha identificada de autenticação ou permissão, o sistema deverá mostrar o erro e o perfil efetivo, oferecer a seleção entre os perfis cadastrados e permitir **Cadastrar novo perfil**, abrindo a janela de criação. O fluxo deverá preservar o contexto da ação para que o usuário possa retornar após o cadastro. Não haverá troca silenciosa de perfil nem nova tentativa automática. Antes de uma tentativa solicitada pelo usuário, o estado do repositório deverá ser revalidado, inclusive para evitar repetir uma parte já concluída de uma operação. Uma escolha alternativa para a tentativa não altera permanentemente o perfil do workspace/repositório sem uma ação explícita de configuração.
+
+Essas regras estão definidas para a próxima implementação; o gerenciamento de perfis e esse fluxo de recuperação ainda não estão disponíveis. Credenciais continuam fora do SQLite.
