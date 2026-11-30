@@ -5,6 +5,7 @@ namespace GitCosmos.Domain.Interfaces.Repositories;
 
 public interface IWorkspaceRepository : IRepository<Workspace>
 {
+    Task<int> CreateWithRepositoriesAsync(Workspace workspace, IReadOnlyList<int> repositoryIds, CancellationToken cancellationToken = default);
     Task<bool> ExistsAsync(int id, CancellationToken cancellationToken = default);
     Task<bool> NameExistsAsync(string nameKey, CancellationToken cancellationToken = default);
     Task<bool> NameExistsAsync(string nameKey, int excludingId, CancellationToken cancellationToken = default);

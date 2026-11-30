@@ -3,6 +3,8 @@ import { mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import PrimeVue from 'primevue/config';
 import WorkspaceCreateForm from './WorkspaceCreateForm.vue';
+import { useExplorerStore } from '../../../core/catalog/explorer.store';
+import type { CatalogRepository } from '../../../core/catalog/catalog.model';
 import { useLanguageStore } from '../../../core/i18n/language.store';
 
 beforeEach(() => { localStorage.clear(); setActivePinia(createPinia()); });
@@ -22,4 +24,12 @@ it('labels and constrains the input and emits the trimmed name', async () => {
   await wrapper.vm.$nextTick();
   expect(wrapper.get('label').text()).toBe('Workspace name');
   wrapper.unmount();
+});
+
+it('includes selected catalog repositories in the workspace creation event', async () => {
+  useExplorerStore().index.repositories = [{ id: 1, name: 'One', localPath: 'C:/one' }, { id: 2, name: 'Two', localPath: 'C:/two' }] as CatalogRepository[];
+  const view = mount(WorkspaceCreateForm, { props: { disabled: false }, global: { plugins: [PrimeVue] } });
+  await view.get('#workspace-name').setValue(' Team '); await view.findAll('input[type=checkbox]')[1]!.setValue(true); await view.get('form').trigger('submit');
+  expect(view.emitted('create')).toEqual([['Team', [2]]]);
+  await view.setProps({disabled:true}); expect(view.get('fieldset').attributes('disabled')).toBeDefined(); view.unmount();
 });

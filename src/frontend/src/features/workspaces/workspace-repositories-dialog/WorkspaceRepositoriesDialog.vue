@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref, watch } from 'vue';
-import Dialog from 'primevue/dialog';
+import Dialog from '../../../shared/components/cosmic-dialog/CosmicDialog.vue';
 import FolderPathField from '../../../shared/components/folder-path-field/FolderPathField.vue';
 import RepositoryInitializeForm from '../../repositories/repository-initialize-form/RepositoryInitializeForm.vue';
 import RepositoryCloneForm from '../repository-clone-form/RepositoryCloneForm.vue';
@@ -104,9 +104,8 @@ onUnmounted(() => { listRequest?.abort(); saveRequest?.abort(); });
 </script>
 
 <template>
-  <Dialog :visible="true" modal :closable="!saving && !selecting && !cloneBusy" :close-on-escape="!saving && !selecting && !cloneBusy" :dismissable-mask="false"
-    :header="i18n.t('workspaceRepositories') + ' — ' + workspace.name" class="workspace-action-dialog"
-    :style="{ width: '52rem', maxWidth: 'calc(100vw - 2rem)' }" @update:visible="close">
+  <Dialog :breadcrumb="'GitCosmos / ' + i18n.t('workspaces')" icon="orbit-planet" :size="840" :visible="true" modal :closable="!saving && !selecting && !cloneBusy" :close-on-escape="!saving && !selecting && !cloneBusy" :dismissable-mask="false"
+    :header="i18n.t('workspaceRepositories') + ' — ' + workspace.name" class="workspace-action-dialog" @update:visible="close">
     <section class="repository-manager" :aria-busy="loading || saving || selecting || cloneBusy">
       <div class="repository-add-options" role="group" :aria-label="i18n.t('repositoryAddOptions')">
         <button type="button" :aria-pressed="mode === 'local'" :disabled="saving || selecting || cloneBusy || pendingRemoval !== null" @click="setMode('local')">{{ i18n.t('addLocalRepository') }}</button>

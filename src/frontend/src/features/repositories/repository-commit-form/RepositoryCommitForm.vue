@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import MaterialIcon from '../../../shared/components/material-icon/MaterialIcon.vue';
 import { computed, onUnmounted, ref, watch } from 'vue';
-import Dialog from 'primevue/dialog';
+import Dialog from '../../../shared/components/cosmic-dialog/CosmicDialog.vue';
+import CosmicDialogCommand from '../../../shared/components/cosmic-dialog/CosmicDialogCommand.vue';
 import OperationIdentity from '../../../shared/components/operation-identity/OperationIdentity.vue';
 import { useLanguageStore } from '../../../core/i18n/language.store';
 import { ApiError } from '../../../core/api/api-error';
@@ -69,13 +70,14 @@ onUnmounted(() => controller?.abort());
       </div>
     </div>
   </form>
-  <Dialog :visible="plan !== null || !!error" modal :closable="!busy" :close-on-escape="!busy" :dismissable-mask="false" :header="i18n.t('editReview')" class="workspace-action-dialog" @update:visible="close">
+  <Dialog :breadcrumb="'GitCosmos / ' + i18n.t('repositoryActions')" icon="commit" :size="640" :visible="plan !== null || !!error" modal :closable="!busy" :close-on-escape="!busy" :dismissable-mask="false" :header="i18n.t('editReview')" class="workspace-action-dialog" @update:visible="close">
     <OperationIdentity :description="i18n.t('actionDescription')" /><p v-if="error" role="alert">{{ error }}</p><button v-if="error && !plan" type="button" @click="error = ''">{{ i18n.t('editCancel') }}</button><template v-if="plan">
       <p>{{ request?.subject }}</p><pre class="review-description">{{ request?.description }}</pre><p>{{ plan.fileCount }} {{ i18n.t('editFiles') }}</p>
       <p v-if="plan.amend" class="amend-warning">{{ i18n.t('editAmendWarning') }}</p>
       <p v-if="plan.published" class="amend-warning">{{ i18n.t('editPublishedWarning') }}</p>
       <p v-if="plan.pushDestination">{{ i18n.t('editPushDestination') }}: <strong>{{ plan.pushDestination }}</strong></p>
       <ul class="review-files"><li v-for="path in plan.paths" :key="path"><code>{{ path }}</code></li></ul>
+      <CosmicDialogCommand :command="(plan.commands ?? []).join('\n')" />
       <div class="review-controls"><button type="button" :disabled="busy" @click="close">{{ i18n.t('editCancel') }}</button><button class="commit-confirm" type="button" :disabled="busy" @click="confirm">{{ i18n.t(plan.pushDestination ? 'editCommitPush' : 'editConfirm') }}</button></div>
     </template>
   </Dialog>

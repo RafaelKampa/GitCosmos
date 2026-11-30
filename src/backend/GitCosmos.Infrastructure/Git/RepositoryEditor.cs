@@ -93,7 +93,9 @@ public class RepositoryEditor(IBoundedGitProcessRunner reader, IGitMutationRunne
         var index = await ReadAsync(path, ["ls-files", "--stage", "-z"], cancellationToken);
         var state = JsonSerializer.Serialize(new { Profile = GitCosmos.Application.Common.Profiles.GitProfileExecution.Fingerprint,  Path = path, Request = request, Head = head, snapshot.Status, snapshot.Files, Index = index, Published = published, Remote = remote, RemoteRef = remoteRef, RemoteUrls = remoteUrls, EditingRebase = editingRebase });
         var token = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(state)));
-        return new(new(token, request.Operation, paths, selected.Length, head, request.Amend, published, destination), remote, remoteRef, remoteUrls);
+        var commands = new List<string> { RepositoryCommandPreview.Format(RepositoryCommandArguments.Edit(request, paths, head)) };
+        if (request.Push) commands.Add(RepositoryCommandPreview.Format(["push", "--no-force", "--no-mirror", "--no-follow-tags", "--recurse-submodules=no", "--", remote!, "HEAD:" + remoteRef]));
+        return new(new(token, request.Operation, paths, selected.Length, head, request.Amend, published, destination) { Commands = commands.ToArray() }, remote, remoteRef, remoteUrls);
     }
 
     public Task<RepositoryEditPlan> PrepareAsync(string localPath, RepositoryEditRequest request, CancellationToken cancellationToken = default) =>
@@ -105,19 +107,7 @@ public class RepositoryEditor(IBoundedGitProcessRunner reader, IGitMutationRunne
             var prepared = await PrepareCoreAsync(localPath, request.Request, cancellationToken);
             if (!prepared.Plan.Token.Equals(request.Token, StringComparison.Ordinal)) throw new ConflictAppException(LocalizedText.Get("edit.stale"));
             var action = request.Request;
-            List<string> args = action.Operation switch
-            {
-                "stage" => ["--literal-pathspecs", "add", "--all", "--", .. prepared.Plan.Paths],
-                "unstage" when prepared.Plan.Head.Length == 0 => ["--literal-pathspecs", "rm", "--cached", "--force", "--", .. prepared.Plan.Paths],
-                "unstage" => ["--literal-pathspecs", "restore", "--staged", "--source=" + prepared.Plan.Head, "--", .. prepared.Plan.Paths],
-                "commit" => ["commit", "-m", action.Subject.Trim()],
-                _ => throw Invalid()
-            };
-            if (action.Operation == "commit")
-            {
-                if (!string.IsNullOrWhiteSpace(action.Description)) { args.Add("-m"); args.Add(action.Description); }
-                if (action.Amend) args.Add("--amend");
-            }
+            List<string> args = RepositoryCommandArguments.Edit(action, prepared.Plan.Paths, prepared.Plan.Head);
             var result = await writer.RunAsync(localPath, args, cancellationToken);
             if (result.ExitCode != 0) throw GitFailure.From(result);
             if (action.Operation != "commit") return new RepositoryEditResult(action.Operation, prepared.Plan.Head, false, false, false, null);

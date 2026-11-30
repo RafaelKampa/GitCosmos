@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref, watch } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
-import Dialog from 'primevue/dialog';
+import Dialog from '../../shared/components/cosmic-dialog/CosmicDialog.vue';
 import ContextPopup from '../../shared/components/context-popup/ContextPopup.vue';
 import ExplorerColorPicker from '../../shared/components/explorer-color-picker/ExplorerColorPicker.vue';
 import RepositoryConsoleDialog from '../../features/repositories/repository-console/RepositoryConsoleDialog.vue';
@@ -47,7 +47,7 @@ onUnmounted(() => controller.abort());
     <button role="menuitem" @click="mode = 'console'">{{ i18n.t('repositoryOpenConsole') }}</button><button role="menuitem" @click="reveal">{{ i18n.t('repositoryReveal') }}</button><button role="menuitem" @click="mode = 'rename'">{{ i18n.t('repositoryRename') }}</button><hr /><button role="menuitem" :disabled="!destinations.length" @click="mode = 'move'; target = destinations[0]!.id">{{ i18n.t('repositoryMove') }}</button><hr /><ExplorerColorPicker :item-key="'repository:' + repositoryId" />
   </ContextPopup>
   <RepositoryConsoleDialog v-else-if="mode === 'console'" :repository-id="repositoryId" :workspace-id="workspaceId" @close="close" />
-  <Dialog v-else visible modal :closable="!busy" :close-on-escape="!busy" :dismissable-mask="false" :header="i18n.t(mode === 'rename' ? 'repositoryRename' : mode === 'move' ? 'repositoryMove' : mode === 'reveal' ? 'repositoryReveal' : 'repositoryUnlink')" class="workspace-action-dialog" @update:visible="close">
+  <Dialog :breadcrumb="'GitCosmos / ' + i18n.t('repositoryActions')" :icon="mode === 'rename' || mode === 'move' ? 'branch' : 'warning'" v-else visible modal :closable="!busy" :close-on-escape="!busy" :dismissable-mask="false" :header="i18n.t(mode === 'rename' ? 'repositoryRename' : mode === 'move' ? 'repositoryMove' : mode === 'reveal' ? 'repositoryReveal' : 'repositoryUnlink')" class="workspace-action-dialog" @update:visible="close">
     <form @submit.prevent="confirm"><strong>{{ name }}</strong><p v-if="error" role="alert">{{ error }}</p>
       <label v-if="mode === 'rename'">{{ i18n.t('repositoryDisplayName') }}<input v-model="name" class="repository-alias-input" required maxlength="100" :disabled="busy" /></label>
       <label v-else-if="mode === 'move'">{{ i18n.t('workspaces') }}<select v-model="target" class="repository-workspace-target" required :disabled="busy"><option v-for="workspace in destinations" :key="workspace.id" :value="workspace.id">{{ workspace.name }}</option></select></label>

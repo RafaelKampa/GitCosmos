@@ -285,4 +285,11 @@ describe('workspaces page', () => {
     dialog.vm.$emit('close'); await flushPromises();
     expect(page.findComponent(WorkspaceRepositoriesDialog).exists()).toBe(false);
   });
+  it('sends selected catalog repository IDs in the create request', async () => {
+    vi.spyOn(WorkspaceApiService.prototype,'getWorkspaces').mockResolvedValue(empty);
+    const create=vi.spyOn(WorkspaceApiService.prototype,'createWorkspace').mockResolvedValue(created);
+    const page=render(); await flushPromises(); page.getComponent(WorkspaceCreateForm).vm.$emit('create','Team',[2,5]); await flushPromises();
+    expect(create).toHaveBeenCalledWith({name:'Team',repositoryIds:[2,5]},expect.any(AbortSignal));
+  });
+
 });

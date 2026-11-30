@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref, watch } from 'vue';
-import Dialog from 'primevue/dialog';
+import Dialog from '../../../shared/components/cosmic-dialog/CosmicDialog.vue';
+import CosmicDialogCommand from '../../../shared/components/cosmic-dialog/CosmicDialogCommand.vue';
+import { gitCommand } from '../../../shared/components/cosmic-dialog/git-command-preview';
 import MaterialIcon from '../../../shared/components/material-icon/MaterialIcon.vue';
 import FileStatusBadge from '../../../shared/components/file-status-badge/FileStatusBadge.vue';
 import { RepositoryChangesApiService } from '../../../core/repositories/repository-changes-api.service';
@@ -55,7 +57,7 @@ void load();
 onUnmounted(() => { controller?.abort(); emit('busy', false); });
 </script>
 <template>
-  <Dialog visible modal :header="i18n.t(snapshot ? 'snapshotSave' : 'stashSaveTitle')" :closable="!saving" :close-on-escape="!saving" :dismissable-mask="false" class="workspace-action-dialog stash-save-dialog" :style="{ width: 'min(44rem, calc(100vw - 2rem))' }" @update:visible="close">
+  <Dialog :breadcrumb="'GitCosmos / ' + i18n.t('repositoryActions')" icon="stashes" :size="640" visible modal :header="i18n.t(snapshot ? 'snapshotSave' : 'stashSaveTitle')" :closable="!saving" :close-on-escape="!saving" :dismissable-mask="false" class="workspace-action-dialog stash-save-dialog" @update:visible="close">
     <form class="stash-save-form" :aria-busy="loading || saving" @submit.prevent="save">
       <p>{{ i18n.t(snapshot ? 'snapshotDescription' : 'localStashWarning') }}</p>
       <div v-if="!snapshot" class="stash-selection-toolbar"><span>{{ selected.length }} / {{ files.length }}</span><button class="stash-select-all" type="button" :disabled="loading || saving || uncertain" @click="selected = files.map(file => file.path)">{{ i18n.t('linesAll') }}</button><button class="stash-clear" type="button" :disabled="loading || saving || uncertain" @click="selected = []">{{ i18n.t('linesClear') }}</button><button class="stash-refresh" type="button" :disabled="loading || saving" @click="load">{{ i18n.t('dashboardRefresh') }}</button></div>
@@ -65,6 +67,7 @@ onUnmounted(() => { controller?.abort(); emit('busy', false); });
       <label class="stash-message-label">{{ i18n.t('stashMessage') }}<input v-model="message" class="stash-message" maxlength="200" :placeholder="i18n.t('stashMessage')" :disabled="saving || uncertain" autocomplete="off" /></label><p v-if="!validMessage" role="alert">{{ i18n.t('stashMessageInvalid') }}</p>
       <template v-if="snapshot"><label class="snapshot-include-label"><input v-model="includeUntracked" class="snapshot-include" type="checkbox" :disabled="loading || saving || uncertain" />{{ i18n.t('snapshotIncludeNew') }}</label><small>{{ i18n.t('snapshotIncludeHint') }}</small><button v-if="error || uncertain" class="snapshot-reload" type="button" :disabled="saving" @click="load">{{ i18n.t('dashboardRefresh') }}</button></template>
       <p v-if="error" role="alert">{{ error }}</p><p v-if="uncertain" role="alert">{{ i18n.t('linesUncertain') }}</p>
+      <CosmicDialogCommand v-if="!snapshot && paths.length" :command="gitCommand(['--literal-pathspecs', 'stash', 'push', '--include-untracked', ...(message.trim() ? ['--message', message.trim()] : []), '--', ...paths])" />
       <footer><button type="submit" class="stash-save" :disabled="!canSave">{{ i18n.t(snapshot ? 'snapshotSave' : 'stashSaveTitle') }}</button><button type="button" class="stash-cancel" :disabled="saving" @click="close">{{ i18n.t('editCancel') }}</button></footer>
     </form>
   </Dialog>

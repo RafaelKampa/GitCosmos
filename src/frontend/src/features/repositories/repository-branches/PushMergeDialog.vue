@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
-import Dialog from 'primevue/dialog';
+import Dialog from '../../../shared/components/cosmic-dialog/CosmicDialog.vue';
+import BranchCommandPreview from './BranchCommandPreview.vue';
 import OperationIdentity from '../../../shared/components/operation-identity/OperationIdentity.vue';
 import BranchIcon from '../../../shared/components/branch-icon/BranchIcon.vue';
 import { RepositoryBranchApiService } from '../../../core/repositories/repository-branch-api.service';
@@ -10,7 +11,7 @@ import type { BranchItem, BranchResources, LocalGitBranch, RepositoryBranchReque
 const props = defineProps<{ repositoryId: number; workspaceId: number; branch: BranchItem; operation: 'push' | 'merge'; resources: BranchResources }>();
 const emit = defineEmits<{ close: []; changed: [message: string]; uncertain: []; busy: [value: boolean] }>();
 const i18n = useLanguageStore(); const api = new RepositoryBranchApiService(() => i18n.language, i18n.t);
-const branches = ref<LocalGitBranch[]>([props.branch]); const selected = ref(props.branch.name); const destination = ref('');
+const branches = ref<LocalGitBranch[]>([props.branch]); const selected = ref(props.resources.currentBranch || props.branch.name); const destination = ref('');
 const pushAllTags = ref(false); const forcePush = ref(false); const mergeOption = ref<'default' | 'noFastForward' | 'fastForwardOnly' | 'squash'>('default');
 const busy = ref(false); const loading = ref(false); const error = ref(''); const canMerge = ref<boolean | null>(null);
 let controller: AbortController | undefined; let discovery: AbortController | undefined;
@@ -34,7 +35,7 @@ function request(): RepositoryBranchRequest {
 async function load() {
   discovery?.abort(); const signal = (discovery = new AbortController()).signal; loading.value = true; canMerge.value = null;
   try {
-    if (props.operation === 'push') { const response = await api.getBranches(props.repositoryId, props.workspaceId, signal); if (signal.aborted) return; if (!response.result) throw new Error(); branches.value = response.result.branches; selectDefault(); }
+    if (props.operation === 'push') { const response = await api.getBranches(props.repositoryId, props.workspaceId, signal); if (signal.aborted) return; if (!response.result) throw new Error(); branches.value = response.result.branches; selected.value = branches.value.find(branch => branch.isCurrent)?.name ?? branches.value.find(branch => branch.name === props.resources.currentBranch)?.name ?? props.branch.name; selectDefault(); }
     else { const response = await api.prepare(request(), signal); if (!signal.aborted) canMerge.value = response.result?.canMerge ?? null; }
   } catch (cause) { if (!signal.aborted && props.operation === 'push') error.value = cause instanceof ApiError ? cause.message : i18n.t('branchError'); }
   finally { if (!signal.aborted) loading.value = false; }
@@ -49,12 +50,12 @@ async function submit() {
   finally { if (!signal.aborted) busy.value = false; }
 }
 function close() { if (!busy.value) emit('close'); }
-function reset() { controller?.abort(); discovery?.abort(); busy.value = false; error.value = ''; selected.value = props.branch.name; branches.value = [props.branch]; forcePush.value = false; pushAllTags.value = false; mergeOption.value = 'default'; selectDefault(); void load(); }
+function reset() { controller?.abort(); discovery?.abort(); busy.value = false; error.value = ''; selected.value = props.resources.currentBranch || props.branch.name; branches.value = [props.branch]; forcePush.value = false; pushAllTags.value = false; mergeOption.value = 'default'; selectDefault(); void load(); }
 watch([() => props.repositoryId, () => props.workspaceId, () => props.branch.name, () => props.operation], reset);
 onMounted(() => { selectDefault(); void load(); }); onUnmounted(() => { controller?.abort(); discovery?.abort(); emit('busy', false); });
 </script>
 <template>
-  <Dialog visible modal :header="operation === 'push' ? 'Push' : 'Merge'" :closable="!busy" :close-on-escape="!busy" :dismissable-mask="false" class="workspace-action-dialog" :style="{ width: 'min(40rem, calc(100vw - 2rem))' }" @update:visible="close">
+  <Dialog :breadcrumb="'GitCosmos / ' + i18n.t('repositoryActions')" :icon="operation === 'push' ? 'push' : 'merge'" visible modal :header="operation === 'push' ? 'Push' : 'Merge'" :closable="!busy" :close-on-escape="!busy" :dismissable-mask="false" class="workspace-action-dialog" @update:visible="close">
     <form class="push-merge-form" :aria-busy="active" @submit.prevent="submit">
       <OperationIdentity :description="i18n.t(operation === 'push' ? 'pushDescription' : 'mergeDescription')" />
       <template v-if="operation === 'push'">
@@ -70,6 +71,7 @@ onMounted(() => { selectDefault(); void load(); }); onUnmounted(() => { controll
         <p class="merge-status" :class="{ clean: canMerge === true, conflicts: canMerge === false }" role="status">{{ i18n.t(loading ? 'mergeChecking' : canMerge === true ? 'mergeClean' : canMerge === false ? 'mergeConflicts' : 'mergeUnknown') }}</p>
       </template>
       <p v-if="loading && operation === 'push'" role="status">{{ i18n.t('branchLoading') }}</p><p v-if="error" role="alert">{{ error }}</p>
+      <BranchCommandPreview v-if="operation === 'merge' || destination" :request="request()" :disabled="active" />
       <footer><button class="operation-submit" type="submit" :disabled="active || operation === 'push' && (!selected || !destination)">{{ operation === 'push' ? 'Push' : 'Merge' }}</button><button type="button" class="operation-cancel" :disabled="busy" @click="close">{{ i18n.t('editCancel') }}</button></footer>
     </form>
   </Dialog>

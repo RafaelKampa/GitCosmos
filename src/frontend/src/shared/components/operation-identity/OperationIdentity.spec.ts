@@ -1,11 +1,7 @@
-import { afterEach, expect, it, vi } from 'vitest';
+import { expect, it } from 'vitest';
 import { mount } from '@vue/test-utils';
 import OperationIdentity from './OperationIdentity.vue';
-afterEach(() => vi.unstubAllEnvs());
-it.each(['/', '/gitcosmos/'])('uses a public browser URL for the symbol with base %s', base => {
-  vi.stubEnv('BASE_URL', base);
-  const page = mount(OperationIdentity, { props: { description: 'Operation description' } });
-  expect(page.get('img').attributes()).toMatchObject({ src: base + 'GitCosmos-favicon.svg', alt: 'GitCosmos' });
-  expect(page.text()).toContain('Operation description');
-  page.unmount();
+it('shows the operation description without adding a branding icon to the dialog', () => {
+  const page=mount(OperationIdentity,{props:{description:'Operation description'}});
+  expect(page.text()).toBe('Operation description'); expect(page.find('img').exists()).toBe(false); page.unmount();
 });

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref, watch } from 'vue';
-import Dialog from 'primevue/dialog';
+import Dialog from '../../../shared/components/cosmic-dialog/CosmicDialog.vue';
 import { RepositoryConflictApiService } from '../../../core/repositories/repository-conflict-api.service';
 import type { RepositoryConflict, ResolutionAction, ResolveConflictRequest, ConflictResolutionPlan } from '../../../core/repositories/models/repository-conflict.model';
 import { useLanguageStore } from '../../../core/i18n/language.store';
@@ -64,7 +64,7 @@ onUnmounted(() => { controller?.abort(); emit('busy', false); });
       <div class="conflict-actions"><button class="conflict-external" :disabled="blocked || conflict.working.kind === 'absent'" @click="external">{{ i18n.t('conflictExternal') }}</button><button class="conflict-prepare" :disabled="blocked || uncertain" @click="prepare">{{ i18n.t('conflictReview') }}</button></div>
     </template>
   </section>
-  <Dialog v-if="plan" visible modal :header="i18n.t('conflictReview')" :closable="!busy" :close-on-escape="!busy" class="workspace-action-dialog" @update:visible="close">
+  <Dialog :breadcrumb="'GitCosmos / ' + i18n.t('repositoryActions')" icon="merge" :size="640" v-if="plan" visible modal :header="i18n.t('conflictReview')" :closable="!busy" :close-on-escape="!busy" class="workspace-action-dialog" @update:visible="close">
     <p><code>{{ plan.path }}</code></p><p>{{ i18n.t('conflictReviewWarning') }}</p><p v-if="plan.removesFile">{{ i18n.t('conflictDeleteWarning') }}</p><pre v-else-if="plan.kind === 'text'" class="conflict-preview">{{ plan.text }}</pre><p v-else>{{ i18n.t('conflictBinaryReview') }}</p>
     <button class="conflict-cancel" :disabled="busy" @click="close">{{ i18n.t('editCancel') }}</button><button class="conflict-confirm" :disabled="busy" @click="confirm">{{ i18n.t('conflictConfirm') }}</button><p v-if="error" role="alert">{{ error }}</p>
   </Dialog>

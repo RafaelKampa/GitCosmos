@@ -12,7 +12,7 @@ namespace GitCosmos.Infrastructure.Git;
 
 public class RepositoryGroupOperations(IBoundedGitProcessRunner reader, IGitMutationRunner writer)
 {
-    public static bool Handles(string operation) => operation is "addRemote" or "addSubmodule" or "updateSubmodules";
+    public static bool Handles(string operation) => operation is "addRemote" or "addSubmodule" or "updateSubmodules" or "initSubmodules";
     private async Task<string> Read(string root, string[] arguments, CancellationToken token, bool absent = false)
     {
         var result = await reader.RunLimitedAsync(root, arguments, 1_000_000, token);
@@ -98,7 +98,13 @@ public class RepositoryGroupOperations(IBoundedGitProcessRunner reader, IGitMuta
             var names = (await Read(root, ["remote"], token)).Split('\n').Select(name => name.TrimEnd('\r'));
             if (names.Contains(request.Name, StringComparer.Ordinal)) throw new ConflictAppException(LocalizedText.Get("branch.exists"));
         }
-        else if (request.Operation == "addSubmodule") { ValidateUrl(request.Url); RelativePath(root, request.Destination, true); }
+        else if (request.Operation == "addSubmodule") {
+            ValidateUrl(request.Url); RelativePath(root, request.Destination, true);
+            if (request.SubmoduleBranch.Length > 0) {
+                var valid = await reader.RunLimitedAsync(root, ["check-ref-format", "refs/heads/" + request.SubmoduleBranch], 256, token);
+                if (valid.ExitCode != 0 || valid.Truncated) throw Invalid();
+            }
+        }
         else
         {
             if (modules.Count == 0) throw Invalid();
@@ -122,13 +128,7 @@ public class RepositoryGroupOperations(IBoundedGitProcessRunner reader, IGitMuta
     }
     public async Task<string> ExecuteAsync(string root, RepositoryBranchRequest request, CancellationToken token)
     {
-        string[] args = request.Operation switch
-        {
-            "addRemote" => ["remote", "add", "--", request.Name, request.Url],
-            "addSubmodule" => ["submodule", "add", "--", request.Url, request.Destination],
-            "updateSubmodules" => ["submodule", "update", "--init", "--checkout", .. request.FetchNested ? new[] { "--recursive" } : Array.Empty<string>(), "--", .. (await Modules(root, token)).Select(item => item.Path)],
-            _ => throw Invalid()
-        };
+        string[] args = RepositoryCommandArguments.Group(request, (await Modules(root, token)).Select(item => item.Path).ToArray());
         var result = await writer.RunAsync(root, ["-c", "protocol.file.allow=never", "-c", "protocol.ext.allow=never", "-c", "submodule.recurse=false", .. args], token);
         if (result.ExitCode != 0 || result.Truncated) throw GitFailure.From(result);
         if (request.Operation == "addSubmodule" && request.FetchNested)

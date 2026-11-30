@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onUnmounted, ref, watch } from 'vue';
-import Dialog from 'primevue/dialog';
+import Dialog from '../../../shared/components/cosmic-dialog/CosmicDialog.vue';
 import { RepositoryConsoleApiService } from '../../../core/repositories/repository-console-api.service';
 import type { RepositoryConsoleTool } from '../../../core/repositories/models/repository-console.model';
 import { useLanguageStore } from '../../../core/i18n/language.store';
@@ -30,7 +30,7 @@ watch(() => i18n.language, () => { if (!opening.value) void load(); });
 onUnmounted(() => controller?.abort());
 </script>
 <template>
-  <Dialog visible modal class="workspace-action-dialog" :header="i18n.t('repositoryConsole')" :closable="!opening" :close-on-escape="!opening" @update:visible="close">
+  <Dialog :breadcrumb="'GitCosmos / ' + i18n.t('repositoryActions')" icon="console" visible modal class="workspace-action-dialog" :header="i18n.t('repositoryConsole')" :closable="!opening" :close-on-escape="!opening" @update:visible="close">
     <p>{{ i18n.t('consoleSelect') }}</p><p v-if="loading" role="status">{{ i18n.t('explorerLoading') }}</p>
     <p v-if="!loading && !error && !tools.length">{{ i18n.t('consoleEmpty') }}</p><p v-if="error" role="alert">{{ error }}</p>
     <form @submit.prevent="open"><select v-model="selected" :aria-label="i18n.t('repositoryConsole')" :disabled="loading || opening || !tools.length"><option v-for="tool in tools" :key="tool.id" :value="tool.id">{{ tool.name }}</option></select>

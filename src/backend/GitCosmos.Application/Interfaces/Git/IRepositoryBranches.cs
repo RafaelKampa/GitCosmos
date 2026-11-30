@@ -6,15 +6,23 @@ public record LocalGitBranch(string Name, string Sha, string? Upstream, bool IsC
 public record LocalGitBranches(string CurrentBranch, bool IsDetached, bool HasCommits, IReadOnlyList<LocalGitBranch> Branches);
 public record RemoteGitBranch(string Name, string Sha, string Remote, string Branch);
 public record BranchResources(string CurrentBranch, string OperationState, IReadOnlyList<string> Remotes, IReadOnlyList<RemoteGitBranch> Branches);
-public record RebaseCommit(string Sha, string Subject);
+public record RebaseCommit(string Sha, string Subject, string Author = "", string AuthoredAt = "");
 public record SidebarReference(string Reference, string Sha, long UpdatedAt);
 public record SidebarResources(IReadOnlyList<SidebarReference> References, IReadOnlyList<string> Submodules)
 {
     public string Head { get; init; } = "";
 }
-public record CommitActionContext(string Sha, string Head, string CurrentBranch, bool IsAncestor, IReadOnlyList<string> Parents, string? StashReference);
+public record CommitActionContext(string Sha, string Head, string CurrentBranch, bool IsAncestor, IReadOnlyList<string> Parents, string? StashReference)
+{
+    public string? SourceBranch { get; init; }
+}
 public record RepositoryBranchPlan(string Token, string Operation, string Name, string NewName, string Sha)
 {
+    public string? SourceBranch { get; init; }
+    public string? StashReference { get; init; }
+    public int ParentCount { get; init; }
+    public string OperationState { get; init; } = "";
+    public string[] Commands { get; init; } = [];
     public string CurrentBranch { get; init; } = "";
     public string Target { get; init; } = "";
     public string Head { get; init; } = "";

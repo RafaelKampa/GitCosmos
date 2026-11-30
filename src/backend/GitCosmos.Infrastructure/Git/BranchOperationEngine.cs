@@ -138,7 +138,7 @@ public class BranchOperationEngine(IBoundedGitProcessRunner reader, IGitMutation
             {
                 var range = GitHistoryParser.ParseCommits(await ReadAsync(path, ["log", "--reverse", "--topo-order", "--no-show-signature", "--no-notes", "--encoding=UTF-8", "-z", "--format=" + GitHistoryParser.Format, "--max-count=201", source.Sha + ".." + head, "--"], token));
                 if (range.Count == 0 || range.Count > 200 || range.Any(commit => commit.Parents.Count > 1)) throw new ValidationAppException(LocalizedText.Get("branch.rebase_range"));
-                commits = range.Select(commit => new RebaseCommit(commit.Sha, commit.Subject)).ToArray();
+                commits = range.Select(commit => new RebaseCommit(commit.Sha, commit.Subject, commit.Author, commit.AuthoredAt)).ToArray();
                 if (request.Steps is not null && (request.Steps.Length != commits.Count || request.Steps.Select(step => step.Sha).Distinct().Count() != commits.Count || request.Steps.Any(step => !commits.Any(commit => commit.Sha == step.Sha)) || request.Steps.All(step => step.Action == "drop") || request.Steps.First(step => step.Action != "drop").Action is "squash" or "fixup")) throw Invalid();
             }
         }
@@ -168,34 +168,12 @@ public class BranchOperationEngine(IBoundedGitProcessRunner reader, IGitMutation
         var fingerprint = Fingerprint(request) + publishHash;
         var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(fingerprint)));
         var stateHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Fingerprint(request with { Steps = null, UpdateRefs = false, BackupBranch = false }))));
-        return new(hash, request.Operation, request.Name, request.NewName, source.Sha) { CurrentBranch = resources.CurrentBranch, Head = head, Target = target, TargetSha = targetSha, StateToken = stateHash, Url = url, RewritesHistory = request.Operation is "rebase" or "interactiveRebase", Published = published, CanMerge = canMerge, Commits = commits, PublishTargetHash = publishHash };
+        return new(hash, request.Operation, request.Name, request.NewName, source.Sha) { OperationState = resources.OperationState, CurrentBranch = resources.CurrentBranch, Head = head, Target = target, TargetSha = targetSha, StateToken = stateHash, Url = url, RewritesHistory = request.Operation is "rebase" or "interactiveRebase", Published = published, CanMerge = canMerge, Commits = commits, PublishTargetHash = publishHash };
     }
     public async Task<string> ExecuteAsync(string path, RepositoryBranchRequest request, RepositoryBranchPlan plan, CancellationToken token)
     {
         var remoteBranch = request.IsRemote && request.Operation is "push" or "pullRequest" or "pull" or "deleteRemote" ? request.Name[(plan.Target.Length + 1)..] : request.RemoteBranch;
-        List<string> args = request.Operation switch
-        {
-            "create" => ["branch", "--no-track", "--no-recurse-submodules", "--", request.NewName, plan.Sha],
-            "checkoutRemote" when plan.Target.Length > 0 => ["switch", "--no-guess", "--no-overwrite-ignore", "--no-recurse-submodules", "--", plan.Target],
-            "checkoutRemote" => ["switch", "--no-guess", "--no-overwrite-ignore", "--no-recurse-submodules", "--track", "-c", request.NewName, "--", "refs/remotes/" + request.Name],
-            "worktree" when request.IsRemote => ["worktree", "add", "--track", "-b", request.NewName, "--", plan.Target, "refs/remotes/" + request.Name],
-            "worktree" when request.NewName.Length > 0 => ["worktree", "add", "--no-track", "-b", request.NewName, "--", plan.Target, plan.Sha],
-            "worktree" => ["worktree", "add", "--", plan.Target, request.Name],
-            "fastForward" when plan.CurrentBranch == request.Name => ["merge", "--ff-only", "--no-edit", "--no-autostash", "--no-overwrite-ignore", plan.TargetSha],
-            "fastForward" => ["update-ref", "-m", "GitCosmos fast-forward", "refs/heads/" + request.Name, plan.TargetSha, plan.Sha],
-            "merge" => ["merge", request.MergeOption switch { "default" => "--ff", "noFastForward" => "--no-ff", "fastForwardOnly" => "--ff-only", "squash" => "--squash", _ => throw Invalid() }, "--no-edit", "--no-autostash", "--no-overwrite-ignore", plan.Sha],
-            "rebase" => ["-c", "core.editor=true", "rebase", request.AutoStash ? "--autostash" : "--no-autostash", "--no-update-refs", "--no-rebase-merges", plan.Sha],
-            "tag" when request.AnnotatedTag || request.Message.Length > 0 => ["tag", "-a", "-m", request.Message.Length > 0 ? request.Message : request.NewName, "--", request.NewName, plan.Sha],
-            "tag" => ["tag", "--", request.NewName, plan.Sha],
-            "setUpstream" => ["branch", "--set-upstream-to=" + plan.Target, "--", request.Name],
-            "unsetUpstream" => ["branch", "--unset-upstream", "--", request.Name],
-            "push" => ["push", request.ForcePush ? "--force-with-lease=refs/heads/" + remoteBranch + ":" + plan.TargetSha : "--no-force", "--no-mirror", "--no-follow-tags", .. request.PushAllTags ? new[] { "--tags" } : Array.Empty<string>(), "--recurse-submodules=no", "--", plan.Target, plan.Sha + ":refs/heads/" + remoteBranch],
-            // The lease is only a compare-and-swap guard on the explicitly reviewed remote deletion.
-            "deleteRemote" => ["push", "--no-mirror", "--no-follow-tags", "--recurse-submodules=no", "--force-with-lease=refs/heads/" + remoteBranch + ":" + plan.Sha, "--", plan.Target, ":refs/heads/" + remoteBranch],
-            "pull" => ["pull", "--ff-only", "--no-rebase", "--no-autostash", "--no-recurse-submodules", "--", plan.Target, "refs/heads/" + remoteBranch],
-            "fetch" => ["fetch", "--no-tags", "--no-recurse-submodules", "--", plan.Target, "refs/heads/*:refs/remotes/" + plan.Target + "/*"],
-            _ => []
-        };
+        List<string> args = RepositoryCommandArguments.Branch(request, plan, remoteBranch);
         if (request.Operation == "pullRequest") return plan.Url ?? throw Invalid();
         if (request.Operation == "pull")
         {
@@ -208,12 +186,16 @@ public class BranchOperationEngine(IBoundedGitProcessRunner reader, IGitMutation
         {
             var state = (await ResourcesAsync(path, token)).OperationState;
             if (state is not ("merge" or "rebase" or "cherry-pick" or "revert")) throw Invalid();
+            if (state == "rebase") {
+                await InteractiveRebase.RecoverAsync(path, (await ReadAsync(path, ["rev-parse", "--absolute-git-dir"], token)).Trim(), request.Operation, writer, token);
+                return request.Name;
+            }
             args = ["-c", "core.editor=true", state, request.Operation == "continue" ? "--continue" : "--abort"];
         }
         if (request.Operation == "interactiveRebase")
         {
             if (request.Steps is null) throw Invalid();
-            return await InteractiveRebase.ExecuteAsync(path, plan.Sha, request.Steps, writer, token, updateRefs: request.UpdateRefs, backupHead: request.BackupBranch ? plan.Head : null);
+            return await InteractiveRebase.ExecuteAsync(path, plan.Sha, request.Steps, writer, token, updateRefs: request.UpdateRefs, backupHead: request.BackupBranch ? plan.Head : null, gitDirectory: (await ReadAsync(path, ["rev-parse", "--absolute-git-dir"], token)).Trim(), backupReference: RepositoryCommandPreview.BackupReference(plan));
         }
         if (args.Count == 0) throw Invalid();
         if (request.Operation == "checkoutRemote" && request.LocalChangesAction == "stash")

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref,onMounted,onUnmounted } from 'vue';
-import Dialog from 'primevue/dialog';
+import Dialog from '../../../shared/components/cosmic-dialog/CosmicDialog.vue';
 import { GitProfileApiService } from '../../../core/profiles/git-profile-api.service';
 import type { GitProfile } from '../../../core/profiles/git-profile.model';
 import { useLanguageStore } from '../../../core/i18n/language.store';
@@ -57,7 +57,7 @@ onMounted(load);onUnmounted(()=>controller?.abort());
     </section>
   </section>
   <ProfileEditor v-if="edit !== undefined" :profile="edit || undefined" @close="edit = undefined" @saved="load" />
-  <Dialog :visible="!!deleting" modal :header="i18n.t('profileDelete')" :closable="!busy" class="workspace-action-dialog" @update:visible="!busy && (deleting = undefined)">
+  <Dialog :breadcrumb="'GitCosmos / ' + i18n.t('profilesTitle')" icon="warning" :visible="!!deleting" modal :header="i18n.t('profileDelete')" :closable="!busy" class="workspace-action-dialog" @update:visible="!busy && (deleting = undefined)">
     <p>{{ deleting?.name }}</p>
     <p v-if="error" role="alert">{{ error }}</p>
     <button type="button" :disabled="busy" @click="remove">{{ i18n.t('profileDelete') }}</button>

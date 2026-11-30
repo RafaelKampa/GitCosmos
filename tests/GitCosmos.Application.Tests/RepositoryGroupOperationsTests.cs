@@ -25,6 +25,29 @@ public class RepositoryGroupOperationsTests
         Assert.Equal(nested ? 2 : 1, f.Writer.Invocations.Count);
         if (nested) { var args = (IReadOnlyList<string>)f.Writer.Invocations[1].Arguments[1]; Assert.Contains("--recursive", args); Assert.Equal("libs/new", args.Last()); Assert.Contains("protocol.file.allow=never", args); }
     }
+    [Theory]
+    [InlineData("initSubmodules", false, true, false)]
+    [InlineData("initSubmodules", true, true, false)]
+    [InlineData("updateSubmodules", true, false, true)]
+    [InlineData("updateSubmodules", false, true, false)]
+    public async Task ExecutesTheReviewedSubmoduleChoices(string operation, bool recursive, bool initialize, bool remote)
+    {
+        using var f = new Fixture(); f.Modules();
+        var request = new RepositoryBranchRequest(1, 0, operation, "repository", FetchNested: recursive, InitializeSubmodules: initialize, SubmoduleRemote: remote);
+        var plan = await f.Engine.PrepareAsync(f.Root, request, default); f.Writer.VerifyNoOtherCalls(); await f.Engine.ExecuteAsync(f.Root, request, default);
+        var args = (IReadOnlyList<string>)f.Writer.Invocations.Single().Arguments[1]; Assert.Equal(recursive, args.Contains("--recursive")); Assert.Equal(remote, args.Contains("--remote")); Assert.Equal(operation == "initSubmodules" ? recursive : initialize, args.Contains("--init"));
+        Assert.NotEqual(plan.Token, (await f.Engine.PrepareAsync(f.Root, request with { FetchNested = !recursive }, default)).Token);
+    }
+    [Fact]
+    public async Task AddsSubmoduleFromSelectedBranchAndRejectsInvalidBranchBeforeWriting()
+    {
+        using var f = new Fixture(); var request = new RepositoryBranchRequest(1, 0, "addSubmodule", "repository", Url:"https://host/repo.git", Destination:"libs/new", SubmoduleBranch:"release");
+        await f.Engine.PrepareAsync(f.Root, request, default); await f.Engine.ExecuteAsync(f.Root, request, default);
+        Assert.Contains("release", (IReadOnlyList<string>)f.Writer.Invocations.Single().Arguments[1]); f.Writer.Invocations.Clear();
+        f.Reader.Setup(x => x.RunLimitedAsync(f.Root, It.Is<IReadOnlyList<string>>(a => a[0] == "check-ref-format"), It.IsAny<int>(), It.IsAny<CancellationToken>())).ReturnsAsync(new LimitedGitOutput(1,"",false));
+        await Assert.ThrowsAsync<ValidationAppException>(() => f.Engine.PrepareAsync(f.Root, request, default)); f.Writer.VerifyNoOtherCalls();
+    }
+
     private sealed class Fixture : IDisposable
     {
         public string Root { get; } = Directory.CreateTempSubdirectory("gitcosmos-group-tests-").FullName;

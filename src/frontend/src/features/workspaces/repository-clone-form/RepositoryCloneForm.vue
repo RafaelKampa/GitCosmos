@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import CosmicDialogCommand from '../../../shared/components/cosmic-dialog/CosmicDialogCommand.vue';
+import { gitCommand } from '../../../shared/components/cosmic-dialog/git-command-preview';
 import ProfileScopePanel from '../../profiles/profile-scope-panel/ProfileScopePanel.vue';
 import { computed, onUnmounted, ref, watch } from 'vue';
 import InputText from 'primevue/inputtext';
@@ -79,6 +81,7 @@ onUnmounted(() => { disposed = true; previewRequest?.abort(); cloneRequest?.abor
     <section v-if="plan" class="clone-preview" :aria-label="i18n.t('cloneDestination')">
       <p>{{ i18n.t('cloneWillCreate') }}</p>
       <code>{{ plan.destinationPath }}</code>
+      <CosmicDialogCommand :command="gitCommand(['clone', '--', plan.remoteUrl, plan.destinationPath])" />
       <Button type="button" class="clone-confirm" :label="i18n.t('cloneConfirm')" :disabled="busy || disabled" @click="confirm" />
     </section>
     <div v-if="cloning" class="clone-progress">

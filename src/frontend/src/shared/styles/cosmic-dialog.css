@@ -1,0 +1,52 @@
+.cosmic-dialog.p-dialog { max-width: calc(100vw - 2rem); max-height: calc(100dvh - 2rem); border: 1px solid var(--gc-border); border-radius: var(--gc-dialog-radius); color: var(--gc-text); background: var(--gc-surface-raised); overflow: hidden; }
+.cosmic-dialog .p-dialog-header { position: relative; align-items: start; padding: var(--gc-dialog-padding) var(--gc-dialog-padding) 1rem; }
+.cosmic-dialog .p-dialog-content { min-height: 0; padding: 0 var(--gc-dialog-padding) var(--gc-dialog-padding); overflow: auto; line-height: 1.5; }
+.cosmic-dialog .p-dialog-footer { padding: 1rem var(--gc-dialog-padding) var(--gc-dialog-padding); border-top: 1px solid var(--gc-divider); }
+.cosmic-dialog-heading { flex: 1; min-width: 0; text-align: center; }
+.cosmic-dialog-breadcrumb { display: block; padding-right: 1.5rem; text-align: left; color: var(--gc-text-muted); }
+.cosmic-dialog-orbit { display: grid; place-items: center; width: var(--gc-dialog-orbit); height: var(--gc-dialog-orbit); margin: .75rem auto; border: 1px solid var(--gc-violet); border-radius: 50%; background: var(--gc-surface); }
+.cosmic-dialog-orbit img { width: 36px; height: 36px; }
+.cosmic-dialog-orbit.error { border-color: var(--gc-danger); color: var(--gc-danger); }
+.cosmic-error-symbol { width: 36px; height: 36px; background: var(--gc-danger); mask-size: contain; mask-position: center; mask-repeat: no-repeat; }
+.cosmic-dialog-title h2 { margin: 0; color: var(--gc-text); font-size: 1.35rem; overflow-wrap: anywhere; }
+.cosmic-dialog-title p { margin: .5rem 0 0; color: var(--gc-text-muted); }
+.cosmic-dialog-heading.compact { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: .25rem .8rem; text-align: left; }
+.compact .cosmic-dialog-breadcrumb { grid-column: 2; }
+.compact .cosmic-dialog-orbit { grid-column: 1; grid-row: 1 / 3; width: 48px; height: 48px; margin: 0; }
+.compact .cosmic-dialog-title { grid-column: 2; }
+.cosmic-dialog .p-dialog-header-actions { position: absolute; right: 1rem; top: 1rem; }
+.cosmic-dialog .p-dialog-header .p-dialog-close-button { width: 1.65rem; height: 1.65rem; min-width: 1.65rem; min-height: 1.65rem; padding: .25rem; border: 0; border-radius: 0; background: transparent; box-shadow: none; color: var(--gc-text-muted); }
+.cosmic-dialog .p-dialog-header .p-dialog-close-button:hover { color: var(--gc-danger); background: transparent; }
+.cosmic-dialog .p-dialog-close-button:hover svg { stroke-width: 3; }
+.cosmic-dialog :focus-visible { outline: 2px solid var(--gc-violet); outline-offset: 2px; }
+.cosmic-dialog button:not(.p-dialog-close-button) { min-height: var(--gc-dialog-button-height); border-radius: .45rem; cursor: pointer; }
+.cosmic-dialog button:disabled { cursor: default; opacity: .6; }
+.cosmic-dialog .operation-identity { display: block; margin-bottom: 1rem; color: var(--gc-text-muted); text-align: center; }
+.cosmic-dialog .operation-identity img { display: none; }
+.cosmic-dialog .branch-dialog-controls, .cosmic-dialog .workspace-dialog-actions, .cosmic-dialog .profile-controls, .cosmic-dialog .remote-edit-controls, .cosmic-dialog form > footer, .cosmic-dialog-footer { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: .5rem; border-top: 1px solid var(--gc-divider); padding-top: 1rem; margin-top: 1rem; }
+.cosmic-dialog form > footer .operation-cancel, .cosmic-dialog .stash-cancel, .cosmic-dialog .profile-controls > button:last-child { order: -1; }
+.cosmic-dialog button[type='submit'], .cosmic-dialog .branch-confirm, .cosmic-dialog .clone-confirm, .cosmic-dialog .git-error-close, .cosmic-dialog-footer .primary { color: var(--color-on-action); background: var(--gc-primary); border: 1px solid var(--gc-primary); padding: .5rem 1rem; }
+.cosmic-dialog .workspace-danger-action, .cosmic-dialog .danger-action { color: var(--gc-danger); background: var(--gc-danger-bg); border-color: var(--gc-danger); }
+.cosmic-dialog-info, .cosmic-branch-flow, .cosmic-dialog-command, .cosmic-repository-list { margin: 1rem 0; padding: 1rem; border: 1px solid var(--gc-border); border-radius: var(--gc-dialog-card-radius); background: var(--gc-surface); }
+.cosmic-dialog-info > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem 1rem; padding: .5rem 0; border-bottom: 1px solid var(--gc-divider); }
+.cosmic-dialog-info > div:last-child { border-bottom: 0; }
+.cosmic-dialog-info dt, .cosmic-branch-flow small { color: var(--gc-text-muted); }
+.cosmic-dialog-info dd { margin: 0; overflow-wrap: anywhere; }
+.cosmic-branch-flow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; }
+.cosmic-branch-flow > div { display: grid; gap: .3rem; min-width: 0; }
+.cosmic-branch-flow code { overflow-wrap: anywhere; }
+.cosmic-dialog-command summary { cursor: pointer; color: var(--gc-text); }
+.cosmic-dialog-command pre { margin: 1rem 0; max-height: 16rem; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+.cosmic-dialog-command [role='status'] { margin-left: .5rem; color: var(--gc-text-muted); }
+.cosmic-dialog-warning { color: var(--gc-warning); }
+.cosmic-repository-list { min-width: 0; max-height: 20rem; overflow: auto; }
+.cosmic-repository-list label { display: flex; align-items: center; gap: .6rem; padding: .5rem 0; }
+.cosmic-repository-list small { display: block; overflow-wrap: anywhere; color: var(--gc-text-muted); }
+.cosmic-repository-list input { flex: 0 0 1rem; width: 1rem; }
+@media (max-width: 600px) { .cosmic-dialog.p-dialog { max-width: calc(100vw - 1rem); max-height: calc(100dvh - 1rem); } .cosmic-dialog .p-dialog-header { padding: 1rem; } .cosmic-dialog .p-dialog-content { padding: 0 1rem 1rem; } }
+
+.cosmic-dialog .p-dialog-footer .cosmic-dialog-footer { border-top: 0; margin-top: 0; padding-top: 0; }
+
+.cosmic-dialog form > button[type="submit"] { justify-self: end; width: auto; }
+.cosmic-dialog .p-dialog-header .p-dialog-close-button { outline: 0; box-shadow: none; }
+.cosmic-dialog .p-dialog-header .p-dialog-close-button:focus-visible { outline: 2px solid var(--gc-violet); outline-offset: 2px; }

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="800" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="cosmic-violet" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="512" y2="512">
+      <stop offset="0%" stop-color="#EA580C"/>
+      <stop offset="30%" stop-color="#3B82F6"/>
+      <stop offset="65%" stop-color="#8B5CF6"/>
+      <stop offset="100%" stop-color="#8B5CF6"/>
+    </linearGradient>
+  </defs>
+  <g fill="url(#cosmic-violet)">
+    <circle cx="256" cy="256" r="121"/>
+    <circle cx="107" cy="76" r="52"/>
+    <path d="M166 17 A244 244 0 1 1 42 120 L58 139 A220 220 0 1 0 180 38 Z"/>
+  </g>
+</svg>

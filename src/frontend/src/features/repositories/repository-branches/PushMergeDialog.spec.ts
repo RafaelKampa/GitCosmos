@@ -68,3 +68,9 @@ it('uses the live language callback for HTTP discovery and translates its form',
   const fetch = vi.fn().mockResolvedValue(new Response(JSON.stringify(ok({ branches: [branch] })))); vi.stubGlobal('fetch', fetch); useLanguageStore().setLanguage('es'); const view = render(); await flushPromises();
   expect(fetch).toHaveBeenCalledWith(expect.stringContaining('GetBranches'), expect.objectContaining({ headers: { 'Accept-Language': 'es' } })); expect(view.text()).toContain('Enviar todas las tags');
 });
+
+it('defaults to the current local branch and its tracked remote, while allowing another source', async () => {
+  const api=mock(); api.branches.mockResolvedValueOnce(ok({currentBranch:'main',isDetached:false,hasCommits:true,branches:[branch,{...branch,name:'main',isCurrent:false,upstream:'refs/remotes/origin/server-main'}]}));
+  const view=render(); await flushPromises(); expect(view.get<HTMLSelectElement>('.push-source').element.value).toBe('main'); expect(view.get<HTMLSelectElement>('.push-target').element.value).toBe(JSON.stringify(['origin','server-main']));
+  await view.get('.push-source').setValue('feature'); expect(view.get<HTMLSelectElement>('.push-target').element.value).toBe(JSON.stringify(['origin','feature']));
+});

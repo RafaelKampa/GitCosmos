@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import Dialog from 'primevue/dialog';
+import Dialog from '../../../shared/components/cosmic-dialog/CosmicDialog.vue';
 import helpIcon from '../../../shared/assets/icons/actions/git-help-cosmic-violet.svg';
 import ProfileScopePanel from '../profile-scope-panel/ProfileScopePanel.vue';
 import { useLanguageStore } from '../../../core/i18n/language.store';
@@ -13,7 +13,7 @@ const title = computed(() => i18n.t(props.kind === 'workspace' ? 'workspaceSetti
 </script>
 
 <template>
-  <Dialog :visible="visible" modal :header="title" :closable="true" class="context-settings-dialog workspace-action-dialog" @update:visible="emit('close')">
+  <Dialog :breadcrumb="'GitCosmos / ' + i18n.t('profilesTitle')" icon="settings" :size="640" :visible="visible" modal :header="title" :closable="true" class="context-settings-dialog workspace-action-dialog" @update:visible="emit('close')">
     <p class="context-settings-name">{{ contextName }}</p>
     <section class="settings-section-card" :aria-label="i18n.t('profileSettingsSection')">
       <header class="settings-section-heading">
@@ -25,7 +25,7 @@ const title = computed(() => i18n.t(props.kind === 'workspace' ? 'workspaceSetti
       <ProfileScopePanel :repository-id="repositoryId" :workspace-id="workspaceId" @changed="emit('changed')" />
     </section>
   </Dialog>
-  <Dialog :visible="helpOpen" modal :header="i18n.t('profileSettingsHelpTitle')" :closable="false" :close-on-escape="true" class="profile-help-dialog workspace-action-dialog" @update:visible="helpOpen = $event">
+  <Dialog :breadcrumb="'GitCosmos / ' + i18n.t('profilesTitle')" icon="help" :size="640" :visible="helpOpen" modal :header="i18n.t('profileSettingsHelpTitle')" :closable="false" :close-on-escape="true" class="profile-help-dialog workspace-action-dialog" @update:visible="helpOpen = $event">
     <p class="profile-help-copy">{{ i18n.t('profileSettingsHelp') }}</p>
     <template #footer>
       <button type="button" class="profile-help-close" @click="helpOpen = false">{{ i18n.t('profileSettingsHelpClose') }}</button>

@@ -21,7 +21,10 @@ public class CreateWorkspaceUseCase(IWorkspaceRepository workspaceRepository)
             throw new ConflictAppException(LocalizedText.Get("workspace.name_exists"));
 
         var workspace = new Workspace { Name = name, NameKey = key };
-        workspace.Id = await workspaceRepository.CreateAsync(workspace, cancellationToken);
+        workspace.Id = request.RepositoryIds is { Length: > 0 }
+            ? await workspaceRepository.CreateWithRepositoriesAsync(workspace, request.RepositoryIds, cancellationToken)
+            : await workspaceRepository.CreateAsync(workspace, cancellationToken);
+        if (workspace.Id == 0) throw new NotFoundAppException(LocalizedText.Get("repository.not_found"));
         return CustomResponse<WorkspaceResponse>.Ok(WorkspaceResponse.FromEntity(workspace), LocalizedText.Get("workspace.created"));
     }
 }

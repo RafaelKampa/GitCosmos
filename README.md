@@ -98,6 +98,8 @@ Estado consolidado em **29/11/2026**. Itens marcados representam funcionalidades
 
 ### Milestone 6 — Operações coletivas
 
+O componente visual `BatchOperationDialog` está preparado para Fetch/Pull/Push/Checkout. Permanece sem executor e sem ligação a ações ativas até esta milestone.
+
 - [x] Seleção de repositórios e estrutura visual dos atalhos de operações em lote.
 - [ ] Fetch All / Fetch dos repositórios selecionados.
 - [ ] Pull All / Pull dos repositórios selecionados.
@@ -129,6 +131,12 @@ Estado consolidado em **29/11/2026**. Itens marcados representam funcionalidades
 - [ ] Diagramas de arquitetura e documentação final da versão.
 - [ ] Validação final do MVP, cobertura, instalação e atualização.
 - [ ] Publicação da versão v0.1.0.
+
+### Revisões após concluir o roadmap atual
+
+- [ ] Clonagem: escolher branch inicial e incluir submódulos, com seus novos dialogs implementados nessa etapa. Referência visual: **Cosmic Dialog System v3**, operação **Clonar repositório**; reutilizar a base em `src/frontend/src/shared/components/cosmic-dialog`.
+- [ ] Revisar estratégias Merge/Rebase no Pull; até lá, preservar fast-forward only.
+- [ ] Revisar Fetch com Prune e todos os remotes; não habilitar antecipadamente.
 
 ### Evoluções após o MVP
 
@@ -200,13 +208,13 @@ A interface permite selecionar português, espanhol ou inglês e consultar o est
 
 ## Workspaces — Milestone 2
 
-- Criar workspace com nome obrigatório de até 100 caracteres, removendo espaços das extremidades.
+- Criar workspace com nome obrigatório de até 100 caracteres, removendo espaços das extremidades, e seleção opcional de repositórios já cadastrados. Workspace e vínculos selecionados são gravados atomicamente; IDs inexistentes/inativos impedem a criação.
 - Nomes ativos únicos sem diferenciar maiúsculas/minúsculas; conflitos retornam HTTP 409 localizado.
 - Listar com paginação de base zero, 10 itens por página na interface e ordenação por nome.
 - Renomear com as mesmas regras do cadastro, permitindo mudar a capitalização do próprio nome.
 - Excluir após confirmação: o workspace fica inativo no banco e seus vínculos são removidos em uma transação. Repositórios e arquivos no computador são preservados.
 - Estados de carregamento, lista vazia, erro com retry e mensagens em pt-BR, es e en.
-- API: `POST /api/Workspace/CreateWorkspace` com `{ "name": "Meu workspace" }`, `GET /api/Workspace/GetAllWorkspaces?page=0&pageSize=10`, `PUT /api/Workspace/UpdateWorkspace` com `{ "id": 1, "name": "Novo nome" }` e `DELETE /api/Workspace/DeleteWorkspace?id=1`, documentadas no Scalar.
+- API: `POST /api/Workspace/CreateWorkspace` com `{ "name": "Meu workspace", "repositoryIds": [1, 2] }` (`repositoryIds` é opcional), `GET /api/Workspace/GetAllWorkspaces?page=0&pageSize=10`, `PUT /api/Workspace/UpdateWorkspace` com `{ "id": 1, "name": "Novo nome" }` e `DELETE /api/Workspace/DeleteWorkspace?id=1`, documentadas no Scalar.
 - IDs inválidos retornam HTTP 400, workspaces inexistentes/inativos retornam 404 e conflitos de nome retornam 409, com mensagens nos três idiomas.
 
 O tooling EF 10.0.8 está fixado em `dotnet-tools.json`; para gerar migrations futuras, execute `dotnet tool restore` na raiz. Essa ferramenta não precisa ser executada para iniciar a aplicação.
@@ -377,7 +385,7 @@ O grupo **Stashes** lê até 500 entradas do Git local, incluindo as criadas por
 
 Em **Todos os commits**, o grafo inclui os stashes anteriores do reflog, cada um identificado por uma pill `stash@{n}` e ligado ao commit de origem. Os commits auxiliares que guardam índice e arquivos novos são omitidos do grafo. A paginação conta as linhas visíveis, e o snapshot também detecta alterações no reflog dos stashes. O filtro explícito de branch mantém sua ancestralidade. As leituras são limitadas a 500 stashes e 10.000 commits examinados por consulta que precise filtrar os auxiliares; ao exceder um limite, a API informa a falha em vez de devolver resultado incompleto.
 
-Arquivos novos são mantidos no terceiro parent do formato nativo do stash; um stash só com arquivos novos pode ter o diff principal vazio sem estar vazio. Os detalhes e a árvore consultam esses snapshots adicionais. Arquivos existentes apenas no índice salvo também são incluídos, com diff contra a base correta. A leitura não aplica nem remove stashes e não altera arquivos locais. Aplicar, retirar e excluir stashes continuam para um incremento posterior.
+Arquivos novos são mantidos no terceiro parent do formato nativo do stash; um stash só com arquivos novos pode ter o diff principal vazio sem estar vazio. Os detalhes e a árvore consultam esses snapshots adicionais. Arquivos existentes apenas no índice salvo também são incluídos, com diff contra a base correta. A leitura não aplica nem remove stashes e não altera arquivos locais. Aplicar e excluir estão disponíveis nos menus de stash; a remoção após aplicar é opcional e só ocorre em sucesso.
 
 **Open** abre a janela **Abrir com** do Windows, para o usuário escolher o programa. External Diff usa as ferramentas suportadas detectadas (VS Code/Visual Studio), sobre snapshots temporários. No texto selecionado, o botão direito oferece **Abrir na linha em…**, histórico das linhas, copiar o texto e copiar como patch. A lista de navegação por linha é descoberta em instalações reconhecidas de VS Code, Rider (incluindo Toolbox), Visual Studio, Notepad++ e Sublime Text, filtrada por extensões de código/texto e capacidades do adaptador. Um programa ausente não aparece; nenhum caminho de executável vem do navegador. O diálogo Abrir com permite escolher outros aplicativos instalados.
 
@@ -549,7 +557,7 @@ Mutações usam token do estado e nova validação sob o bloqueio do diretório 
 
 Rebase interativo e ações rápidas ficam limitados a intervalos lineares de até 200 commits, sem merges no intervalo; branches publicadas recebem aviso. Editar interrompe o rebase para alteração do commit. Stage/Unstage de arquivos e Commit com Amend são permitidos no ponto de edição identificado pelo Git, sem Push; depois use Continuar ou Abortar. Conflitos de merge, rebase, cherry-pick e revert usam o resolvedor e os controles de recuperação existentes. A API não tenta resolver, continuar ou abortar automaticamente.
 
-O menu de **stash**, no sidebar e no grafo, oferece aplicar, renomear, salvar como patch e excluir. Duplo clique abre o formulário único de aplicação. Aplicar usa `stash apply --index`, preserva o stash e não executa Pop. Exclusão exige digitar a referência ordinal exibida. Renomear preserva o snapshot nativo, usando store e remoção da entrada anterior; uma falha parcial pode manter uma entrada duplicada, que deve ser conferida antes de repetir. A leitura usa SHAs e a ordem real do reflog, sem depender do formato de data do Git.
+O menu de **stash**, no sidebar e no grafo, oferece aplicar, renomear, salvar como patch e excluir. Duplo clique abre o formulário único de aplicação. Aplicar usa `stash apply --index` e oferece remover o stash somente após aplicação bem-sucedida; conflitos preservam a entrada. O dialog mostra origem e destino, indicando origem desconhecida ou detached HEAD quando aplicável. Exclusão usa confirmação sem digitação da referência. Renomear preserva árvore e pais em um novo objeto, registra-o com store e remove a entrada anterior; uma falha parcial pode manter uma entrada duplicada, que deve ser conferida antes de repetir. A leitura usa SHAs e a ordem real do reflog, sem depender do formato de data do Git.
 
 Patches e comparações são leituras locais limitadas a dois milhões de caracteres, sem truncamento silencioso. A comparação mostra os arquivos rastreados diferentes entre o commit e a árvore de trabalho, com seleção individual para o diff. Arquivos não rastreados não são incluídos implicitamente nessa comparação.
 
@@ -570,7 +578,7 @@ Criar/renomear/excluir branch, criar worktree, configurar/remover tracking, reba
 
 Criar branch oferece **trocar após criar**, marcada por padrão; desligada, cria somente a referência. Excluir branch oferece excluir também o remoto correspondente quando existe upstream remoto; essa escolha é explícita, usa lease para a referência remota e não força exclusão de branch local não mesclada. Se somente a exclusão remota falhar, a mensagem informa que a referência local já foi excluída. A criação de worktree aceita a origem, nome de uma nova branch e caminho de destino ainda inexistente; selecionar pasta escolhe a pasta pai e compõe uma nova subpasta com o nome informado.
 
-Rebase normal oferece autostash opt-in, realizado pelo Git; arquivos não rastreados não são guardados por essa opção. Conflitos continuam exigindo resolução manual. O rebase interativo carrega os commits ao abrir, permite reordenar/escolher ações e consultar Commit, Changes e File Tree na mesma janela. Antes de executar, revalida a lista e bloqueia execução se o estado mudou. Oferece atualizar referências dependentes e criar um branch de backup em `gitcosmos/backup-<identificador>`, preservado mesmo se o rebase falhar. A prévia de cherry-pick só informa ausência de conflitos quando a verificação nativa fornece resultado válido. Os dialogs usam o SVG existente do símbolo GitCosmos, sem a escrita, e cores dos temas Cosmic.
+Rebase normal oferece autostash opt-in, realizado pelo Git; arquivos não rastreados não são guardados por essa opção. Conflitos continuam exigindo resolução manual. O rebase interativo carrega os commits ao abrir, permite reordenar/escolher ações e consultar Commit, Changes e File Tree na mesma janela. Antes de executar, revalida a lista e bloqueia execução se o estado mudou. Oferece `--update-refs` opt-in e criação de backup, inicialmente marcada, em `gitcosmos/backup-<token>`, preservado mesmo se o rebase falhar. A prévia de cherry-pick só informa ausência de conflitos quando a verificação nativa fornece resultado válido. Os dialogs usam ícones contextuais Cosmic Violet e cores dos temas Cosmic.
 
 Ainda têm duas etapas: fast-forward, adicionar remoto, atualizar todos os submódulos pelo grupo, continuar/abortar operações pendentes, Amend, Commit and Push, clonagem e resolução de conflitos. A configuração e as confirmações internas da API não acrescentam telas aos demais formulários.
 
@@ -609,3 +617,15 @@ Em **Adicionar repositório → Inicializar repositório**, escolha uma pasta ex
 Clique com o botão direito no nome de um remoto e escolha **Remover remoto**. Uma única confirmação remove sua configuração e referências de acompanhamento locais usando Git nativo; não apaga arquivos nem exclui o repositório ou branches no servidor.
 
 A migration **GitProfiles** adiciona tabelas de metadados e atribuições ao SQLite e é aplicada pelo fluxo existente no início da API. Builds do backend e frontend foram verificados; testes, cenários Git em diretórios temporários e cobertura mínima de 95% aguardam execução manual. O checklist de validação da Milestone 4 permanece aberto até esses resultados.
+
+## Cosmic Dialog System
+
+Todos os dialogs existentes usam a base Vue compartilhada sobre PrimeVue, com variantes **Cosmic Dialog** e **Cosmic Dialog Extended**. Cabeçalhos com ícones contextuais, ações alinhadas à direita, foco visível, rolagem interna e dimensões responsivas seguem a biblioteca visual oficial v3. Tokens e preferências Cosmic Dark/Light permanecem centralizados e preservados.
+
+O rebase Extended apresenta tabela com seis ações por commit, autor/data/SHA, reordenação por arraste, botões e Alt+setas, seleção preservada por SHA, abas Commit/Changes/File Tree e divisória redimensionável. Reword permite mensagem completa por etapa e preserva os dados necessários para continuar após pausa/conflito; edit utiliza o fluxo existente de amend/continuar/abortar. Sequências inválidas são bloqueadas, há confirmação de histórico publicado e backup antes de iniciar.
+
+Os comandos Git e planos são recolhíveis e copiáveis, com remoção de segredos. Nas operações de branches/commits/stashes/tags/remotes/submódulos, expandir a prévia prepara o plano no backend sem executar a operação e usa os mesmos construtores de argumentos do executor. Alterar opções renova a prévia aberta, e a execução revalida o token. A prévia de clonagem mostra URL e destino final pretendidos; a pasta temporária interna continua um detalhe da execução. Operações compostas podem usar referências cujo SHA só será conhecido durante a execução. Operações de arquivos/snapshot sem comando Git direto não exibem comandos fictícios. O erro Git mantém o diagnóstico técnico selecionável e copiável, sem repetição automática.
+
+Revert oferece **Sem criar commit**, desmarcado por padrão. Submódulos permitem escolher branch ao adicionar, inicializar separadamente com download recursivo opcional e atualizar selecionando inicialização dos ausentes, recursão e busca da branch remota. Continuam as proteções de caminho, estado, protocolos, token e bloqueio de mutações. PR continua abrindo a página do provedor; tags permanecem anotadas e o stash mantém restauração do index obrigatória.
+
+Testes unitários preparados para esses incrementos. Validação funcional e cobertura atual aguardam execução manual de `scripts/Test.ps1`; builds não substituem essa validação.

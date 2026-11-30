@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue';
-import Dialog from 'primevue/dialog';
+import Dialog from '../../../shared/components/cosmic-dialog/CosmicDialog.vue';
 import InputText from 'primevue/inputtext';
 import Button from 'primevue/button';
 import type { WorkspaceResponse } from '../../../core/workspaces/models/responses/workspace-response.model';
@@ -13,9 +13,9 @@ const name = ref(props.workspace.name);
 </script>
 
 <template>
-  <Dialog :visible="true" modal :closable="!busy" :close-on-escape="!busy" :dismissable-mask="false"
+  <Dialog :breadcrumb="'GitCosmos / ' + i18n.t('workspaces')" :icon="mode === 'delete' ? 'warning' : 'orbit-planet'" :visible="true" modal :closable="!busy" :close-on-escape="!busy" :dismissable-mask="false"
     :header="i18n.t(mode === 'rename' ? 'renameWorkspace' : 'deleteWorkspace')"
-    class="workspace-action-dialog" :style="{ width: '32rem', maxWidth: 'calc(100vw - 2rem)' }"
+    class="workspace-action-dialog"
     @update:visible="emit('cancel')">
     <form :aria-busy="busy" @submit.prevent="mode === 'rename' ? emit('rename', name.trim()) : emit('delete')">
       <template v-if="mode === 'rename'">

@@ -84,8 +84,8 @@ async function mutate(operation: (signal: AbortSignal) => Promise<CustomResponse
   }
 }
 
-function create(name: string) {
-  return mutate(signal => api.createWorkspace({ name }, signal), () => { formVersion.value++; });
+function create(name: string, repositoryIds?: number[]) {
+  return mutate(signal => api.createWorkspace({ name, ...(repositoryIds?.length ? { repositoryIds } : {}) }, signal), () => { formVersion.value++; });
 }
 function rename(id: number, name: string) {
   return mutate(signal => api.updateWorkspace({ id, name }, signal), () => { action.value = null; });

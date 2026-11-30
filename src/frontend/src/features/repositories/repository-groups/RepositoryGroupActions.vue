@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue';
-import Dialog from 'primevue/dialog';
+import Dialog from '../../../shared/components/cosmic-dialog/CosmicDialog.vue';
 import { useLanguageStore } from '../../../core/i18n/language.store';
 import { useGitGroups, type GitGroup, type GitSort } from '../../../core/preferences/git-groups.store';
 import { useExplorerPreferences } from '../../../core/preferences/explorer-preferences.store';
@@ -36,7 +36,7 @@ async function choose(operation: BranchOperation | 'stale') {
     }
     const source = local.result.branches.find(item => item.isCurrent) ?? local.result.branches[0];
     if ((operation === 'create' || operation === 'tag') && !source) throw new ApiError(i18n.t('branchNoCommits'));
-    if (operation === 'updateSubmodules' && !refs.result.submodules.length) throw new ApiError(i18n.t('groupEmpty'));
+    if (['updateSubmodules','initSubmodules'].includes(operation) && !refs.result.submodules.length) throw new ApiError(i18n.t('groupEmpty'));
     dialog.value = { operation, branch: { name: source?.name ?? 'repository', sha: source?.sha ?? '', upstream: source?.upstream ?? null, isCurrent: !!source?.isCurrent, isCheckedOut: !!source?.isCheckedOut, isRemote: false, remote: '', sourceBranch: source?.name ?? '' } };
   } catch (cause) { if (!controller.signal.aborted) error.value = cause instanceof ApiError ? cause.message : i18n.t('branchError'); }
   finally { if (!controller.signal.aborted) loading.value = false; }
@@ -59,11 +59,11 @@ onUnmounted(() => { controller.abort(); document.removeEventListener('pointerdow
     <template v-if="group === 'branches'"><button role="menuitem" @click="choose('create')">{{ i18n.t('branchCreate') }}</button><button role="menuitem" @click="choose('stale')">{{ i18n.t('groupSelectStale') }}</button></template>
     <button v-else-if="group === 'remotes'" role="menuitem" @click="choose('addRemote')">{{ i18n.t('groupAddRemote') }}</button>
     <button v-else-if="group === 'tags'" role="menuitem" @click="choose('tag')">{{ i18n.t('branchTag') }}</button>
-    <template v-else><button role="menuitem" @click="choose('addSubmodule')">{{ i18n.t('groupAddSubmodule') }}</button><button role="menuitem" @click="choose('updateSubmodules')">{{ i18n.t('groupUpdateSubmodules') }}</button></template>
+    <template v-else><button role="menuitem" @click="choose('addSubmodule')">{{ i18n.t('groupAddSubmodule') }}</button><button role="menuitem" @click="choose('initSubmodules')">{{ i18n.t('cosmicInitSubmodules') }}</button><button role="menuitem" @click="choose('updateSubmodules')">{{ i18n.t('groupUpdateSubmodules') }}</button></template>
     <template v-if="group !== 'submodules'"><hr /><p class="resource-menu-caption">{{ i18n.t(group === 'tags' ? 'groupSortTags' : 'groupSortBranches') }}</p><button v-for="(label, value) in { alphabetical: 'groupAlphabetical', reverse: 'groupReverse', recent: 'groupRecent' } as const" :key="value" role="menuitemradio" :aria-checked="groups.sort(repositoryId, group) === value" @click="sort(value)"><span class="resource-menu-check">{{ groups.sort(repositoryId, group) === value ? '✓' : '' }}</span>{{ i18n.t(label) }}</button></template>
   </div></Teleport>
   <BranchActionDialog v-if="dialog" :repository-id="repositoryId" :workspace-id="workspaceId" :branch="dialog.branch" :operation="dialog.operation" :resources="resources" @busy="operationBusy = $event" @changed="changed" @uncertain="actions.invalidate(repositoryId)" @close="close" />
-  <Dialog v-else-if="!shown" visible modal :header="i18n.t(stale ? 'groupSelectStale' : 'repositoryActions')" class="workspace-action-dialog" @update:visible="close">
+  <Dialog :breadcrumb="'GitCosmos / ' + i18n.t('repositoryActions')" :icon="group === 'branches' ? 'branch' : group === 'tags' ? 'tags' : group === 'remotes' ? 'remotes' : 'submodules'" v-else-if="!shown" visible modal :header="i18n.t(stale ? 'groupSelectStale' : 'repositoryActions')" class="workspace-action-dialog" @update:visible="close">
     <p v-if="loading" role="status">{{ i18n.t('branchLoading') }}</p><p v-if="error" role="alert">{{ error }}</p>
     <template v-if="stale && !loading && !error"><label>{{ i18n.t('groupStaleDays') }}<input v-model.number="days" class="stale-days" type="number" min="1" max="36500" /></label><p>{{ i18n.t('groupStaleNotice') }}</p><ul><li v-for="item in candidates" :key="item.name">{{ item.name }}</li></ul><p v-if="!candidates.length">{{ i18n.t('groupEmpty') }}</p><button class="select-stale" :disabled="!candidates.length || !Number.isFinite(days) || days < 1" @click="selectStale">{{ i18n.t('groupSelect') }}</button></template>
     <button @click="close">{{ i18n.t('editCancel') }}</button>

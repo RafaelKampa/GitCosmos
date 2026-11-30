@@ -30,7 +30,7 @@ it.each(['remoteDelete', 'create', 'commitCreate', 'rename', 'delete', 'deleteRe
  if(operation === 'worktree') await page.get('.branch-destination').setValue('C:/worktree');
  const pending = deferred<CustomResponse<string>>(); api.execute.mockReturnValueOnce(pending.promise);
  await submit(page); expect(api.execute).toHaveBeenCalledTimes(1); expect(page.find('.branch-confirm').exists()).toBe(false); expect(page.find('form').exists()).toBe(true);
- expect(page.get('img').attributes('src')).toBe('/GitCosmos-favicon.svg');
+ expect(page.find('img[src$="GitCosmos-favicon.svg"]').exists()).toBe(false); expect(page.find('.operation-identity').exists()).toBe(true);
  pending.resolve(ok('done')); await flushPromises(); expect(page.emitted('changed')).toEqual([['Completed']]); expect(page.emitted('close')).toHaveLength(1);
 });
 it.each(['fetch','pull','checkout','checkoutRemote'] as const)('runs %s without opening a window and only shows errors when necessary', async operation => {
@@ -42,7 +42,7 @@ it('sends autostash only for normal rebase',async()=>{const api=mock();const pag
 it.each(['interactiveRebase','commitInteractiveRebase'] as const)('loads and edits %s in the same window before executing once',async operation=>{
  const api=mock();const page=render(operation);await flushPromises();expect(api.execute).not.toHaveBeenCalled();expect(page.find('.branch-confirm').exists()).toBe(false);
  await page.get('.rebase-update-refs').setValue(true); await page.get('.rebase-backup').setValue(true); await page.findAll('.rebase-steps select')[1]!.setValue('fixup');
- const buttons=page.findAll('.rebase-steps li')[0]!.findAll('button'); expect(buttons[0]!.attributes('disabled')).toBeDefined(); await buttons[1]!.trigger('click'); await page.findAll('.rebase-steps li')[1]!.findAll('button')[0]!.trigger('click');
+ const buttons=page.findAll('.rebase-steps tbody tr')[0]!.findAll('button'); expect(buttons[0]!.attributes('disabled')).toBeDefined(); await buttons[1]!.trigger('click'); await page.findAll('.rebase-steps tbody tr')[1]!.findAll('button')[0]!.trigger('click');
  await page.findAll('.rebase-commit-select')[1]!.trigger('click');expect(page.getComponent(RebaseCommitPreview).props('sha')).toBe('c'.repeat(40));
  await submit(page);expect(api.prepare).toHaveBeenCalledTimes(2);expect(api.execute.mock.calls[0]![0]).toMatchObject({updateRefs:true,backupBranch:true,steps:[{sha:'b'.repeat(40),action:'pick'},{sha:'c'.repeat(40),action:'fixup'}]});
 });
@@ -212,4 +212,22 @@ it.each([false, true])('cancels a pending confirmation and ignores its late outc
   const signal = api.execute.mock.calls[0]![2]!; page.unmount(); view = undefined; expect(signal.aborted).toBe(true);
   if (failed) pending.reject(new ApiError('late')); else pending.resolve(ok('done')); await flushPromises();
   expect(page.emitted('changed')).toBeUndefined(); expect(page.emitted('uncertain')).toBeUndefined();
+});
+
+it('shows stash origin and the active destination without inferring a missing origin', async () => {
+  mock(); const context={sha:branch.sha,head:'b'.repeat(40),currentBranch:'develop',sourceBranch:'feature/source',isAncestor:false,parents:[],stashReference:'stash@{2}',subject:'Saved work'};
+  vi.spyOn(RepositoryBranchApiService.prototype,'getCommitContext').mockResolvedValue(ok(context));
+  const page=render('stashApply',branch,resources,context); await flushPromises();
+  expect(page.get('.cosmic-branch-flow').text()).toContain('feature/source'); expect(page.get('.cosmic-branch-flow').text()).toContain('develop'); expect(page.get('.cosmic-dialog-info').text()).toContain('Saved work');
+  page.unmount(); vi.spyOn(RepositoryBranchApiService.prototype,'getCommitContext').mockResolvedValue(ok({...context,sourceBranch:null,currentBranch:''})); const detached=render('stashApply',branch,{...resources,currentBranch:''},{...context,sourceBranch:null,currentBranch:''}); await flushPromises(); expect(detached.get('.cosmic-branch-flow').text()).toContain('Desconhecida'); expect(detached.get('.cosmic-branch-flow').text()).toContain('HEAD destacado');
+});
+it('offers revert without committing and sends the explicit selection', async () => {
+  const api=mock(); const page=render('commitRevert'); expect(page.get<HTMLInputElement>('.revert-no-commit').element.checked).toBe(false); await page.get('.revert-no-commit').setValue(true); await submit(page); expect(api.execute.mock.calls[0]![0]).toMatchObject({operation:'commitRevert',noCommit:true});
+});
+it('reviews all selected submodule update options and supports isolated initialization', async () => {
+  const api=mock(); const page=render('updateSubmodules'); await page.get('.submodule-init').setValue(false); await page.get('.submodule-remote').setValue(true); await page.get('.submodule-recursive').setValue(true); await submit(page); expect(api.execute).not.toHaveBeenCalled(); await page.get('.branch-confirm').trigger('click'); await flushPromises(); expect(api.execute.mock.calls[0]![0]).toMatchObject({initializeSubmodules:false,submoduleRemote:true,fetchNested:true});
+  page.unmount(); const init=render('initSubmodules'); await init.get('.submodule-recursive').setValue(true); await submit(init); await init.get('.branch-confirm').trigger('click'); await flushPromises(); expect(api.execute.mock.calls[1]![0]).toMatchObject({operation:'initSubmodules',fetchNested:true});
+});
+it('defaults interactive backup on and requires confirmation of published history', async () => {
+  const api=mock(); api.prepare.mockResolvedValue(ok({...plan,published:true})); const page=render('interactiveRebase'); await flushPromises(); expect(page.get<HTMLInputElement>('.rebase-backup').element.checked).toBe(true); expect(page.get('.branch-review').attributes('disabled')).toBeDefined(); const confirmation=page.findAll('input[type=checkbox]').find(input=>input.element.parentElement?.textContent?.includes('Confirmo')); await confirmation!.setValue(true); await submit(page); expect(api.execute).toHaveBeenCalledTimes(1);
 });

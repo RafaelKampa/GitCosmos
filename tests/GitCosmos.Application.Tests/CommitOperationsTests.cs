@@ -83,6 +83,32 @@ public class CommitOperationsTests
         var result = await f.Engine.ContextAsync(f.Root, Selected, default); Assert.Equal("stash@{1}", result.StashReference); Assert.Equal("", result.Head); Assert.False(result.IsAncestor); f.Writer.VerifyNoOtherCalls();
     }
     private const string Selected = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", NewStash = "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee", Parent = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", Head = "cccccccccccccccccccccccccccccccccccccccc", Grandparent = "dddddddddddddddddddddddddddddddddddddddd";
+    [Theory]
+    [InlineData(false)][InlineData(true)]
+    public async Task RevertsWithOptionalNoCommit(bool noCommit)
+    {
+        using var f = new Fixture(); var request = f.Request("commitRevert") with { NoCommit = noCommit };
+        var plan = await f.Engine.PrepareAsync(f.Root, request, default); await f.Engine.ExecuteAsync(f.Root, request, plan, default);
+        var args = (IReadOnlyList<string>)f.Writer.Invocations.Single().Arguments[1]; Assert.Equal(noCommit, args.Contains("--no-commit"));
+        Assert.NotEqual(plan.Token, (await f.Engine.PrepareAsync(f.Root, request with { NoCommit = !noCommit }, default)).Token);
+    }
+    [Theory]
+    [InlineData("WIP on feature/source: abc Saved", "feature/source")]
+    [InlineData("On main: Saved", "main")][InlineData("Renamed message", null)][InlineData("On HEAD: Saved", null)]
+    public async Task ReportsOnlyAnExplicitStashSource(string subject, string? expected)
+    {
+        using var f = new Fixture { Stashes = Selected + "\0Saved\0", Patch = subject };
+        var context = await f.Engine.ContextAsync(f.Root, Selected, default); Assert.Equal(expected, context.SourceBranch);
+        var plan = await f.Engine.PrepareAsync(f.Root, f.Request("stashApply"), default); Assert.Equal(expected, plan.SourceBranch); Assert.Equal("stash@{0}", plan.StashReference);
+    }
+
+    [Fact]
+    public async Task StashApplicationRejectsADifferentActiveBranchThanTheOneShown()
+    {
+        using var f = new Fixture { Stashes = Selected + "\0Saved\0" };
+        var request=f.Request("stashApply") with { ExpectedCurrentBranch="main" }; await f.Engine.PrepareAsync(f.Root,request,default);
+        f.Branch="develop"; await Assert.ThrowsAsync<ConflictAppException>(()=>f.Engine.PrepareAsync(f.Root,request,default)); f.Writer.VerifyNoOtherCalls();
+    }
     private sealed class Fixture : IDisposable
     {
         public string Root = Directory.CreateTempSubdirectory("gitcosmos-commit-menu-tests-").FullName;

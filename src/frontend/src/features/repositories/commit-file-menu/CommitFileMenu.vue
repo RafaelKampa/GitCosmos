@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue';
-import Dialog from 'primevue/dialog';
+import Dialog from '../../../shared/components/cosmic-dialog/CosmicDialog.vue';
 import MaterialIcon from '../../../shared/components/material-icon/MaterialIcon.vue';
 import { useLanguageStore } from '../../../core/i18n/language.store';
 import { useExplorerPreferences } from '../../../core/preferences/explorer-preferences.store';
@@ -95,7 +95,7 @@ onUnmounted(() => { controller?.abort(); window.removeEventListener('pointerdown
     </div></Teleport>
     <span v-if="error" role="alert" class="file-action-feedback">{{ error }}</span><span v-if="notice" role="status" class="file-action-feedback">{{ notice }}</span>
   </span>
-  <Dialog v-if="dialog" visible modal :header="i18n.t(dialog === 'restore' ? 'commitReset' : dialog === 'blame' ? 'commitBlame' : 'commitFileHistory')" :closable="!busy" :close-on-escape="!busy" class="workspace-action-dialog commit-file-dialog" @update:visible="dialog = ''">
+  <Dialog :breadcrumb="'GitCosmos / ' + i18n.t('repositoryActions')" :icon="dialog === 'restore' ? 'warning' : 'commit'" :size="840" v-if="dialog" visible modal :header="i18n.t(dialog === 'restore' ? 'commitReset' : dialog === 'blame' ? 'commitBlame' : 'commitFileHistory')" :closable="!busy" :close-on-escape="!busy" class="workspace-action-dialog commit-file-dialog" @update:visible="dialog = ''">
     <p><code>{{ path }}</code></p>
     <template v-if="dialog === 'restore' && plan"><p>{{ i18n.t('commitRestoreWarning') }}</p><p>{{ i18n.t(before ? 'commitStateBefore' : 'commitStateAt') }}: <code>{{ plan.sourceSha || '∅' }}</code></p><p v-if="!plan.exists">{{ i18n.t('commitWillRemove') }}</p><button class="confirm-file-restore" :disabled="busy" @click="restore">{{ i18n.t('branchConfirm') }}</button></template>
     <template v-else-if="dialog === 'history'"><p v-if="commits.length > 100">{{ i18n.t('commitHistoryLimit') }}</p><ul class="file-history"><li v-for="commit in commits.slice(0, 100)" :key="commit.sha"><button @click="selectCommit(commit.sha)"><code>{{ commit.sha.slice(0, 8) }}</code> {{ commit.subject }} · {{ commit.author }}</button></li></ul></template>

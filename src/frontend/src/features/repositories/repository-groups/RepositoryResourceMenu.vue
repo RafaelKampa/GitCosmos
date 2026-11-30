@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
-import Dialog from 'primevue/dialog';
+import Dialog from '../../../shared/components/cosmic-dialog/CosmicDialog.vue';
 import ContextPopup from '../../../shared/components/context-popup/ContextPopup.vue';
+import BranchCommandPreview from '../repository-branches/BranchCommandPreview.vue';
 import BranchActionDialog from '../repository-branches/BranchActionDialog.vue';
 import RepositoryConsoleDialog from '../repository-console/RepositoryConsoleDialog.vue';
 import { RepositoryBranchApiService } from '../../../core/repositories/repository-branch-api.service';
@@ -17,13 +18,13 @@ import type { BranchOperation, BranchItem, BranchResources, CommitActionContext,
 const props = defineProps<{ repositoryId: number; workspaceId: number; kind: 'tags' | 'submodules'; item: { name: string; sha: string }; x: number; y: number }>();
 const emit = defineEmits<{ close: []; changed: [] }>(); const i18n = useLanguageStore(); const router = useRouter(); const explorer = useExplorerStore(); const preferences = useExplorerPreferences(); const actions = useRepositoryActions();
 const api = new RepositoryBranchApiService(() => i18n.language, i18n.t); const desktop = new RepositoryConsoleApiService(() => i18n.language, i18n.t); const catalog = new CatalogApiService(() => i18n.language, i18n.t); const controller = new AbortController();
-const loading = ref(true); const busy = ref(false); const error = ref(''); const mode = ref(''); const destination = ref(''); const recursive = ref(false); const remote = ref(''); const editorAvailable = ref(false);
+const loading = ref(true); const busy = ref(false); const error = ref(''); const mode = ref(''); const destination = ref(''); const recursive = ref(false); const initialize = ref(true); const fromRemote = ref(false); const remote = ref(''); const editorAvailable = ref(false);
 const info = ref<RepositoryBranchPlan | null>(null); const context = ref<CommitActionContext>(); const resources = ref<BranchResources>({ currentBranch: '', operationState: '', remotes: [], branches: [] });
 const branchDialog = ref<{ operation: BranchOperation; branch: BranchItem } | null>(null);
 function failure(cause: unknown) { return cause instanceof ApiError ? cause.message : i18n.t('resourceError'); }
 function close() { if (!busy.value) emit('close'); }
 function target(name = props.item.sha): BranchItem { return { name, sha: props.item.sha, upstream: null, isCurrent: false, isCheckedOut: false, isRemote: false, remote: '', sourceBranch: '' }; }
-const request = computed<RepositoryBranchRequest>(() => ({ repositoryId: props.repositoryId, workspaceId: props.workspaceId, name: props.item.name, newName: '', operation: mode.value as BranchOperation, remote: remote.value, destination: destination.value.trim(), fetchNested: mode.value === 'submoduleUpdate' && recursive.value }));
+const request = computed<RepositoryBranchRequest>(() => ({ repositoryId: props.repositoryId, workspaceId: props.workspaceId, name: props.item.name, newName: '', operation: mode.value as BranchOperation, remote: remote.value, destination: destination.value.trim(), fetchNested: mode.value === 'submoduleUpdate' && recursive.value, ...(mode.value === 'submoduleUpdate' ? { initializeSubmodules: initialize.value, submoduleRemote: fromRemote.value } : {}) }));
 async function load() {
   loading.value = true; error.value = '';
   try {
@@ -96,12 +97,14 @@ onMounted(load); onUnmounted(() => controller.abort());
   </ContextPopup>
   <BranchActionDialog v-if="branchDialog" :repository-id="repositoryId" :workspace-id="workspaceId" :operation="branchDialog.operation" :branch="branchDialog.branch" :context="context" :resources="resources" @busy="busy = $event" @close="close" @changed="changed" @uncertain="actions.invalidate(repositoryId)" />
   <RepositoryConsoleDialog v-if="mode === 'console'" :repository-id="repositoryId" :workspace-id="workspaceId" :submodule-path="item.name" @close="close" />
-  <Dialog v-else-if="mode && !branchDialog" visible modal :header="item.name" :closable="!busy" :close-on-escape="!busy" class="workspace-action-dialog" @update:visible="close">
+  <Dialog :breadcrumb="'GitCosmos / ' + i18n.t('repositoryActions')" :icon="mode.toLowerCase().includes('delete') ? 'warning' : kind === 'tags' ? 'tags' : 'submodules'" v-else-if="mode && !branchDialog" visible modal :header="item.name" :closable="!busy" :close-on-escape="!busy" class="workspace-action-dialog" @update:visible="close">
     <pre v-if="mode === 'details'" class="resource-details">{{ info?.details }}</pre>
     <form v-else @submit.prevent="execute">
       <label v-if="mode === 'tagPush'">{{ i18n.t('branchRemote') }}<select v-model="remote" class="resource-remote" :disabled="busy" required><option v-for="name in resources.remotes" :key="name" :value="name">{{ name }}</option></select></label>
       <label v-if="mode === 'submoduleMove'">{{ i18n.t('resourceDestination') }}<input v-model="destination" class="resource-destination" required :disabled="busy" /></label>
       <label v-if="mode === 'submoduleUpdate'"><input v-model="recursive" class="resource-recursive" type="checkbox" :disabled="busy" />{{ i18n.t('submoduleFetchNested') }}</label>
+      <template v-if="mode === 'submoduleUpdate'"><label><input v-model="initialize" type="checkbox" :disabled="busy" />{{ i18n.t('cosmicInitMissing') }}</label><label><input v-model="fromRemote" type="checkbox" :disabled="busy" />{{ i18n.t('cosmicSubmoduleRemote') }}</label></template>
+      <BranchCommandPreview :request="request" :disabled="busy" />
       <p v-if="mode === 'tagDelete'">{{ i18n.t('resourceTagDeleteHint') }}</p><p v-if="mode === 'submoduleDelete'">{{ i18n.t('resourceSubmoduleDeleteHint') }}</p>
       <button class="resource-submit" type="submit" :disabled="busy || mode === 'tagPush' && !remote">{{ i18n.t(mode === 'tagPush' ? 'branchPush' : mode === 'tagDelete' ? 'resourceTagDelete' : mode === 'submoduleDelete' ? 'resourceDelete' : mode === 'submoduleMove' ? 'resourceMove' : 'resourceUpdate') }}</button>
     </form>

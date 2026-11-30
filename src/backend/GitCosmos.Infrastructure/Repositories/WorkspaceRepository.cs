@@ -8,6 +8,16 @@ namespace GitCosmos.Infrastructure.Repositories;
 
 public class WorkspaceRepository(GitCosmosDbContext context) : Repository<Workspace>(context), IWorkspaceRepository
 {
+    public async Task<int> CreateWithRepositoriesAsync(Workspace workspace, IReadOnlyList<int> repositoryIds, CancellationToken cancellationToken = default)
+    {
+        var repositories = await Context.GitRepositories.Where(item => item.Active && repositoryIds.Contains(item.Id)).ToListAsync(cancellationToken);
+        if (repositories.Count != repositoryIds.Count) return 0;
+        workspace.Repositories = repositories.Select(item => new GitCosmos.Domain.Entities.WorkspaceRepository { Workspace = workspace, GitRepository = item }).ToList();
+        Context.Workspaces.Add(workspace);
+        // A single SaveChanges transaction creates the workspace and every selected link.
+        await Context.SaveChangesAsync(cancellationToken);
+        return workspace.Id;
+    }
     public Task<bool> ExistsAsync(int id, CancellationToken cancellationToken = default) =>
         Context.Workspaces.AnyAsync(x => x.Id == id && x.Active, cancellationToken);
     public Task<bool> NameExistsAsync(string nameKey, CancellationToken cancellationToken = default) =>

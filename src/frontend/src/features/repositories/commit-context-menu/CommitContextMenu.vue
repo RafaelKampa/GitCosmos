@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue';
-import Dialog from 'primevue/dialog';
+import Dialog from '../../../shared/components/cosmic-dialog/CosmicDialog.vue';
 import ContextPopup from '../../../shared/components/context-popup/ContextPopup.vue';
 import BranchActionDialog from '../repository-branches/BranchActionDialog.vue';
 import CommitComparison from './CommitComparison.vue';
@@ -28,7 +28,7 @@ onMounted(load); onUnmounted(() => controller.abort());
 <template>
   <BranchActionDialog v-if="operation && context" :repository-id="repositoryId" :workspace-id="workspaceId" :branch="target" :operation="operation" :context="context" :resources="{ currentBranch: context.currentBranch, operationState: '', remotes: [], branches: [] }" @busy="busy = $event" @changed="changed" @uncertain="actions.invalidate(repositoryId)" @close="closeAction" />
   <CommitComparison v-else-if="comparison" :repository-id="repositoryId" :workspace-id="workspaceId" :sha="commit.sha" @close="close" />
-  <Dialog v-else-if="apply" visible modal :header="i18n.t('stashApplyTitle')" class="workspace-action-dialog" @update:visible="close"><p v-if="error" role="alert">{{ error }}</p><p v-else>{{ i18n.t('branchLoading') }}</p><button @click="close">{{ i18n.t('editCancel') }}</button></Dialog>
+  <Dialog :breadcrumb="'GitCosmos / ' + i18n.t('repositoryActions')" icon="stashes" v-else-if="apply" visible modal :header="i18n.t('stashApplyTitle')" class="workspace-action-dialog" @update:visible="close"><p v-if="error" role="alert">{{ error }}</p><p v-else>{{ i18n.t('branchLoading') }}</p><button @click="close">{{ i18n.t('editCancel') }}</button></Dialog>
   <ContextPopup v-else :x="x" :y="y" :label="commit.subject" @close="close"><p v-if="loading" class="context-loading" role="status">{{ i18n.t('branchLoading') }}</p><p v-if="error" role="alert">{{ error }} <button @click="load">{{ i18n.t('diffRetry') }}</button></p>
     <template v-if="commit.stashReference || context?.stashReference"><button role="menuitem" :disabled="busy" @click="choose('stashApply')">{{ i18n.t('stashApply') }}</button><button role="menuitem" :disabled="busy" @click="choose('stashRename')">{{ i18n.t('repositoryRename') }}</button><button role="menuitem" :disabled="busy" @click="patch">{{ i18n.t('commitSavePatch') }}</button><hr /><button role="menuitem" :disabled="busy" @click="choose('stashDelete')">{{ i18n.t('stashDelete') }}</button></template>
     <template v-else><button v-for="value in ['commitCreate', 'commitTag'] as const" :key="value" role="menuitem" :disabled="busy" @click="choose(value)">{{ i18n.t(branchActionLabels[value]) }}</button><hr />

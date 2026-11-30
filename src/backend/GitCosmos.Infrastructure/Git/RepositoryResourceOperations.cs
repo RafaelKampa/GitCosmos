@@ -50,14 +50,7 @@ public class RepositoryResourceOperations(IBoundedGitProcessRunner reader, IGitM
     public async Task<string> ExecuteAsync(string root, RepositoryBranchRequest request, RepositoryBranchPlan plan, CancellationToken ct)
     {
         if (request.Operation == "tagPush") { await TagPublication.Publish(reader, writer, root, request.Remote, request.Name, plan.PublishTargetHash, ct); return request.Name; }
-        string[] args = request.Operation switch
-        {
-            "tagDelete" => ["update-ref", "-d", "refs/tags/" + request.Name, plan.Sha],
-            "submoduleMove" => ["mv", "--", request.Name, request.Destination],
-            "submoduleDelete" => ["rm", "--", request.Name],
-            "submoduleUpdate" => ["-c", "protocol.file.allow=never", "-c", "protocol.ext.allow=never", "submodule", "update", "--init", "--checkout", .. request.FetchNested ? new[] { "--recursive" } : Array.Empty<string>(), "--", request.Name],
-            _ => throw Invalid()
-        };
+        string[] args = RepositoryCommandArguments.Resource(request, plan);
         var result = await writer.RunAsync(root, args, ct); if (result.ExitCode != 0 || result.Truncated) throw GitFailure.From(result); return request.Name;
     }
     private static ValidationAppException Invalid() => new(LocalizedText.Get("branch.invalid"));

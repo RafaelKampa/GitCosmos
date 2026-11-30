@@ -1,18 +1,30 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref } from 'vue';
-import Dialog from 'primevue/dialog';
+import { computed, onMounted, onUnmounted, ref } from 'vue';
+import Dialog from '../cosmic-dialog/CosmicDialog.vue';
 import { useLanguageStore } from '../../../core/i18n/language.store';
 import { gitOperationErrorEvent, type GitOperationErrorDetail } from '../../../core/api/git-operation-error';
-import warningIcon from '../../assets/icons/actions/git-warning-cosmic-violet.svg';
+import CosmicDialogInfo from '../cosmic-dialog/CosmicDialogInfo.vue';
+import { redactCommand } from '../cosmic-dialog/git-command-preview';
 
 const i18n = useLanguageStore();
 const visible = ref(false);
 const message = ref('');
+const detail = ref<GitOperationErrorDetail>();
+const copied = ref('');
+const context = computed(() => [
+  { label: i18n.t('repositoryActions'), value: detail.value?.operation },
+  { label: i18n.t('cosmicRepository'), value: detail.value?.repository },
+  { label: i18n.t('gitBranch'), value: detail.value?.branch },
+  { label: i18n.t('cosmicExitCode'), value: detail.value?.exitCode === undefined ? undefined : String(detail.value.exitCode) },
+].filter((item): item is { label: string; value: string } => item.value !== undefined && item.value !== ''));
+async function copy() { try { await navigator.clipboard.writeText(message.value); copied.value = i18n.t('cosmicCopied'); } catch { copied.value = i18n.t('cosmicCopyFailed'); } }
 
 function receive(event: Event) {
-  const detail = (event as CustomEvent<GitOperationErrorDetail>).detail;
-  if (!detail?.message) return;
-  message.value = detail.message;
+  const incoming = (event as CustomEvent<GitOperationErrorDetail>).detail;
+  if (!incoming?.message) return;
+  detail.value = incoming;
+  copied.value = '';
+  message.value = redactCommand(incoming.message);
   visible.value = true;
 }
 
@@ -31,14 +43,15 @@ onUnmounted(() => window.removeEventListener(gitOperationErrorEvent, receive));
 </script>
 
 <template>
-  <Dialog v-model:visible="visible" modal closable :close-on-escape="true" :dismissable-mask="false"
-    :header="i18n.t('gitErrorTitle')" :style="{ width: 'min(48rem, 96vw)' }" class="git-error-dialog"
+  <Dialog :breadcrumb="'GitCosmos / ' + i18n.t('gitErrorTitle')" icon="error" :size="720" v-model:visible="visible" modal closable :close-on-escape="true" :dismissable-mask="false"
+    :header="i18n.t('gitErrorTitle')" class="git-error-dialog"
     @update:visible="updateVisible">
     <div class="git-error-content">
-      <img :src="warningIcon" alt="" width="56" height="56" />
       <div class="git-error-details">
         <p>{{ i18n.t('gitErrorDescription') }}</p>
+        <CosmicDialogInfo v-if="context.length" :items="context" />
         <textarea :value="message" readonly spellcheck="false" :aria-label="i18n.t('gitErrorDetails')" />
+        <button type="button" class="git-error-copy" @click="copy">{{ i18n.t('cosmicCopy') }}</button><span role="status">{{ copied }}</span>
       </div>
     </div>
     <template #footer>
@@ -48,16 +61,11 @@ onUnmounted(() => window.removeEventListener(gitOperationErrorEvent, receive));
 </template>
 
 <style scoped>
-:global(.git-error-dialog .p-dialog-content) { padding: .25rem 1.25rem 1rem !important; }
-:global(.git-error-dialog .p-dialog-content::before) { display: none !important; }
-:global(.git-error-dialog .p-dialog-footer) { padding: .5rem 1.25rem 1.25rem; }
-.git-error-content { display: grid; grid-template-columns: 3.5rem minmax(0, 1fr); align-items: start; gap: 1rem; }
-.git-error-content > img { width: 3.5rem; height: 3.5rem; object-fit: contain; }
+.git-error-content { min-width: 0; }
 .git-error-details { min-width: 0; display: grid; gap: .65rem; }
 .git-error-details p { margin: 0; color: var(--gc-text-muted); }
 .git-error-details textarea { box-sizing: border-box; width: 100%; min-height: 11.75rem; max-height: min(55vh, 32rem); resize: vertical; overflow: auto; white-space: pre; color: var(--gc-text); background: var(--gc-bg); border: 1px solid var(--gc-primary); border-radius: .2rem; padding: .4rem; font: .8rem/1.35 ui-monospace, Consolas, monospace; }
 .git-error-close { min-width: 4.5rem; padding: .45rem .8rem; color: var(--gc-text); background: var(--gc-surface); border: 1px solid var(--gc-border); border-radius: .3rem; cursor: pointer; }
 .git-error-close:hover { border-color: var(--gc-violet); background: var(--gc-selection-bg); }
 .git-error-close:focus-visible { outline: 2px solid var(--gc-violet); outline-offset: 2px; }
-@media (max-width: 560px) { .git-error-content { grid-template-columns: 2.75rem minmax(0, 1fr); gap: .65rem; } .git-error-content > img { width: 2.75rem; height: 2.75rem; } }
 </style>

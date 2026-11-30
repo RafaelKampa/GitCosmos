@@ -8,7 +8,7 @@ namespace GitCosmos.Infrastructure.Git;
 public static class GitFailure
 {
     private const int MaximumDiagnosticCharacters = 12_000;
-    private static readonly Regex UrlCredentials = new(@"(?i)(https?://)[^/\s@]+@", RegexOptions.Compiled);
+    private static readonly Regex UrlCredentials = new(@"(?i)((?:https?|ssh|git)://)[^/\s@]+@", RegexOptions.Compiled);
     private static readonly Regex AuthorizationHeader = new(@"(?im)^(\s*authorization\s*:\s*(?:basic|bearer)\s+).+$", RegexOptions.Compiled);
     private static readonly Regex SecretAssignment = new(@"(?i)((?:access[_-]?token|refresh[_-]?token|password|passwd|pat|token)\s*[=:]\s*)[^\s&]+", RegexOptions.Compiled);
 

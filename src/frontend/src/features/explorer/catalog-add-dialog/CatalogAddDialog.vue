@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onUnmounted, ref } from 'vue';
-import Dialog from 'primevue/dialog';
+import Dialog from '../../../shared/components/cosmic-dialog/CosmicDialog.vue';
 import Button from 'primevue/button';
 import FolderPathField from '../../../shared/components/folder-path-field/FolderPathField.vue';
 import RepositoryInitializeForm from '../../repositories/repository-initialize-form/RepositoryInitializeForm.vue';
@@ -25,15 +25,14 @@ function close() { if (!busy.value && !selecting.value) emit('close'); }
 onUnmounted(() => request?.abort());
 </script>
 <template>
-<Dialog :visible="true" modal :closable="!busy && !selecting" :close-on-escape="!busy && !selecting" :dismissable-mask="false" :header="i18n.t('addRepository')" class="workspace-action-dialog" :style="{ width: '46rem', maxWidth: 'calc(100vw - 2rem)' }" @update:visible="close">
+<Dialog :breadcrumb="'GitCosmos / ' + i18n.t('repositoryActions')" :icon="mode === 'clone' ? 'pull' : 'branch'" :size="640" :visible="true" modal :closable="!busy && !selecting" :close-on-escape="!busy && !selecting" :dismissable-mask="false" :header="i18n.t('addRepository')" class="workspace-action-dialog" @update:visible="close">
   <div class="view-toggle add-mode">
 <button type="button" :disabled="busy || selecting" :aria-pressed="mode === 'local'" @click="mode = 'local'">{{ i18n.t('addLocalRepository') }}</button>
 <button type="button" :disabled="busy || selecting" :aria-pressed="mode === 'clone'" @click="mode = 'clone'">{{ i18n.t('cloneRepository') }}</button>
 <button type="button" :disabled="busy || selecting" :aria-pressed="mode === 'init'" @click="mode = 'init'">{{ i18n.t('initializeRepository') }}</button>
 </div>
-  <form v-if="mode === 'local'" @submit.prevent="add">
+  <form v-if="mode === 'local'" id="catalog-add-form" @submit.prevent="add">
 <FolderPathField id="catalog-path" v-model="path" :disabled="busy" :label="i18n.t('repositoryPath')" :help="i18n.t('importHelp')" @busy="selecting = $event" @error="error = $event" />
-<Button type="submit" :label="i18n.t('addRepository')" :disabled="busy || selecting" />
 </form>
 <RepositoryInitializeForm v-else-if="mode === 'init'" :workspace-id="0" :disabled="selecting" @busy="busy = $event" @changed="emit('changed')" />
 <RepositoryCloneForm v-else :workspace-id="0" :disabled="selecting" @busy="busy = $event" @changed="emit('changed')" />
@@ -45,6 +44,7 @@ onUnmounted(() => request?.abort());
 </ul>
 <div class="workspace-dialog-actions">
 <Button :label="i18n.t('closeRepositories')" severity="secondary" :disabled="busy || selecting" @click="close" />
+<Button v-if="mode === 'local'" type="submit" form="catalog-add-form" :label="i18n.t('addRepository')" :disabled="busy || selecting" />
 </div>
 </Dialog>
 </template>

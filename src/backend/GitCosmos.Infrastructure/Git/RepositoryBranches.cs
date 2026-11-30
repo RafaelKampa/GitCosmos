@@ -106,7 +106,17 @@ public class RepositoryBranches(IBoundedGitProcessRunner reader, IGitMutationRun
         return new(token, request.Operation, request.Name, request.NewName, source.Sha);
     }
     public Task<RepositoryBranchPlan> PrepareAsync(string localPath, RepositoryBranchRequest request, CancellationToken cancellationToken = default) =>
-        LockedAsync(localPath, () => PrepareCoreAsync(localPath, request, cancellationToken), cancellationToken);
+        LockedAsync(localPath, async () => {
+            var plan = await PrepareCoreAsync(localPath, request, cancellationToken);
+            var modules = request.Operation is "updateSubmodules" or "initSubmodules" ? (await _groups.Modules(localPath, cancellationToken)).Select(item => item.Path).ToArray() : [];
+            var commands = RepositoryCommandPreview.Build(request, plan, modules);
+            if (request.DeleteRemoteCounterpart) {
+                var source = (await ReadAsync(localPath, cancellationToken)).Branches.Single(branch => branch.Name == plan.Name);
+                var remote = await RemoteDeletionAsync(localPath, source, request, cancellationToken);
+                commands = [.. commands, .. RepositoryCommandPreview.Build(RemoteRequest(request, remote.Name), remote)];
+            }
+            return plan with { Commands = commands };
+        }, cancellationToken);
     public Task<string> ExecuteAsync(string localPath, ExecuteRepositoryBranchRequest request, CancellationToken cancellationToken = default) =>
         LockedAsync(localPath, async () =>
         {
@@ -118,15 +128,7 @@ public class RepositoryBranches(IBoundedGitProcessRunner reader, IGitMutationRun
             if (CommitOperations.Handles(request.Request.Operation)) return await _commits.ExecuteAsync(localPath, request.Request, plan, cancellationToken);
             if (BranchOperationEngine.Handles(request.Request)) return await _operations.ExecuteAsync(localPath, request.Request, plan, cancellationToken);
             var remoteDeletion = request.Request.DeleteRemoteCounterpart ? await RemoteDeletionAsync(localPath, (await ReadAsync(localPath, cancellationToken)).Branches.Single(branch => branch.Name == plan.Name), request.Request, cancellationToken) : null;
-            string[] args = plan.Operation switch
-            {
-                "create" when request.Request.CheckoutAfterCreate => ["switch", "--no-guess", "--no-overwrite-ignore", "--no-recurse-submodules", "-c", plan.NewName, "--", plan.Sha],
-                "create" => ["branch", "--no-track", "--no-recurse-submodules", "--", plan.NewName, plan.Sha],
-                "rename" => ["branch", "-m", "--", plan.Name, plan.NewName],
-                "delete" => ["branch", "-d", "--", plan.Name],
-                "checkout" => ["switch", "--no-guess", "--no-recurse-submodules", "--no-overwrite-ignore", "--", plan.Name],
-                _ => throw new ValidationAppException(LocalizedText.Get("branch.invalid"))
-            };
+            string[] args = RepositoryCommandArguments.Local(request.Request, plan);
             if (plan.Operation == "checkout" && request.Request.LocalChangesAction == "stash")
             {
                 var stash = await writer.RunAsync(localPath, ["stash", "push", "--include-untracked", "-m", "GitCosmos branch checkout"], cancellationToken);

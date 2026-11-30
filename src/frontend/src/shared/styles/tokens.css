@@ -1,6 +1,11 @@
 /* Source palettes: .agents/GitCosmos-Cosmic-{Dark,Light}-Design-System.md.
    Keep custom colors here; components and PrimeVue consume semantic aliases. */
 :root {
+  --gc-dialog-padding: 24px;
+  --gc-dialog-radius: 16px;
+  --gc-dialog-card-radius: 10px;
+  --gc-dialog-button-height: 40px;
+  --gc-dialog-orbit: 72px;
   --gc-tree-indent: 1rem;
   --gc-white: #FFFFFF;
   --gc-explorer-red: #FF3B30;
