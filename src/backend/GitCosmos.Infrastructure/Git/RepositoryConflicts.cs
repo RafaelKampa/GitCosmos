@@ -77,7 +77,7 @@ public class RepositoryConflicts(IBoundedGitProcessRunner reader, IGitBlobReader
             if (file.Length > 200_000 || file.Attributes.HasFlag(FileAttributes.ReparsePoint)) throw Invalid();
             operationFiles[name] = Hash(await File.ReadAllBytesAsync(file.FullName, ct));
         }
-        var token = Hash(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new { root, path, index, unmerged, head, operation, operationFiles, Working = working is null ? "absent" : Hash(working) })));
+        var token = Hash(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new { Profile = GitCosmos.Application.Common.Profiles.GitProfileExecution.Fingerprint,  root, path, index, unmerged, head, operation, operationFiles, Working = working is null ? "absent" : Hash(working) })));
         ConflictVersion Version(int stage) => stages.TryGetValue(stage, out var value) ? value.Item1 : Describe(null);
         return new(new(path, operation, token, Version(1), Version(2), Version(3), Describe(working)), full, working, stages);
     }
@@ -96,7 +96,7 @@ public class RepositoryConflicts(IBoundedGitProcessRunner reader, IGitBlobReader
         var version = Describe(bytes);
         if (request.Action == "edit" && bytes!.Length > Limit) throw Invalid();
         if (version.Kind == "text" && Markers.IsMatch(version.Text)) throw new ValidationAppException(LocalizedText.Get("conflict.markers"));
-        var token = Hash(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new { State = state.View.Token, request.File, request.Action, Content = bytes is null ? "absent" : Hash(bytes) })));
+        var token = Hash(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new { Profile = GitCosmos.Application.Common.Profiles.GitProfileExecution.Fingerprint,  State = state.View.Token, request.File, request.Action, Content = bytes is null ? "absent" : Hash(bytes) })));
         return new(new(token, state.View.Path, request.Action, bytes is null, version.Kind, version.Text), bytes);
     }
     public Task<ConflictResolutionPlan> PrepareAsync(string root, ResolveConflictRequest request, CancellationToken ct) => LockedAsync(root, async () =>

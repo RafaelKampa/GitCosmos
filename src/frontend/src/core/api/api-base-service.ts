@@ -1,6 +1,7 @@
 import type { CustomResponse, ErrorResponse } from '../../shared/models/custom-response.model';
 import type { TranslationKey } from '../i18n/language.store';
 import { ApiError } from './api-error';
+import { profileHeaders,reportAuthentication,completeProfileAttempt } from '../profiles/profile-transport';
 
 export class ApiBaseService {
   constructor(private readonly language: () => string, private readonly translate: (key: TranslationKey) => string) {}
@@ -35,12 +36,18 @@ export class ApiBaseService {
     try {
       const response = await fetch(path, {
         ...init,
-        headers: { 'Accept-Language': this.language(), ...init.headers },
+        headers: { 'Accept-Language': this.language(), ...profileHeaders(path,init.body), ...init.headers },
         signal: AbortSignal.any(signals),
       });
       const body = await response.json() as CustomResponse<T> & Partial<ErrorResponse>;
-      if (!response.ok || !body.success)
-        throw new ApiError(body.errors?.join(' ') || this.translate('networkError'), response.status, body.traceId);
+      if (!response.ok || !body.success) {
+        const message=body.errors?.join(' ') || this.translate('networkError');
+        if(body.errorCode==='git_authentication'||body.errorCode==='git_authentication_partial')reportAuthentication(response,message,body.errorCode.endsWith('_partial'),path,init.body);
+        throw new ApiError(message,response.status,body.traceId,body.errorCode);
+      }
+      const result=body.result as {authenticationRequired?:boolean;warning?:string}|null;
+      if(result?.authenticationRequired)reportAuthentication(response,result.warning||this.translate('networkError'),true,path,init.body);
+      completeProfileAttempt(path,init.body);
       return body;
     } catch (error: unknown) {
       if (error instanceof ApiError) throw error;

@@ -89,7 +89,7 @@ public class RepositoryEditor(IBoundedGitProcessRunner reader, IGitMutationRunne
             }
         }
         var index = await ReadAsync(path, ["ls-files", "--stage", "-z"], cancellationToken);
-        var state = JsonSerializer.Serialize(new { Path = path, Request = request, Head = head, snapshot.Status, snapshot.Files, Index = index, Published = published, Remote = remote, RemoteRef = remoteRef, RemoteUrls = remoteUrls, EditingRebase = editingRebase });
+        var state = JsonSerializer.Serialize(new { Profile = GitCosmos.Application.Common.Profiles.GitProfileExecution.Fingerprint,  Path = path, Request = request, Head = head, snapshot.Status, snapshot.Files, Index = index, Published = published, Remote = remote, RemoteRef = remoteRef, RemoteUrls = remoteUrls, EditingRebase = editingRebase });
         var token = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(state)));
         return new(new(token, request.Operation, paths, selected.Length, head, request.Amend, published, destination), remote, remoteRef, remoteUrls);
     }
@@ -122,14 +122,14 @@ public class RepositoryEditor(IBoundedGitProcessRunner reader, IGitMutationRunne
             // Once commit succeeds, report its identity even if push fails or is cancelled.
             var newHead = await HeadAsync(localPath, CancellationToken.None);
             if (!action.Push) return new RepositoryEditResult("commit", newHead, true, false, false, null);
-            var pushed = false;
+            var pushed = false; var authenticationRequired=false;
             try
             {
                 if (!cancellationToken.IsCancellationRequested && prepared.RemoteUrls == await ReadAsync(localPath, ["remote", "get-url", "--push", "--all", prepared.Remote!], cancellationToken))
-                    pushed = (await writer.RunAsync(localPath, ["push", "--no-force", "--no-mirror", "--no-follow-tags", "--recurse-submodules=no", "--", prepared.Remote!, newHead + ":" + prepared.RemoteRef], cancellationToken)).ExitCode == 0;
+                    { var push=await writer.RunAsync(localPath, ["push", "--no-force", "--no-mirror", "--no-follow-tags", "--recurse-submodules=no", "--", prepared.Remote!, newHead + ":" + prepared.RemoteRef], cancellationToken); pushed=push.ExitCode==0; authenticationRequired=!pushed && GitFailure.From(push).ErrorCode=="git_authentication"; }
             }
             catch (Exception exception) when (exception is OperationCanceledException or OperationFailedAppException) { }
-            return new RepositoryEditResult("commit", newHead, true, true, pushed, pushed ? null : LocalizedText.Get("edit.push_failed"));
+            return new RepositoryEditResult("commit", newHead, true, true, pushed, pushed ? null : LocalizedText.Get("edit.push_failed")) { AuthenticationRequired=authenticationRequired };
         }, cancellationToken);
 
     private static void ValidatePath(string root, string path)

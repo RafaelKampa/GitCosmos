@@ -50,7 +50,7 @@ public partial class LocalFiles(IBoundedGitProcessRunner reader, IGitMutationRun
         var pending = new[] { "MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "BISECT_LOG", "rebase-apply", "rebase-merge" }.Any(name => Path.Exists(Path.Combine(gitDir, name)));
         if (mutable && (pending || status.Status.Conflicted > 0)) throw Invalid();
         var ignore = request.Action == "ignore" ? await Working(root, ".gitignore", ct) : null;
-        var token = Hash(JsonSerializer.Serialize(new { root, request.RepositoryId, request.WorkspaceId, request.Paths, request.Area, request.Action, request.Pattern, request.StashMessage, request.IncludeUntracked, index, head, pending, status, Files = working.ToDictionary(pair => pair.Key, pair => pair.Value is null ? "absent" : Hash(pair.Value)), Ignore = ignore is null ? "absent" : Hash(ignore) }));
+        var token = Hash(JsonSerializer.Serialize(new { Profile = GitCosmos.Application.Common.Profiles.GitProfileExecution.Fingerprint,  root, request.RepositoryId, request.WorkspaceId, request.Paths, request.Area, request.Action, request.Pattern, request.StashMessage, request.IncludeUntracked, index, head, pending, status, Files = working.ToDictionary(pair => pair.Key, pair => pair.Value is null ? "absent" : Hash(pair.Value)), Ignore = ignore is null ? "absent" : Hash(ignore) }));
         return new(token, status, working, index, head, ignore);
     }
     private static (string Mode, string Oid)? Entry(string index, string path)

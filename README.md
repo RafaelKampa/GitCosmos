@@ -4,7 +4,7 @@ Um cliente Git local para gerenciar repositórios independentes em um workspace 
 
 Na página do repositório, **Stash** (entre **Push** e **Console**) abre os stashes recentes e a opção **Salvar Snapshot**. Selecionar um stash abre sua posição no histórico. O Snapshot salva as alterações em um stash nativo sem remover os arquivos locais nem alterar seu Stage atual. A mensagem é opcional; **Incluir arquivos novos no Snapshot** prepara arquivos não rastreados somente no índice temporário usado para essa cópia. Sem essa opção, arquivos não rastreados são ignorados. Conflitos e alterações em submódulos devem ser resolvidos antes da criação. O fluxo existente de **Salvar stash** nos menus de arquivos continua retirando as alterações selecionadas da pasta de trabalho.
 
-As Milestones 1, 2 e 3 foram concluídas e validadas. Há funcionalidades das Milestones 4 e 5 antecipadas. O [roadmap abaixo](#roadmap) consolida as implementações e pendências; o próximo incremento é o gerenciamento de contas e perfis de publicação da Milestone 4.
+As Milestones 1, 2 e 3 foram concluídas e validadas. A Milestone 4 está implementada, aguardando validação manual dos testes e da cobertura deste incremento. Há funcionalidades da Milestone 5 antecipadas. O [roadmap abaixo](#roadmap) consolida as implementações e pendências.
 
 ## Roadmap
 
@@ -57,10 +57,10 @@ Estado consolidado em **29/11/2026**. Itens marcados representam funcionalidades
 - [x] Validação mais recente do backend: 883 testes aprovados, 98,94% de linhas e 95,16% de branches.
 - [x] Validação do frontend: 1.117 testes aprovados, 99,95% de linhas e 98,18% de branches, com todos os arquivos atendendo aos limites configurados.
 
-### Milestone 4 — Fluxo básico de um repositório (parcialmente antecipada)
+### Milestone 4 — Fluxo básico de um repositório (implementada; validação pendente)
 
 - [x] Abrir/adicionar repositório existente e clonar repositório remoto.
-- [ ] Inicializar um novo repositório Git pela interface.
+- [x] Inicializar um novo repositório Git pela interface.
 - [x] Árvores Staged/Unstaged, seleção múltipla com Ctrl/Shift e Stage/Unstage por arquivos/pastas.
 - [x] Stage/Unstage de blocos e linhas individuais selecionadas.
 - [x] Commit com mensagem/descrição, Amend e Commit and Push.
@@ -71,16 +71,16 @@ Estado consolidado em **29/11/2026**. Itens marcados representam funcionalidades
 - [x] Criar worktrees a partir de branches locais/remotas.
 - [x] Criar tags anotadas, consultar detalhes, publicar e excluir tags locais.
 - [x] Adicionar e editar remotes, renomear remoto e testar a conexão da URL.
-- [ ] Remover um remoto configurado pela interface.
+- [x] Remover um remoto configurado pela interface.
 - [x] Fetch, Pull e Push individuais, incluindo opções de tags e force push com lease.
 - [x] Abrir formulário externo de Pull Request para provedores reconhecidos.
 - [x] Listar, adicionar, atualizar, mover e remover submódulos pelo Git.
 - [x] Abrir repositórios/submódulos no console, Explorer e editor compatível instalado.
 - [x] Formulários únicos para as operações ajustadas e troca de branch/commit normal sem confirmação adicional.
 - [x] Campo e contrato de identificação de conta preparados no diálogo de edição de remoto.
-- [ ] Gerenciamento de contas e integração efetiva da seleção de conta às operações Git.
-- [ ] Perfis de publicação por contexto: workspace tem prioridade sobre repositório; configuração global é o fallback sem perfil específico.
-- [ ] Ao receber falha de autenticação/permissão, oferecer outro perfil cadastrado ou acesso ao cadastro de novo perfil, sem repetição automática da operação.
+- [x] Gerenciamento de perfis com identidade Git e autenticação via Credential Manager/SSH da máquina.
+- [x] Perfis de publicação por contexto: workspace tem prioridade sobre repositório; configuração global é o fallback sem perfil específico.
+- [x] Ao receber falha de autenticação/permissão, oferecer outro perfil cadastrado ou acesso ao cadastro de novo perfil, sem repetição automática da operação.
 - [ ] Consolidar e validar o fluxo individual completo, com os testes e a cobertura exigidos.
 
 ### Milestone 5 — Integração e recuperação (parcialmente antecipada)
@@ -578,9 +578,9 @@ Ainda têm duas etapas: fast-forward, adicionar remoto, atualizar todos os subm�
 
 Clique com o botão direito no nome de um remoto (por exemplo, origin) ou em uma de suas branches e escolha **Editar remoto**. A janela única permite alterar nome e URL e oferece **Testar conexão**. O teste consulta a URL preenchida com ls-remote sem salvar a configuração, fazer fetch ou atualizar referências. A edição usa os comandos nativos remote rename/set-url, com revalidação do token do estado antes de executar. Uma URL de Push configurada separadamente é preservada. Falhas não provocam repetição automática; uma falha de URL após renomeação informa que o nome já mudou.
 
-O campo **Conta** está reservado para a milestone 4 e, por enquanto, permanece na configuração Git da máquina. O contrato prevê opções de conta por identificador, sem transportar credenciais pelo formulário; a API atual rejeita uma conta específica até que o gerenciamento de contas seja implementado. Não há armazenamento de senhas/tokens no banco. URLs com senha embutida não são aceitas na edição e senhas de URLs legadas são removidas da resposta exibida. A identidade Git existente continua sendo usada pelo Credential Manager/SSH da máquina.
+O diálogo usa o perfil efetivo do contexto, permite alterar a política do workspace/repositório e testar a conexão com essa identidade. Credenciais permanecem no Git Credential Manager ou SSH da máquina; nomes de perfis e IDs não são credenciais. URLs com senha embutida continuam rejeitadas e senhas de URLs legadas são removidas da resposta exibida.
 
-### Perfis de publicação por contexto — Milestone 4 (planejado)
+### Perfis de publicação por contexto — Milestone 4
 
 O perfil definido no **workspace tem prioridade sobre o perfil do repositório**. O mesmo repositório pode usar perfis diferentes conforme o workspace de onde a operação foi iniciada. Fora de um workspace, aplica-se o perfil do repositório. Sem perfil específico aplicável, utiliza-se a configuração Git global da máquina. Se o workspace definir explicitamente o uso da configuração global, essa escolha também tem prioridade sobre o perfil do repositório.
 
@@ -590,8 +590,22 @@ O perfil definido no **workspace tem prioridade sobre o perfil do repositório**
 | Mesmo repositório no Workspace 1 | Workspace com perfil B | B |
 | Mesmo repositório no Workspace 2 | Workspace com perfil C | C |
 
-A resolução do perfil será feita por operação, considerando o workspace informado e seu vínculo com o repositório. Uma operação em um workspace não deve sobrescrever a configuração permanente de outro workspace ou do repositório compartilhado. A interface deverá identificar o perfil efetivo usado. Identidade do commit (nome/e-mail) e autenticação no remoto são configurações distintas; definir o autor não concede permissão no servidor Git.
+A resolução do perfil é feita por operação, considerando o workspace informado e seu vínculo com o repositório. Uma operação em um workspace não deve sobrescrever a configuração permanente de outro workspace ou do repositório compartilhado. A interface identifica o perfil efetivo usado. Identidade do commit (nome/e-mail) e autenticação no remoto são configurações distintas; definir o autor não concede permissão no servidor Git.
 
-Quando o Git retornar falha identificada de autenticação ou permissão, o sistema deverá mostrar o erro e o perfil efetivo, oferecer a seleção entre os perfis cadastrados e permitir **Cadastrar novo perfil**, abrindo a janela de criação. O fluxo deverá preservar o contexto da ação para que o usuário possa retornar após o cadastro. Não haverá troca silenciosa de perfil nem nova tentativa automática. Antes de uma tentativa solicitada pelo usuário, o estado do repositório deverá ser revalidado, inclusive para evitar repetir uma parte já concluída de uma operação. Uma escolha alternativa para a tentativa não altera permanentemente o perfil do workspace/repositório sem uma ação explícita de configuração.
+Quando o Git retornar falha identificada de autenticação ou permissão, o sistema mostra o erro e o perfil efetivo, oferecer a seleção entre os perfis cadastrados e permitir **Cadastrar novo perfil**, abrindo a janela de criação. O fluxo preserva o contexto da ação para que o usuário possa retornar após o cadastro. Não há troca silenciosa de perfil nem nova tentativa automática. Antes de uma tentativa solicitada pelo usuário, o estado do repositório é revalidado, inclusive para evitar repetir uma parte já concluída de uma operação. Uma escolha alternativa para a tentativa não altera permanentemente o perfil do workspace/repositório sem uma ação explícita de configuração.
 
-Essas regras estão definidas para a próxima implementação; o gerenciamento de perfis e esse fluxo de recuperação ainda não estão disponíveis. Credenciais continuam fora do SQLite.
+Em **Configurações → Perfis Git**, cadastre nome do perfil, nome/e-mail do autor e um modo de autenticação: configuração da máquina, HTTPS com host/usuário ou SSH com caminho de uma chave privada existente. A janela reutilizada após falhas permite criar um perfil sem abandonar o contexto da operação. Perfis em uso precisam ser desvinculados antes da exclusão; edição e exclusão verificam a revisão para evitar sobrescrever mudanças concorrentes.
+
+A seção de atribuições permite configurar workspace e repositório separadamente. Também há um seletor de política nas páginas de workspace/repositório e na edição do remoto. Quando aberto dentro de um workspace, esse seletor configura a política **do workspace**, e indica sua prioridade. Escolha **Herdar** para remover a política própria ou **Configuração da máquina** para uma escolha explícita. Sem política, o Git mantém sua configuração existente, inclusive opções locais; a escolha explícita de máquina aplica o nome/e-mail global àquela execução. A configuração de credenciais da máquina continua disponível em ambos os casos.
+
+HTTPS exige Git Credential Manager/credential helper configurado e credenciais autorizadas para a conta e o caminho do repositório. O perfil informa host e usuário ao Git por processo, inclusive quando a URL tem outro usuário embutido; não concede acesso ao servidor nem realiza login OAuth próprio. SSH utiliza o cliente/agent da máquina e a chave indicada, sem copiar ou ler seu conteúdo. Nome/e-mail identificam os commits novos; replays preservam o autor original e usam o perfil como committer. Nenhuma senha, PAT ou conteúdo de chave é guardado no SQLite.
+
+A escolha alternativa após erro vale somente para o mesmo contexto e tipo de ação, por até cinco minutos. Clique em **Usar perfil e voltar** e execute novamente a ação de forma explícita. Não altera atribuições persistentes, não faz retry automático e não abre uma segunda confirmação adicional. Após Commit and Push parcialmente concluído, a recuperação orienta executar somente Push; a tag criada com publicação malsucedida também é preservada. Alterar perfil/política/revisão invalida tokens preparados anteriormente.
+
+### Inicializar repositório e remover remoto
+
+Em **Adicionar repositório → Inicializar repositório**, escolha uma pasta existente e o nome da branch inicial. A pasta pode conter arquivos; eles são preservados e não são preparados nem commitados automaticamente. Pastas já pertencentes a um repositório, caminhos inválidos e links/junctions nos ancestrais são bloqueados. O novo repositório é registrado no catálogo ou no workspace escolhido. Se o registro falhar após o Git inicializar, a mensagem informa o resultado parcial e permite adicioná-lo depois; não há exclusão ou rollback da pasta.
+
+Clique com o botão direito no nome de um remoto e escolha **Remover remoto**. Uma única confirmação remove sua configuração e referências de acompanhamento locais usando Git nativo; não apaga arquivos nem exclui o repositório ou branches no servidor.
+
+A migration **GitProfiles** adiciona tabelas de metadados e atribuições ao SQLite e é aplicada pelo fluxo existente no início da API. Builds do backend e frontend foram verificados; testes, cenários Git em diretórios temporários e cobertura mínima de 95% aguardam execução manual. O checklist de validação da Milestone 4 permanece aberto até esses resultados.

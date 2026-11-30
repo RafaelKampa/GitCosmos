@@ -5,6 +5,7 @@ import PrimeVue from 'primevue/config';
 import WorkspaceDashboard from './WorkspaceDashboard.vue';
 import RepositoryOverview from '../../explorer/repository-overview/RepositoryOverview.vue';
 import WorkspaceRepositoriesDialog from '../workspace-repositories-dialog/WorkspaceRepositoriesDialog.vue';
+import GitContextSettingsDialog from '../../profiles/profile-context-settings/GitContextSettingsDialog.vue';
 import { WorkspaceDashboardApiService } from '../../../core/workspaces/workspace-dashboard-api.service';
 import { useLanguageStore } from '../../../core/i18n/language.store';
 import { ApiError } from '../../../core/api/api-error';
@@ -28,7 +29,8 @@ describe('workspace dashboard', () => {
   beforeEach(() => { localStorage.clear(); setActivePinia(createPinia()); });
   afterEach(() => { wrapper?.unmount(); wrapper = undefined; vi.unstubAllGlobals(); });
   function render() {
-    wrapper = mount(WorkspaceDashboard, { props: { workspaceId: 1 }, global: { plugins: [PrimeVue], stubs: {
+    wrapper = mount(WorkspaceDashboard, { props: { workspaceId: 1 }, global: { plugins: [PrimeVue], stubs: { GitContextSettingsDialog: { props: ['visible', 'kind', 'workspaceId'], emits: ['close'], template: '<div class="settings-dialog-probe" />' },
+      FetchOptions: { emits: ['local'], template: '<button class="refresh-local" @click="$emit(\'local\')">Local</button>' },
       RouterLink: { props: ['to'], template: '<a :href="to"><slot /></a>' },
       Button: { props: ['label', 'disabled'], template: '<button :disabled="disabled">{{ label }}</button>' },
       WorkspaceRepositoriesDialog: { props: ['workspace'], emits: ['close', 'changed'], template: '<div class="repositories-dialog-probe" />' },
@@ -45,12 +47,17 @@ describe('workspace dashboard', () => {
     expect(page.get('a').attributes('href')).toBe('/');
     pending.resolve(populated); await flushPromises();
     expect(page.get('h1').text()).toContain('Team');
+    expect(page.findComponent(GitContextSettingsDialog).exists()).toBe(false);
+    await page.get('.context-settings-trigger').trigger('click'); await flushPromises();
+    expect(page.getComponent(GitContextSettingsDialog).props()).toMatchObject({ kind: 'workspace', workspaceId: 1, visible: true });
+    page.getComponent(GitContextSettingsDialog).vm.$emit('close'); await flushPromises();
+    expect(page.findComponent(GitContextSettingsDialog).exists()).toBe(false);
     expect(page.getComponent(RepositoryOverview).props('repositories')).toHaveLength(2);
     const repositoryLinks = Object.fromEntries(page.findAll('.repository-open-link').map(link => [link.get('strong').text(), link.attributes('href')]));
     expect(repositoryLinks).toEqual({ repo: '/workspaces/1/repositories/1', missing: '/workspaces/1/repositories/2' });
     expect(page.text()).toContain('Pasta indisponível');
     expect(page.text()).toContain('Ahead/behind');
-    await page.get('button').trigger('click'); await flushPromises();
+    await page.get('.refresh-local').trigger('click'); await flushPromises();
     expect(api).toHaveBeenCalledTimes(2);
     expect(page.getComponent(RepositoryOverview).props('repositories')).toHaveLength(0);
     expect(page.text()).toContain('ainda não possui repositórios');
@@ -74,7 +81,7 @@ describe('workspace dashboard', () => {
     const page = render(); await flushPromises();
     expect(page.get('[role="alert"]').text()).toBe(cause instanceof ApiError ? cause.message : 'Não foi possível carregar o dashboard do workspace.');
     expect(page.text()).not.toContain('ainda não possui repositórios');
-    await page.get('button').trigger('click'); await flushPromises();
+    await page.get('.refresh-local').trigger('click'); await flushPromises();
     expect(page.find('[role="alert"]').exists()).toBe(false);
   });
 
@@ -83,16 +90,16 @@ describe('workspace dashboard', () => {
     const api = vi.spyOn(WorkspaceDashboardApiService.prototype, 'getDashboard')
       .mockResolvedValueOnce(populated).mockReturnValueOnce(pending.promise);
     const page = render();
-    expect(page.findAll('.page-actions button')[1]!.attributes('disabled')).toBeDefined();
+    expect(page.find('.workspace-git-action:not(:disabled)').exists()).toBe(false);
     await flushPromises();
-    await page.findAll('.page-actions button')[1]!.trigger('click');
+    await page.findAll('.workspace-git-action')[1]!.trigger('click');
     let dialog = page.getComponent(WorkspaceRepositoriesDialog);
     expect(dialog.props('workspace')).toEqual({ id: 1, name: 'Team' });
     dialog.vm.$emit('changed'); await flushPromises();
     expect(api).toHaveBeenCalledTimes(2);
     expect(page.emitted('catalogChanged')).toHaveLength(1);
     expect(page.findComponent(WorkspaceRepositoriesDialog).exists()).toBe(false);
-    expect(page.findAll('.page-actions button')[1]!.attributes('disabled')).toBeDefined();
+    expect(page.findAll('.workspace-git-action')[1]!.attributes('disabled')).toBeDefined();
     pending.resolve({ ...empty, result: { ...empty.result!, name: 'Updated team' } });
     await flushPromises();
     dialog = page.getComponent(WorkspaceRepositoriesDialog);
@@ -107,9 +114,11 @@ describe('workspace dashboard', () => {
     const fetchMock = vi.fn().mockImplementation(async () => new globalThis.Response(JSON.stringify(empty)));
     vi.stubGlobal('fetch', fetchMock);
     const page = render(); await flushPromises();
+    expect(page.findAll('.workspace-git-action')[1]!.text()).toBe('Repositories');
     expect(fetchMock).toHaveBeenCalledWith('/api/WorkspaceDashboard/GetDashboard?workspaceId=1', expect.objectContaining({ headers: { 'Accept-Language': 'es' } }));
     expect(page.get('h1').text()).toBe('Team');
     useLanguageStore().setLanguage('en'); await flushPromises();
+    expect(page.findAll('.workspace-git-action')[1]!.text()).toBe('Repositories');
     expect(fetchMock).toHaveBeenLastCalledWith('/api/WorkspaceDashboard/GetDashboard?workspaceId=1', expect.objectContaining({ headers: { 'Accept-Language': 'en' } }));
   });
 

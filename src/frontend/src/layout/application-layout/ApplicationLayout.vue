@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, watch } from 'vue';
 import { RouterLink, RouterView, useRoute } from 'vue-router';
+import AuthenticationRecovery from '../../features/profiles/authentication-recovery/AuthenticationRecovery.vue';
 import AppHeader from '../app-header/AppHeader.vue';
 import ExplorerSidebar from '../explorer-sidebar/ExplorerSidebar.vue';
 import OperationsDrawer from '../operations-drawer/OperationsDrawer.vue';
@@ -43,6 +44,7 @@ onMounted(explorer.startAutoRefresh);
 </RouterView>
     </main>
     <OperationsDrawer />
+    <AuthenticationRecovery />
     <footer class="app-status-bar">
 <span :class="{ offline: explorer.error }">
 <span class="connection-dot" aria-hidden="true">

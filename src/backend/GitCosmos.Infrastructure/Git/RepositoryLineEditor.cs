@@ -107,7 +107,7 @@ public class RepositoryLineEditor(IBoundedGitProcessRunner reader, IGitBlobReade
             if (deletedMode is not null) mode = deletedMode[18..];
             unsupported |= mode is not ("100644" or "100755");
         }
-        var token = Hash(JsonSerializer.Serialize(new { root, request, index, head, patch, Working = Hash(working), Exists = File.Exists(full), pending, mode }));
+        var token = Hash(JsonSerializer.Serialize(new { Profile = GitCosmos.Application.Common.Profiles.GitProfileExecution.Fingerprint,  root, request, index, head, patch, Working = Hash(working), Exists = File.Exists(full), pending, mode }));
         return new(new(new(request.Path, request.Area, "text", patch), token, !unsupported, unsupported ? LocalizedText.Get("lines.unsupported") : ""), baseline, mode, File.Exists(full) ? working : null);
         State Unavailable(string kind) => new(new(new(request.Path, request.Area, kind, ""), "", false, LocalizedText.Get("lines.unsupported")), "", mode);
     }
@@ -130,7 +130,7 @@ public class RepositoryLineEditor(IBoundedGitProcessRunner reader, IGitBlobReade
         }
         if (Utf8.GetByteCount(result) > Limit) throw Invalid();
         var remove = result.Length == 0 && state.View.Diff.Patch.Split('\n').Contains(reverse ? "--- /dev/null" : "+++ /dev/null");
-        var token = Hash(JsonSerializer.Serialize(new { request.File, request.Operation, Snapshot = state.View.Token, Lines = request.Lines.Order().ToArray(), result, remove, state.Mode }));
+        var token = Hash(JsonSerializer.Serialize(new { Profile = GitCosmos.Application.Common.Profiles.GitProfileExecution.Fingerprint,  request.File, request.Operation, Snapshot = state.View.Token, Lines = request.Lines.Order().ToArray(), result, remove, state.Mode }));
         return new(token, request.File.Path, request.File.Area, request.Lines.Length, result, remove, request.Operation);
     }
     public Task<RepositoryLinesSnapshot> ReadAsync(string root, RepositoryLinesRequest request, CancellationToken ct) => Locked(root, async () => (await Read(root, request, ct)).View, ct);

@@ -44,7 +44,7 @@ public class RepositoryResourceOperations(IBoundedGitProcessRunner reader, IGitM
             }
             states.Add(File.Exists(Path.Combine(root, ".gitmodules")) ? await File.ReadAllTextAsync(Path.Combine(root, ".gitmodules"), ct) : ""); details = request.Name;
         }
-        var token = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new { root, request, sha, target, details, publishHash, states }))));
+        var token = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new { Profile = GitCosmos.Application.Common.Profiles.GitProfileExecution.Fingerprint,  root, request, sha, target, details, publishHash, states }))));
         return new(token, request.Operation, request.Name, "", sha) { Target = target, Details = details, PublishTargetHash = publishHash };
     }
     public async Task<string> ExecuteAsync(string root, RepositoryBranchRequest request, RepositoryBranchPlan plan, CancellationToken ct)

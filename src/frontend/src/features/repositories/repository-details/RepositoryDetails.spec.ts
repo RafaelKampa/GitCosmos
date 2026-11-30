@@ -13,6 +13,7 @@ import RepositoryToolbar from '../repository-toolbar/RepositoryToolbar.vue';
 import RepositoryCommitForm from '../repository-commit-form/RepositoryCommitForm.vue';
 import ConflictResolver from '../conflict-resolver/ConflictResolver.vue';
 import RepositoryRecovery from '../repository-recovery/RepositoryRecovery.vue';
+import GitContextSettingsDialog from '../../profiles/profile-context-settings/GitContextSettingsDialog.vue';
 import { useExplorerStore } from '../../../core/catalog/explorer.store';
 import { RepositoryEditApiService } from '../../../core/repositories/repository-edit-api.service';
 import { useExplorerPreferences } from '../../../core/preferences/explorer-preferences.store';
@@ -39,7 +40,7 @@ describe('repository details', () => {
   beforeEach(() => { localStorage.clear(); setActivePinia(createPinia()); useExplorerPreferences().repositoryTabs[2] = 'changes'; vi.spyOn(RepositoryLinesApiService.prototype, 'read').mockImplementation(async file => ({ success: true, errors: [], messages: [], result: { diff: { path: file.path, area: file.area, kind: 'text', patch: patch.result!.patch }, token: 'snapshot', canSelect: true, reason: '' } })); });
   afterEach(() => { wrapper?.unmount(); wrapper = undefined; vi.unstubAllGlobals(); });
   function render() {
-    wrapper = mount(RepositoryDetails, { props: { workspaceId: 1, repositoryId: 2 }, global: { plugins: [PrimeVue], stubs: {
+    wrapper = mount(RepositoryDetails, { props: { workspaceId: 1, repositoryId: 2 }, global: { plugins: [PrimeVue], stubs: { GitContextSettingsDialog: true,
       RouterLink: { props: ['to'], template: '<a :href="to"><slot /></a>' },
       Button: { props: ['label', 'disabled'], template: '<button :disabled="disabled">{{ label }}</button>' },
       RepositoryHistory: true,
@@ -110,6 +111,9 @@ describe('repository details', () => {
     const page = render(); await flushPromises();
     expect(page.get('h1').text()).toBe('Repo');
     expect(page.get('.repository-path').text()).toBe('C:/repo');
+    expect(page.findComponent(GitContextSettingsDialog).exists()).toBe(false);
+    await page.get('.context-settings-trigger').trigger('click'); await flushPromises();
+    expect(page.getComponent(GitContextSettingsDialog).props()).toMatchObject({ kind: 'repository', repositoryId: 2, workspaceId: 1, visible: true });
     expect(page.findAll('.repository-metrics .metric-tile')).toHaveLength(3);
     expect(page.getComponent(RepositoryToolbar).props()).toMatchObject({ repositoryId: 2, workspaceId: 1, disabled: false });
     expect(page.get('.repository-tabs button[aria-pressed="true"]').text()).toBe('Alterações locais');

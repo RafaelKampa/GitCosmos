@@ -253,4 +253,22 @@ public class RepositoryEditorTests
         var partial = await Apply(Request("commit", push: true)); Assert.True(partial.Committed); Assert.False(partial.PushSucceeded); Assert.NotNull(partial.Warning);
         Assert.Equal(partial.Head, (await runner.RunAsync(root, ["rev-parse", "HEAD"])).Output.Trim());
     }
+
+    [Fact]
+    public async Task AuthenticationFailureAfterCommitReportsPartialSuccessWithoutRepeatingTheCommit()
+    {
+        var f=new Fixture();var request=Request("commit",push:true);var plan=await f.Editor.PrepareAsync(Root,request);
+        f.Writer.Setup(x=>x.RunAsync(Root,It.Is<IReadOnlyList<string>>(a=>a.Contains("push")),It.IsAny<CancellationToken>())).ReturnsAsync(new LimitedGitOutput(128,"",false){Error="Authentication failed"});
+        var result=await f.Editor.ExecuteAsync(Root,new(request,plan.Token));Assert.True(result.Committed);Assert.False(result.PushSucceeded);Assert.True(result.AuthenticationRequired);Assert.NotNull(result.Warning);
+        f.Writer.Verify(x=>x.RunAsync(Root,It.Is<IReadOnlyList<string>>(a=>a.Contains("commit")),It.IsAny<CancellationToken>()),Times.Once);
+    }
+    [Fact]
+    public async Task APreparedEditCannotExecuteWithAnotherProfileOrProfileRevision()
+    {
+        var f=new Fixture();var request=Request();var first=new GitCosmos.Application.Common.Profiles.GitExecutionProfile(1,"A","Author","a@example.invalid","system","","","","revision-a");
+        string token;using(GitCosmos.Application.Common.Profiles.GitProfileExecution.Enter(first))token=(await f.Editor.PrepareAsync(Root,request)).Token;
+        using(GitCosmos.Application.Common.Profiles.GitProfileExecution.Enter(first with{Fingerprint="revision-b"}))await Assert.ThrowsAsync<ConflictAppException>(()=>f.Editor.ExecuteAsync(Root,new(request,token)));
+        f.Writer.VerifyNoOtherCalls();
+    }
+
 }

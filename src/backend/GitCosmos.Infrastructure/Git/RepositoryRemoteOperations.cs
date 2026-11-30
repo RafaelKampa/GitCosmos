@@ -11,7 +11,7 @@ namespace GitCosmos.Infrastructure.Git;
 
 public class RepositoryRemoteOperations(IBoundedGitProcessRunner reader, IGitMutationRunner writer)
 {
-    public static bool Handles(string operation) => operation is "remoteDetails" or "remoteEdit" or "remoteTest";
+    public static bool Handles(string operation) => operation is "remoteDetails" or "remoteEdit" or "remoteTest" or "remoteDelete";
     private async Task<string> Read(string root, string[] args, CancellationToken ct)
     {
         var result = await reader.RunLimitedAsync(root, args, 100_000, ct);
@@ -38,7 +38,7 @@ public class RepositoryRemoteOperations(IBoundedGitProcessRunner reader, IGitMut
     }
     public async Task<RepositoryBranchPlan> PrepareAsync(string root, RepositoryBranchRequest request, CancellationToken ct)
     {
-        if (!Handles(request.Operation) || request.AccountId != "") throw Invalid();
+        if (!Handles(request.Operation) || !GitCosmos.Application.Common.Profiles.GitProfileExecution.ValidAlternative(request.AccountId)) throw Invalid();
         var remotes = Lines(await Read(root, ["remote"], ct));
         if (!remotes.Contains(request.Name, StringComparer.Ordinal)) throw Invalid();
         var urls = Lines(await Read(root, ["config", "--local", "--get-all", "remote." + request.Name + ".url"], ct));
@@ -57,12 +57,14 @@ public class RepositoryRemoteOperations(IBoundedGitProcessRunner reader, IGitMut
             await Read(root, ["-c", "protocol.file.allow=never", "-c", "protocol.ext.allow=never", "ls-remote", "--symref", "--", request.Url, "HEAD"], ct);
         }
         var config = await Read(root, ["config", "--local", "--null", "--list"], ct);
-        var token = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new { root, request, config }))));
+        var token = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new { Profile = GitCosmos.Application.Common.Profiles.GitProfileExecution.Fingerprint,  root, request, config }))));
         return new(token, request.Operation, request.Name, request.NewName, "") { Url = PublicUrl(urls[0]) };
     }
     public async Task<string> ExecuteAsync(string root, RepositoryBranchRequest request, CancellationToken ct)
     {
-        if (request.Operation != "remoteEdit" || request.AccountId != "") throw Invalid();
+        if (!GitCosmos.Application.Common.Profiles.GitProfileExecution.ValidAlternative(request.AccountId)) throw Invalid();
+        if (request.Operation == "remoteDelete") { await Write(root,["remote","remove","--",request.Name],ct); return request.Name; }
+        if (request.Operation != "remoteEdit") throw Invalid();
         var renamed = request.NewName != request.Name;
         if (renamed) await Write(root, ["remote", "rename", "--", request.Name, request.NewName], ct);
         try { await Write(root, ["remote", "set-url", "--", request.NewName, request.Url], ct); }

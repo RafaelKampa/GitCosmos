@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ProfileSettings from '../profiles/profile-settings/ProfileSettings.vue';
 import { RouterLink } from 'vue-router';
 import { useLanguageStore } from '../../core/i18n/language.store';
 import { useExplorerPreferences } from '../../core/preferences/explorer-preferences.store';
@@ -18,9 +19,6 @@ const i18n = useLanguageStore(); const preferences = useExplorerPreferences();
 </label>
 <RouterLink to="/connection">{{ i18n.t('statusTitle') }}</RouterLink>
 </div>
-<div class="settings-panel">
-<h2>{{ i18n.t('operations') }}</h2>
-<p>{{ i18n.t('operationsUpcoming') }}</p>
-</div>
+<ProfileSettings />
 </section>
 </template>

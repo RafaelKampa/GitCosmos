@@ -14,11 +14,14 @@ it('boots Cosmic Explorer, preserves branding, switches themes and languages and
     if (url.includes('GetAllWorkspaces')) result = { items: [], page: 0, pageSize: 10, totalRows: 0, totalPages: 0 };
     if (url.includes('GetDashboard')) result = { workspaceId: 1, name: 'Team', checkedAt: '2026-11-22T12:00:00Z', repositories: [] };
     if (url.includes('GetChanges')) result = { id: 2, name: 'Repo details', localPath: 'C:/repo', status, files: [] };
+    if (url.includes('/GitProfile/GetAll')) result=[];
+    if (url.includes('/GitProfile/GetEffective')) result={profileId:null,source:'machine',name:'machine',authorName:'',authorEmail:'',mode:'machine',fingerprint:''};
     if (url.includes('GetStatus')) { result = { name: 'GitCosmos' }; messages = ['Ready']; }
     return new Response(JSON.stringify({ success: true, errors: [], messages, result }));
   });
   vi.stubGlobal('fetch', fetchMock);
   app = (await import('../main')).app;
+  expect(app.directive('tooltip')).toBeDefined();
   const { router } = await import('./router'); await router.isReady(); await flushPromises();
   expect(document.querySelector('h1')!.textContent).toBe('Mission Control');
   expect(document.querySelector<HTMLImageElement>('img[alt="GitCosmos"]')!.src).toContain('Logo_GitCosmos.png');

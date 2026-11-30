@@ -163,7 +163,7 @@ public class BranchOperationEngine(IBoundedGitProcessRunner reader, IGitMutation
         }
         var refs = await ReadAsync(path, ["for-each-ref", "--format=%(refname)%00%(objectname)%00%(upstream)"], token);
         var index = await ReadAsync(path, ["ls-files", "--stage", "-z"], token);
-        string Fingerprint(RepositoryBranchRequest value) => JsonSerializer.Serialize(new { Path = path, Request = value, local, resources, head, status, refs, index, target, targetSha, urls, commits });
+        string Fingerprint(RepositoryBranchRequest value) => JsonSerializer.Serialize(new { Profile = GitCosmos.Application.Common.Profiles.GitProfileExecution.Fingerprint,  Path = path, Request = value, local, resources, head, status, refs, index, target, targetSha, urls, commits });
         var fingerprint = Fingerprint(request) + publishHash;
         var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(fingerprint)));
         var stateHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Fingerprint(request with { Steps = null, UpdateRefs = false, BackupBranch = false }))));

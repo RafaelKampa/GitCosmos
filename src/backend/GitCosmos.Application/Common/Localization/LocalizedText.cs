@@ -9,6 +9,14 @@ public static class LocalizedText
         ["pt-BR"] = new()
         {
             ["git.dns"] = "Não foi possível localizar o servidor Git. Verifique o DNS e a conexão com a internet e tente novamente manualmente.",
+            ["profile.invalid"] = "Informe um perfil, identidade e método de autenticação válidos. Para SSH, selecione uma chave privada existente; credenciais não são armazenadas no banco.",
+            ["profile.not_found"] = "O perfil ou contexto selecionado não está disponível. Atualize a lista.",
+            ["profile.in_use"] = "Este perfil está em uso por um workspace ou repositório. Altere os vínculos antes de excluí-lo.",
+            ["profile.stale"] = "O perfil foi alterado. Atualize os dados antes de tentar novamente.",
+            ["profile.duplicate"] = "Já existe um perfil com esse nome.",
+            ["init.invalid"] = "Selecione uma pasta existente e um nome de branch válido para inicializar o repositório.",
+            ["init.exists"] = "A pasta já é um repositório Git ou está dentro de um repositório existente.",
+            ["init.registration_failed"] = "O repositório foi inicializado, mas seu cadastro não foi concluído. Adicione a pasta existente; não repita a inicialização.",
             ["git.authentication"] = "O servidor não autorizou o acesso. Verifique a conta e as permissões de escrita no Git Credential Manager ou a chave SSH usada pelo Git.",
             ["git.rejected"] = "O servidor rejeitou o envio porque o histórico remoto divergiu. Execute Fetch e revise as diferenças antes de tentar enviar novamente.",
             ["git.hook"] = "Um hook do Git recusou a operação. Verifique as validações do repositório e do servidor antes de tentar novamente.",
@@ -127,6 +135,14 @@ public static class LocalizedText
         ["es"] = new()
         {
             ["git.dns"] = "No se pudo encontrar el servidor Git. Revise el DNS y la conexión a internet antes de volver a intentarlo manualmente.",
+            ["profile.invalid"] = "Indique un perfil, identidad y método de autenticación válidos. Para SSH seleccione una clave privada existente; no se guardan credenciales en la base de datos.",
+            ["profile.not_found"] = "El perfil o contexto seleccionado no está disponible. Actualice la lista.",
+            ["profile.in_use"] = "El perfil está en uso por un workspace o repositorio. Cambie sus vínculos antes de eliminarlo.",
+            ["profile.stale"] = "El perfil cambió. Actualice los datos antes de volver a intentarlo.",
+            ["profile.duplicate"] = "Ya existe un perfil con ese nombre.",
+            ["init.invalid"] = "Seleccione una carpeta existente y un nombre de rama válido para inicializar el repositorio.",
+            ["init.exists"] = "La carpeta ya es un repositorio Git o está dentro de uno existente.",
+            ["init.registration_failed"] = "El repositorio se inicializó, pero no se pudo registrar. Agregue la carpeta existente; no repita la inicialización.",
             ["git.authentication"] = "El servidor no autorizó el acceso. Revise la cuenta y los permisos de escritura en Git Credential Manager o la clave SSH utilizada por Git.",
             ["git.rejected"] = "El servidor rechazó el envío porque el historial remoto divergió. Ejecute Fetch y revise las diferencias antes de volver a enviar.",
             ["git.hook"] = "Un hook de Git rechazó la operación. Revise las validaciones del repositorio y del servidor antes de volver a intentarlo.",
@@ -245,6 +261,14 @@ public static class LocalizedText
         ["en"] = new()
         {
             ["git.dns"] = "Could not resolve the Git server. Check DNS and your internet connection before retrying manually.",
+            ["profile.invalid"] = "Provide a valid profile, identity and authentication method. For SSH select an existing private key; credentials are not stored in the database.",
+            ["profile.not_found"] = "The selected profile or context is unavailable. Refresh the list.",
+            ["profile.in_use"] = "This profile is assigned to a workspace or repository. Change its assignments before deleting it.",
+            ["profile.stale"] = "The profile changed. Refresh its details before retrying.",
+            ["profile.duplicate"] = "A profile with this name already exists.",
+            ["init.invalid"] = "Select an existing directory and a valid branch name to initialize the repository.",
+            ["init.exists"] = "The directory already is a Git repository or belongs to an existing repository.",
+            ["init.registration_failed"] = "The repository was initialized, but registration failed. Add the existing directory; do not repeat initialization.",
             ["git.authentication"] = "The server denied access. Check the account and write permissions in Git Credential Manager or the SSH key used by Git.",
             ["git.rejected"] = "The server rejected the push because remote history diverged. Run Fetch and review the differences before pushing again.",
             ["git.hook"] = "A Git hook rejected the operation. Check repository and server validations before retrying.",

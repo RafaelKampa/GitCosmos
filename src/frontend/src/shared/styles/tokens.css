@@ -37,6 +37,12 @@
   --gc-brand-on-dark: #FB923C;
   --gc-violet: #8B5CF6;
   --gc-cyan: #22D3EE;
+  --gc-code-keyword: #93C5FD;
+  --gc-code-type: #C4B5FD;
+  --gc-code-string: #FDBA74;
+  --gc-code-comment: #94A3B8;
+  --gc-code-number: #5EEAD4;
+  --gc-code-function: #F1F5F9;
   /* History lanes use the approved palette; identifiers remain stable per line. */
   --gc-graph-1: var(--gc-primary);
   --gc-graph-2: var(--gc-warning);
@@ -121,6 +127,12 @@
   --gc-brand-on-dark: var(--gc-brand);
   --gc-violet: #7C3AED;
   --gc-cyan: #0891B2;
+  --gc-code-keyword: #1D4ED8;
+  --gc-code-type: #6D28D9;
+  --gc-code-string: #C2410C;
+  --gc-code-comment: #64748B;
+  --gc-code-number: #0F766E;
+  --gc-code-function: #0F172A;
 
   --gc-success: #15803D;
   --gc-success-bg: #DCFCE7;

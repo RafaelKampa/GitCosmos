@@ -13,7 +13,8 @@ public static class ApiHost
     {
         var builder = WebApplication.CreateBuilder(args);
         builder.WebHost.UseUrls("http://127.0.0.1:5210");
-        builder.Services.AddControllers().AddApplicationPart(typeof(ApiHost).Assembly);
+        builder.Services.AddScoped<Filters.GitProfileOperationFilter>();
+        builder.Services.AddControllers(options=>options.Filters.AddService<Filters.GitProfileOperationFilter>()).AddApplicationPart(typeof(ApiHost).Assembly);
         builder.Services.Configure<ApiBehaviorOptions>(options => options.InvalidModelStateResponseFactory = ApiConfiguration.InvalidModelState);
         builder.Services.AddOpenApi();
         builder.Services.AddSignalR();

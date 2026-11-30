@@ -122,7 +122,7 @@ public class CommitExplorer(IBoundedGitProcessRunner runner, IGitRepositoryInspe
             current = Convert.ToHexString(SHA256.HashData(await File.ReadAllBytesAsync(full, ct)));
         }
         var sourceHash = bytes is null ? "absent" : Convert.ToHexString(SHA256.HashData(bytes));
-        var token = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new { root, request.File, request.Before, source, sourcePath, sourceHash, SourceObject = entry?.Sha, status, index, head, current }))));
+        var token = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new { Profile = GitCosmos.Application.Common.Profiles.GitProfileExecution.Fingerprint,  root, request.File, request.Before, source, sourcePath, sourceHash, SourceObject = entry?.Sha, status, index, head, current }))));
         return (new(token, file.Path, source ?? "", sourcePath, entry is not null), bytes);
     }
     private async Task<T> LockedAsync<T>(string root, Func<Task<T>> action, CancellationToken ct)

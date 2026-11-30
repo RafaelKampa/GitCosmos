@@ -21,7 +21,7 @@ function mock() {
     desktop: vi.spyOn(CommitExplorerApiService.prototype, 'desktop').mockResolvedValue(ok(true)),
   };
 }
-function render(changed = true) { view = mount(CommitFileMenu, { props: { repositoryId: 2, workspaceId: 1, sha, path: 'file.txt', parent, changed }, attachTo: document.body, global: { stubs: { Teleport: true, Dialog: { name: 'Dialog', props: ['visible'], template: '<section class="dialog"><slot /></section>' } } } }); return view; }
+function render(changed = true, attached = true) { view = mount(CommitFileMenu, { props: { repositoryId: 2, workspaceId: 1, sha, path: 'file.txt', parent, changed }, attachTo: attached ? document.body : undefined, global: { stubs: { Teleport: true, Dialog: { name: 'Dialog', props: ['visible'], template: '<section class="dialog"><slot /></section>' } } } }); return view; }
 async function open(page: VueWrapper) { await page.get('.file-options').trigger('click'); await flushPromises(); }
 async function choose(page: VueWrapper, label: string) { await page.findAll('[role="menuitem"]').find(button => button.text() === label)!.trigger('click'); await flushPromises(); }
 it('uses the selected language through the real tool discovery HTTP service', async () => {
@@ -148,11 +148,14 @@ it('limits blame preview rows and reports the truncation explicitly', async () =
     return new NativeDateTimeFormat(locales, options);
   });
   const api = mock(); api.blame.mockResolvedValueOnce(ok(Array.from({ length: 4001 }, (_, index) => ({ line: index + 1, sha, author: 'Author', time: '0', text: 'code' }))));
-  const page = render(); await open(page); await choose(page, 'Blame / Linha do tempo');
+  // This boundary test needs all 4,000 rows, but no document focus or layout.
+  const page = render(true, false); await open(page); await choose(page, 'Blame / Linha do tempo');
   const table = page.get('.blame-table').element as HTMLTableElement;
   expect(table.rows.length).toBe(4000);
   expect(table.rows[0]!.querySelector('time')!.textContent).toBe(new Date(0).toLocaleString('pt-BR'));
   expect(table.rows[3999]!.cells[0]!.textContent).toBe('4000');
-  expect(page.get('.dialog').text()).toContain('Prévia limitada');
+  // Read only the notice rather than traversing every cell through Vue Test Utils.
+  const notices = table.closest('.dialog')!.querySelectorAll('p');
+  expect(Array.from(notices).some(notice => notice.textContent?.includes('Prévia limitada'))).toBe(true);
   expect(formatter).toHaveBeenCalledTimes(1);
-});
+}, 60_000);

@@ -19,7 +19,7 @@ let wrapper: VueWrapper | undefined;
 beforeEach(() => { localStorage.clear(); setActivePinia(createPinia()); });
 afterEach(() => { wrapper?.unmount(); wrapper = undefined; vi.unstubAllGlobals(); });
 function render(disabled = false, workspaceId = 1) {
-  wrapper = mount(RepositoryCloneForm, { props: { workspaceId, disabled }, global: { plugins: [PrimeVue], stubs: {
+  wrapper = mount(RepositoryCloneForm, { props: { workspaceId, disabled }, global: { plugins: [PrimeVue], stubs: { ProfileScopePanel: true,
     Button: { props: ['label', 'disabled'], template: '<button :disabled="disabled">{{ label }}</button>' },
   } } });
   return wrapper;

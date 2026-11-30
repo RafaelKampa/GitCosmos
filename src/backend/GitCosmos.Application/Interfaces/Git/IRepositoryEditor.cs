@@ -4,7 +4,7 @@ namespace GitCosmos.Application.Interfaces.Git;
 
 public record RepositoryEditPlan(string Token, string Operation, IReadOnlyList<string> Paths, int FileCount,
     string Head, bool Amend, bool Published, string? PushDestination);
-public record RepositoryEditResult(string Operation, string Head, bool Committed, bool PushAttempted, bool PushSucceeded, string? Warning);
+public record RepositoryEditResult(string Operation, string Head, bool Committed, bool PushAttempted, bool PushSucceeded, string? Warning) { public bool AuthenticationRequired { get; init; } }
 
 public interface IRepositoryEditor
 {

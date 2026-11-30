@@ -5,6 +5,7 @@ import PrimeVue from 'primevue/config';
 import Dialog from 'primevue/dialog';
 import CatalogAddDialog from './CatalogAddDialog.vue';
 import FolderPathField from '../../../shared/components/folder-path-field/FolderPathField.vue';
+import RepositoryInitializeForm from '../../repositories/repository-initialize-form/RepositoryInitializeForm.vue';
 import RepositoryCloneForm from '../../workspaces/repository-clone-form/RepositoryCloneForm.vue';
 import { CatalogApiService } from '../../../core/catalog/catalog-api.service';
 import { ApiError } from '../../../core/api/api-error';
@@ -14,7 +15,7 @@ import type { CustomResponse } from '../../../shared/models/custom-response.mode
 let wrapper: VueWrapper | undefined;
 beforeEach(() => { localStorage.clear(); setActivePinia(createPinia()); }); afterEach(() => wrapper?.unmount());
 const response: CustomResponse<RepositoryImportResponse> = { success: true, result: { items: [{localPath:'C:/Repo',status:'added',message:'Added'}] }, errors: [], messages: ['Registered'] };
-function render() { wrapper = mount(CatalogAddDialog, { global: { plugins:[PrimeVue], stubs: { Dialog: { props:['visible','closable'], emits:['update:visible'], template:'<div><slot /></div>' }, Button: { props:['label','disabled'], template:'<button :disabled="disabled">{{ label }}</button>' }, RepositoryCloneForm: true } } }); return wrapper; }
+function render() { wrapper = mount(CatalogAddDialog, { global: { plugins:[PrimeVue], stubs: { RepositoryInitializeForm: true, Dialog: { props:['visible','closable'], emits:['update:visible'], template:'<div><slot /></div>' }, Button: { props:['label','disabled'], template:'<button :disabled="disabled">{{ label }}</button>' }, RepositoryCloneForm: true } } }); return wrapper; }
 it('registers a folder with outcome details and keeps the dialog open', async () => {
   const api = vi.spyOn(CatalogApiService.prototype,'addRepository').mockResolvedValue(response); const page=render();
   await page.get('input').setValue(' C:/Repo '); await page.get('form').trigger('submit'); await flushPromises();
@@ -37,7 +38,7 @@ it.each([true,false])('blocks duplicate requests and close and ignores late resp
   if(success)resolve(response);else reject(new Error('cancelled'));await flushPromises();expect(page.emitted('changed')).toBeUndefined();
 });
 it('uses clone mode without a workspace and reflects its busy state',async()=>{
-  const page=render();await page.get('.add-mode button:last-child').trigger('click');const clone=page.getComponent(RepositoryCloneForm);expect(clone.props('workspaceId')).toBe(0);
+  const page=render();await page.findAll('.add-mode button')[1]!.trigger('click');const clone=page.getComponent(RepositoryCloneForm);expect(clone.props('workspaceId')).toBe(0);
   clone.vm.$emit('busy',true);await flushPromises();expect(page.getComponent(Dialog).props('closable')).toBe(false);
   clone.vm.$emit('changed');expect(page.emitted('changed')).toHaveLength(1);clone.vm.$emit('busy',false);await flushPromises();await page.get('.add-mode button:first-child').trigger('click');expect(page.find('form').exists()).toBe(true);
 });
@@ -64,3 +65,5 @@ it('sends standalone registration with the current language through HTTP', async
     expect(page.emitted('changed')).toHaveLength(2);
   } finally { vi.unstubAllGlobals(); }
 });
+
+it('offers initialization without workspace and forwards busy and refresh events',async()=>{const page=render();await page.findAll('.add-mode button')[2]!.trigger('click');const form=page.getComponent(RepositoryInitializeForm);expect(form.props('workspaceId')).toBe(0);form.vm.$emit('busy',true);await flushPromises();expect(page.getComponent(Dialog).props('closable')).toBe(false);form.vm.$emit('changed');expect(page.emitted('changed')).toHaveLength(1);form.vm.$emit('busy',false);await flushPromises();await page.get('.add-mode button:first-child').trigger('click');expect(page.findComponent(RepositoryInitializeForm).exists()).toBe(false);});

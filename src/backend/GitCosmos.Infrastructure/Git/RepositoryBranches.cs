@@ -99,7 +99,7 @@ public class RepositoryBranches(IBoundedGitProcessRunner reader, IGitMutationRun
         }
         var index = await ReadGitAsync(path, ["ls-files", "--stage", "-z"], cancellationToken);
         var remotePlan = request.DeleteRemoteCounterpart ? await RemoteDeletionAsync(path, source, request, cancellationToken) : null;
-        var stateToken = JsonSerializer.Serialize(new { Path = path, Request = request, Snapshot = snapshot, Head = head, State = state, Index = index, Remote = remotePlan?.Token });
+        var stateToken = JsonSerializer.Serialize(new { Profile = GitCosmos.Application.Common.Profiles.GitProfileExecution.Fingerprint,  Path = path, Request = request, Snapshot = snapshot, Head = head, State = state, Index = index, Remote = remotePlan?.Token });
         var token = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(stateToken)));
         return new(token, request.Operation, request.Name, request.NewName, source.Sha);
     }

@@ -22,7 +22,7 @@ const destination = ref(props.operation === 'commitReset' ? 'mixed' : props.cont
 const url = ref('');
 const commitChanges = ref(true); const appendOrigin = ref(false); const fetchNested = ref(false); const publishTag = ref(false);
 const cherryStatus = ref<boolean | null>(null); const previewLoading = ref(false); let previewController: AbortController | undefined;
-const singleForm = computed(() => ['stashApply', 'stashRename', 'stashDelete', 'create', 'commitCreate', 'rename', 'delete', 'deleteRemote', 'worktree', 'tag', 'commitTag', 'setUpstream', 'unsetUpstream', 'rebase', 'interactiveRebase', 'commitCheckout', 'commitCherryPick', 'commitRevert', 'commitReset', 'commitRebase', 'commitInteractiveRebase', 'commitReword', 'commitEdit', 'commitSquash', 'commitFixup', 'commitDrop', 'addSubmodule'].includes(props.operation));
+const singleForm = computed(() => ['remoteDelete', 'stashApply', 'stashRename', 'stashDelete', 'create', 'commitCreate', 'rename', 'delete', 'deleteRemote', 'worktree', 'tag', 'commitTag', 'setUpstream', 'unsetUpstream', 'rebase', 'interactiveRebase', 'commitCheckout', 'commitCherryPick', 'commitRevert', 'commitReset', 'commitRebase', 'commitInteractiveRebase', 'commitReword', 'commitEdit', 'commitSquash', 'commitFixup', 'commitDrop', 'addSubmodule'].includes(props.operation));
 const tagForm = computed(() => props.operation === 'tag' || props.operation === 'commitTag');
 const busy = ref(false); const error = ref(''); const plan = ref<RepositoryBranchPlan | null>(null); const steps = ref<RebaseStep[]>([]);
 const needsName = computed(() => ['create', 'rename', 'tag', 'checkoutRemote', 'commitCreate', 'commitTag'].includes(props.operation) || props.operation === 'worktree');
@@ -106,6 +106,7 @@ watch(destination, () => { if (props.operation === 'commitCherryPick' && !busy.v
   <Dialog v-else-if="!direct || error" visible modal :closable="!busy" :close-on-escape="!busy" :dismissable-mask="false" :header="tagForm ? i18n.t('tagCreate') : i18n.t(branchActionLabels[operation])" :style="{ width: interactive ? 'min(70rem, 96vw)' : 'min(40rem, 96vw)' }" class="workspace-action-dialog" @update:visible="close">
     <p v-if="!tagForm && operation !== 'commitCherryPick' && !['fetch', 'continue', 'abort', 'addRemote', 'addSubmodule', 'updateSubmodules'].includes(operation)"><strong>{{ i18n.t('gitBranch') }}:</strong> {{ branch.name }}</p>
     <p v-if="!singleForm && (plan ? plan.currentBranch : resources.currentBranch)">{{ i18n.t('branchCurrentTarget') }}: <strong>{{ plan ? plan.currentBranch : resources.currentBranch }}</strong></p>
+    <p v-if="operation === 'remoteDelete'">{{ i18n.t('remoteDeleteHelp') }}</p>
     <p v-if="error" role="alert">{{ error }}</p>
     <form v-if="!plan || singleForm" class="branch-action-form" @submit.prevent="prepare">
       <OperationIdentity :description="i18n.t(tagForm ? 'tagCreateDescription' : operation === 'addSubmodule' ? 'submoduleCreateDescription' : operation === 'create' || operation === 'commitCreate' ? 'actionBranchFolders' : interactive || operation === 'rebase' || operation === 'commitRebase' ? 'actionRebaseDescription' : 'actionDescription')" />

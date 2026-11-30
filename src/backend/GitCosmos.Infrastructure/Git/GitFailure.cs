@@ -16,6 +16,6 @@ public static class GitFailure
             : message.Contains("hook declined") || message.Contains("pre-push hook") ? "git.hook"
             : message.Contains("failed to connect") || message.Contains("unable to access") || message.Contains("connection refused") || message.Contains("timed out") ? "git.connection"
             : "branch.operation_failed";
-        return new(LocalizedText.Get(key));
+        return new(LocalizedText.Get(key), key=="git.authentication"?"git_authentication":"operation_failed", key=="git.authentication"?403:500);
     }
 }

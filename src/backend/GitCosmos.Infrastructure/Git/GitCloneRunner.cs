@@ -11,7 +11,9 @@ public class GitCloneRunner : IGitCloneRunner
         await _slots.WaitAsync(cancellationToken);
         try
         {
-            return await _runner.RunAsync(Path.GetDirectoryName(destinationPath)!, ["clone", "--", remoteUrl, destinationPath], cancellationToken);
+            var result=await _runner.RunLimitedAsync(Path.GetDirectoryName(destinationPath)!, ["clone", "--", remoteUrl, destinationPath], 200_000, cancellationToken);
+            if(result.ExitCode!=0)throw GitFailure.From(result);
+            return new(result.ExitCode,result.Output);
         }
         finally { _slots.Release(); }
     }

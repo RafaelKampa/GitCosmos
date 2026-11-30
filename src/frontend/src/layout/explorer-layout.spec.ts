@@ -28,7 +28,7 @@ it('does not fabricate operation results and can close the route-independent dra
   const preferences=useExplorerPreferences();wrapper=mount(OperationsDrawer);expect(wrapper.find('section').exists()).toBe(false);preferences.operationsOpen=true;await flushPromises();expect(wrapper.text()).toContain('Nenhuma operação em lote');await wrapper.get('button').trigger('click');expect(preferences.operationsOpen).toBe(false);
 });
 it('offers actual theme, language, width and connection settings',async()=>{
-  wrapper=mount(SettingsPage,{global:{stubs:links}});await wrapper.get('input[type="range"]').setValue('320');expect(useExplorerPreferences().sidebarWidth).toBe(320);expect(wrapper.get('a').attributes('href')).toBe('/connection');
+  wrapper=mount(SettingsPage,{global:{stubs:{...links,ProfileSettings:true}}});await wrapper.get('input[type="range"]').setValue('320');expect(useExplorerPreferences().sidebarWidth).toBe(320);expect(wrapper.get('a').attributes('href')).toBe('/connection');
 });
 it('resolves breadcrumbs from actual catalog data and preserves shell state across routes',async()=>{
   const index={workspaces:[{id:1,name:'Team'}],repositories:[{id:2,name:'Repo',localPath:'C:/repo',workspaceIds:[1],state:'unknown' as const,status:null,error:null}]};

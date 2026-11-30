@@ -17,6 +17,147 @@ namespace GitCosmos.Infrastructure.Migrations.Ef
 #pragma warning disable 612, 618
             modelBuilder.HasAnnotation("ProductVersion", "10.0.8");
 
+            modelBuilder.Entity("GitCosmos.Domain.Entities.GitProfile", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("Active")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("active");
+
+                    b.Property<string>("Authentication")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("authentication");
+
+                    b.Property<string>("AuthorEmail")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("author_email");
+
+                    b.Property<string>("AuthorName")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("author_name");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<string>("Host")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("host");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("name");
+
+                    b.Property<string>("NameKey")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("name_key");
+
+                    b.Property<string>("Revision")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("revision");
+
+                    b.Property<string>("SshKeyPath")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("ssh_key_path");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("Username")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("username");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NameKey")
+                        .IsUnique()
+                        .HasFilter("active = 1");
+
+                    b.ToTable("git_profiles", (string)null);
+                });
+
+            modelBuilder.Entity("GitCosmos.Domain.Entities.GitProfileBinding", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("Active")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("active");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<int?>("GitProfileId")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("git_profile_id");
+
+                    b.Property<int?>("GitRepositoryId")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("git_repository_id");
+
+                    b.Property<string>("Mode")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("mode");
+
+                    b.Property<string>("Revision")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("revision");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("updated_at");
+
+                    b.Property<int?>("WorkspaceId")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("workspace_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GitProfileId");
+
+                    b.HasIndex("GitRepositoryId")
+                        .IsUnique();
+
+                    b.HasIndex("WorkspaceId")
+                        .IsUnique();
+
+                    b.ToTable("git_profile_bindings", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_profile_scope", "(workspace_id IS NULL) != (git_repository_id IS NULL)");
+                        });
+                });
+
             modelBuilder.Entity("GitCosmos.Domain.Entities.GitRepository", b =>
                 {
                     b.Property<int>("Id")
@@ -126,6 +267,24 @@ namespace GitCosmos.Infrastructure.Migrations.Ef
                     b.HasIndex("GitRepositoryId");
 
                     b.ToTable("workspace_repositories", (string)null);
+                });
+
+            modelBuilder.Entity("GitCosmos.Domain.Entities.GitProfileBinding", b =>
+                {
+                    b.HasOne("GitCosmos.Domain.Entities.GitProfile", null)
+                        .WithMany()
+                        .HasForeignKey("GitProfileId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("GitCosmos.Domain.Entities.GitRepository", null)
+                        .WithMany()
+                        .HasForeignKey("GitRepositoryId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("GitCosmos.Domain.Entities.Workspace", null)
+                        .WithMany()
+                        .HasForeignKey("WorkspaceId")
+                        .OnDelete(DeleteBehavior.Cascade);
                 });
 
             modelBuilder.Entity("GitCosmos.Domain.Entities.WorkspaceRepository", b =>

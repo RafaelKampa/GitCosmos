@@ -1,20 +1,21 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, useId, watch } from 'vue';
+import ProfileScopePanel from '../../profiles/profile-scope-panel/ProfileScopePanel.vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import Dialog from 'primevue/dialog';
 import OperationIdentity from '../../../shared/components/operation-identity/OperationIdentity.vue';
 import { RepositoryBranchApiService } from '../../../core/repositories/repository-branch-api.service';
-import type { RemoteAccountOption, RepositoryBranchRequest } from '../../../core/repositories/models/repository-branch.model';
+import type { RepositoryBranchRequest } from '../../../core/repositories/models/repository-branch.model';
 import { useLanguageStore } from '../../../core/i18n/language.store';
 import { ApiError } from '../../../core/api/api-error';
-const props = withDefaults(defineProps<{ repositoryId: number; workspaceId: number; remote: string; accounts?: readonly RemoteAccountOption[] }>(), { accounts: () => [] });
+const props = defineProps<{ repositoryId: number; workspaceId: number; remote: string }>();
 const emit = defineEmits<{ close: []; changed: [message: string]; uncertain: []; busy: [value: boolean] }>();
 const i18n = useLanguageStore(); const api = new RepositoryBranchApiService(() => i18n.language, i18n.t);
-const helpId = useId(); const name = ref(props.remote); const url = ref(''); const originalUrl = ref(''); const accountId = ref('');
+const name = ref(props.remote); const url = ref(''); const originalUrl = ref('');
 const loading = ref(false); const busy = ref(false); const error = ref(''); const connection = ref(''); let controller: AbortController | undefined;
 const active = computed(() => busy.value || loading.value); watch(active, value => emit('busy', value));
-const changed = computed(() => name.value.trim() !== props.remote || url.value.trim() !== originalUrl.value || !!accountId.value);
+const changed = computed(() => name.value.trim() !== props.remote || url.value.trim() !== originalUrl.value);
 function failure(cause: unknown) { return cause instanceof ApiError ? cause.message : i18n.t('remoteError'); }
-function request(operation: RepositoryBranchRequest['operation']): RepositoryBranchRequest { return { repositoryId: props.repositoryId, workspaceId: props.workspaceId, operation, name: props.remote, newName: name.value.trim(), url: url.value.trim(), accountId: accountId.value }; }
+function request(operation: RepositoryBranchRequest['operation']): RepositoryBranchRequest { return { repositoryId: props.repositoryId, workspaceId: props.workspaceId, operation, name: props.remote, newName: name.value.trim(), url: url.value.trim(), accountId: '' }; }
 async function load() {
  controller?.abort(); const signal = (controller = new AbortController()).signal; loading.value = true; error.value = '';
  try { const response = await api.prepare({ repositoryId: props.repositoryId, workspaceId: props.workspaceId, operation: 'remoteDetails', name: props.remote, newName: '' }, signal); if (!signal.aborted) { if (!response.result?.url) throw new Error(); url.value = originalUrl.value = response.result.url; } }
@@ -31,12 +32,12 @@ async function run(test: boolean) {
  finally { if(!signal.aborted) busy.value = false; }
 }
 function close(){if(!active.value) emit('close');}
-watch([url,accountId],()=>{connection.value='';});onMounted(load);onUnmounted(()=>controller?.abort());
+watch(url,()=>{connection.value='';});onMounted(load);onUnmounted(()=>controller?.abort());
 </script>
 <template><Dialog visible modal :header="i18n.t('remoteEdit')" class="workspace-action-dialog remote-edit-dialog" :style="{width:'min(42rem, 96vw)'}" :closable="!active" :close-on-escape="!active" @update:visible="close">
 <OperationIdentity :description="i18n.t('remoteEditDescription')" /><p v-if="loading" role="status">{{ i18n.t('branchLoading') }}</p>
 <form class="remote-edit-form" @submit.prevent="run(false)"><label>{{ i18n.t('branchRemote') }}<input v-model="name" class="remote-edit-name" maxlength="255" required :disabled="active" /></label><label>{{ i18n.t('remoteRepositoryUrl') }}<input v-model="url" class="remote-edit-url" maxlength="3000" required :disabled="active || !originalUrl" /></label>
-<small>{{ i18n.t('remoteUrlHint') }}</small><label>{{ i18n.t('remoteAccount') }}<select v-model="accountId" class="remote-edit-account" :disabled="active || !accounts.length" :aria-describedby="helpId"><option value="">{{ i18n.t('remoteMachineAccount') }}</option><option v-for="account in accounts" :key="account.id" :value="account.id">{{ account.label }}</option></select></label><small :id="helpId">{{ i18n.t('remoteAccountsPending') }}</small>
+<small>{{ i18n.t('remoteUrlHint') }}</small><ProfileScopePanel :repository-id="repositoryId" :workspace-id="workspaceId" :disabled="active" @changed="connection = ''" />
 <button class="remote-test" type="button" :disabled="active || !url.trim() || !originalUrl" @click="run(true)">{{ i18n.t('remoteTest') }}</button><p v-if="connection" role="status" class="remote-connection-ok">{{ connection }}</p><p v-if="error" role="alert">{{ error }}</p><button v-if="error && !originalUrl" type="button" @click="load">{{ i18n.t('diffRetry') }}</button>
 <div class="remote-edit-controls"><button class="remote-edit-submit" type="submit" :disabled="active || !changed || !name.trim() || !url.trim() || !originalUrl">{{ i18n.t('remoteSave') }}</button><button type="button" :disabled="active" @click="close">{{ i18n.t('editCancel') }}</button></div></form>
 </Dialog></template>

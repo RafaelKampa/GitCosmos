@@ -115,7 +115,7 @@ public class RepositoryGroupOperations(IBoundedGitProcessRunner reader, IGitMuta
             }
         }
         var moduleText = File.Exists(Path.Combine(root, ".gitmodules")) ? await File.ReadAllTextAsync(Path.Combine(root, ".gitmodules"), token) : "";
-        var fingerprint = JsonSerializer.Serialize(new { Root = root, Request = request, State = state, Config = config, Index = index, Modules = moduleText, ModuleStates = moduleStates });
+        var fingerprint = JsonSerializer.Serialize(new { Profile = GitCosmos.Application.Common.Profiles.GitProfileExecution.Fingerprint,  Root = root, Request = request, State = state, Config = config, Index = index, Modules = moduleText, ModuleStates = moduleStates });
         return new(Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(fingerprint))), request.Operation, request.Name, "", "")
         { Target = request.Operation == "addRemote" ? request.Name : request.Operation == "addSubmodule" ? request.Destination : string.Join(", ", modules.Select(item => item.Path)) };
     }

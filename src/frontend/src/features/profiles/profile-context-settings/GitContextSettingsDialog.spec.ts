@@ -1,0 +1,66 @@
+import { flushPromises, mount } from '@vue/test-utils';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { createPinia, setActivePinia } from 'pinia';
+import PrimeVue from 'primevue/config';
+import Dialog from 'primevue/dialog';
+import GitContextSettingsDialog from './GitContextSettingsDialog.vue';
+import ProfileScopePanel from '../profile-scope-panel/ProfileScopePanel.vue';
+
+vi.mock('primevue/dialog', () => ({ default: {
+  name: 'Dialog', props: ['visible', 'header', 'closable'], emits: ['update:visible'],
+  template: '<div v-if="visible" v-bind="$attrs" role="dialog" :aria-label="header"><slot /><slot name="footer" /><button v-if="closable" class="request-close" @click="$emit(\'update:visible\', false)">close</button></div>',
+} }));
+
+describe('Git context settings dialog', () => {
+  beforeEach(() => setActivePinia(createPinia()));
+  function render(kind: 'repository' | 'workspace', repositoryId = 0, workspaceId = 0, attachTo?: HTMLElement) {
+    return mount(GitContextSettingsDialog, { attachTo, props: { visible: true, kind, repositoryId, workspaceId, contextName: 'GitCosmos' }, global: { plugins: [PrimeVue], stubs: { ProfileScopePanel: true } } });
+  }
+
+  it.each([
+    ['repository', 8, 3, 'Configurações do repositório'],
+    ['workspace', 0, 3, 'Configurações do workspace'],
+  ] as const)('shows the profile settings card for %s scope', (kind, repositoryId, workspaceId, header) => {
+    const page = render(kind, repositoryId, workspaceId);
+    expect(page.get('[role="dialog"]').attributes('aria-label')).toBe(header);
+    expect(page.get('.settings-section-card h2').text()).toBe('Perfil Git');
+    expect(page.get('.settings-help').attributes('aria-label')).toBe('Ajuda sobre perfis Git');
+    expect(page.getComponent(ProfileScopePanel).props()).toMatchObject({ repositoryId, workspaceId });
+  });
+
+  it('closes on dialog request and keeps settings changes in the dialog', async () => {
+    const page = render('workspace', 0, 3);
+    page.getComponent(ProfileScopePanel).vm.$emit('changed');
+    expect(page.emitted('changed')).toHaveLength(1);
+    await page.get('.request-close').trigger('click');
+    expect(page.emitted('close')).toHaveLength(1);
+  });
+
+  it('opens a separate help dialog with the profile explanation and only a close action', async () => {
+    const page = render('repository', 8, 3, document.body);
+    try {
+      await page.get('.settings-help').trigger('click');
+      await flushPromises();
+      expect(page.get('.settings-help').attributes('aria-expanded')).toBe('true');
+      const copy = document.body.querySelector<HTMLElement>('.profile-help-copy');
+      expect(copy).not.toBeNull();
+      expect(copy?.textContent).toContain('Perfil A');
+      const helpDialog = page.findAllComponents(Dialog).find(dialog => dialog.props('header') === 'Sobre os perfis Git');
+      expect(helpDialog?.props('closable')).toBe(false);
+      helpDialog?.vm.$emit('update:visible', false);
+      await flushPromises();
+      expect(page.get('.settings-help').attributes('aria-expanded')).toBe('false');
+      await page.get('.settings-help').trigger('click');
+      await flushPromises();
+      const close = document.body.querySelector<HTMLButtonElement>('.profile-help-close');
+      expect(close?.textContent).toBe('Fechar');
+      close?.click();
+      await flushPromises();
+      expect(page.get('.settings-help').attributes('aria-expanded')).toBe('false');
+      expect(document.body.querySelector('.profile-help-copy')).toBeNull();
+      expect(document.body.querySelector('.profile-help-close')).toBeNull();
+    } finally {
+      page.unmount();
+    }
+  });
+});

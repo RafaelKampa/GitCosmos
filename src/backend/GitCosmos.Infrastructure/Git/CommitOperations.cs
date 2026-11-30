@@ -99,7 +99,7 @@ public class CommitOperations(IBoundedGitProcessRunner reader, IGitMutationRunne
             if (request.Operation == "commitReword" && string.IsNullOrWhiteSpace(request.Message)) throw Invalid();
         }
         var refs = await Read(root, ["for-each-ref", "--format=%(refname)%00%(objectname)"], token); var index = await Read(root, ["ls-files", "--stage", "-z"], token); var stashes = await Stashes(root, token);
-        string Fingerprint(RepositoryBranchRequest value) => JsonSerializer.Serialize(new { Root = root, Request = value, context, State = state, Refs = refs, Index = index, Stashes = stashes, Target = target, Commits = commits });
+        string Fingerprint(RepositoryBranchRequest value) => JsonSerializer.Serialize(new { Profile = GitCosmos.Application.Common.Profiles.GitProfileExecution.Fingerprint,  Root = root, Request = value, context, State = state, Refs = refs, Index = index, Stashes = stashes, Target = target, Commits = commits });
         var fingerprint = Fingerprint(request) + publishHash;
         return new(Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(fingerprint))), request.Operation, request.Name, request.NewName, context.Sha)
         { CurrentBranch = context.CurrentBranch, Head = context.Head, Target = target, StateToken = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Fingerprint(request with { Steps = null, UpdateRefs = false, BackupBranch = false })))), RewritesHistory = rewrites, Commits = commits, CanMerge = canApply, PublishTargetHash = publishHash, Published = rewrites && (await Read(root, ["for-each-ref", "--contains=" + context.Head, "--format=%(refname)", "refs/remotes/"], token)).Trim().Length > 0 };

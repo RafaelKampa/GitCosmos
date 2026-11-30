@@ -4,10 +4,15 @@ import type { FileDiff } from '../../../core/repositories/models/repository-chan
 import type { DiffTextContext } from '../../../core/repositories/models/local-files.model';
 import { useLanguageStore } from '../../../core/i18n/language.store';
 import { selectableRows } from './line-selection';
+import { highlightCodeLines } from './syntax-highlight';
 const props = defineProps<{ diff: FileDiff; selectable?: boolean; selected?: readonly number[]; disabled?: boolean }>();
 const emit = defineEmits<{ selection: [ids: number[]]; action: [operation: 'move' | 'discard', ids: number[]]; context: [value: DiffTextContext] }>();
 const i18n = useLanguageStore(); const root = ref<HTMLElement>(); const hovered = ref<number | null>(null); const top = ref(0); const nativeSelection = ref(false);
-const rows = computed(() => selectableRows(props.diff.patch).filter(row => row.type === 'addition' || row.type === 'deletion' || row.type === 'context'));
+const rows = computed(() => {
+  const source = selectableRows(props.diff.patch).filter(row => row.type === 'addition' || row.type === 'deletion' || row.type === 'context');
+  const highlighted = highlightCodeLines(source.map(line => line.text.slice(1)), props.diff.path);
+  return source.map((line, index) => ({ ...line, tokens: highlighted[index]! }));
+});
 const groups = computed(() => [...new Set(rows.value.map(row => row.hunk))].map(id => ({ id, rows: rows.value.filter(row => row.hunk === id), ids: rows.value.filter(row => row.hunk === id && row.selectable).map(row => row.id) })));
 const messages = { binary: 'diffBinary', tooLarge: 'diffTooLarge', submodule: 'diffSubmodule', conflict: 'diffConflict', empty: 'diffEmpty' } as const;
 function selectedRange() {
@@ -50,7 +55,7 @@ onUnmounted(() => document.removeEventListener('selectionchange', selectionChang
         <button v-if="diff.area === 'working'" class="hunk-discard" :disabled="disabled" @click="action('discard', group.ids)">{{ i18n.t('localDiscard') }}</button>
       </div>
       <div v-for="line in group.rows" :key="line.id" class="diff-line" :class="[line.type, { 'line-selected': selected?.includes(line.id) }]" @mouseenter="hover(group.id, $event)">
-        <span class="line-number" aria-hidden="true">{{ line.oldLine }}</span><span class="line-number" aria-hidden="true">{{ line.newLine }}</span><code :data-line-id="line.id">{{ line.text }}</code>
+        <span class="line-number" aria-hidden="true">{{ line.oldLine }}</span><span class="line-number" aria-hidden="true">{{ line.newLine }}</span><code :data-line-id="line.id"><span v-for="(token, tokenIndex) in line.tokens" :key="tokenIndex" :class="`syntax-${token.kind}`">{{ token.text }}</span></code>
       </div>
     </div>
   </div>
@@ -61,11 +66,19 @@ onUnmounted(() => document.removeEventListener('selectionchange', selectionChang
 .diff-viewer:focus-visible, .diff-hunk:focus-visible { outline: 2px solid var(--gc-violet); outline-offset: -2px; }
 .diff-hunk { position: relative; min-width: 100%; }
 .diff-line { display: flex; min-width: max-content; white-space: pre; font-family: monospace; }
-.diff-line code { padding-inline: .75rem; }
+.diff-line code { padding-inline: .75rem; color: var(--gc-text); }
 .diff-line code::selection { background: var(--gc-selection-bg); color: var(--gc-text); }
 .line-number { width: 3.5rem; flex-shrink: 0; text-align: right; padding-inline: .5rem; color: var(--gc-text-muted); user-select: none; border-right: 1px solid var(--gc-divider); }
-.addition { background: var(--gc-success-bg); color: var(--gc-success); }
-.deletion { background: var(--gc-danger-bg); color: var(--gc-danger); }
+.addition { background: var(--gc-success-bg); color: var(--gc-text); }
+.deletion { background: var(--gc-danger-bg); color: var(--gc-text); }
+.syntax-keyword { color: var(--gc-code-keyword); }
+.syntax-type { color: var(--gc-code-type); }
+.syntax-string { color: var(--gc-code-string); }
+.syntax-comment { color: var(--gc-code-comment); font-style: italic; }
+.syntax-number { color: var(--gc-code-number); }
+.syntax-function { color: var(--gc-code-function); }
+.syntax-tag { color: var(--gc-code-type); }
+.syntax-attribute { color: var(--gc-code-keyword); }
 .line-selected { box-shadow: inset 3px 0 var(--gc-violet); }
 .hunk-actions { position: absolute; right: .5rem; z-index: 2; display: flex; gap: .25rem; background: var(--gc-surface-raised); border: 1px solid var(--gc-border); border-radius: .3rem; padding: .15rem; }
 .hunk-actions button { background: var(--gc-surface); border: 1px solid var(--gc-border); color: var(--gc-text); border-radius: .2rem; padding: .25rem .5rem; font: inherit; }

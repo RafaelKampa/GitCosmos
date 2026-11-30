@@ -9,8 +9,36 @@ public class GitCosmosDbContext(DbContextOptions<GitCosmosDbContext> options) : 
     public DbSet<GitRepository> GitRepositories => Set<GitRepository>();
     public DbSet<Domain.Entities.WorkspaceRepository> WorkspaceRepositories => Set<Domain.Entities.WorkspaceRepository>();
 
+    public DbSet<GitProfile> GitProfiles => Set<GitProfile>();
+    public DbSet<GitProfileBinding> GitProfileBindings => Set<GitProfileBinding>();
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        modelBuilder.Entity<GitProfile>(entity =>
+        {
+            entity.ToTable("git_profiles");
+            entity.Property(x=>x.Name).HasColumnName("name");
+            entity.Property(x=>x.NameKey).HasColumnName("name_key");
+            entity.Property(x=>x.AuthorName).HasColumnName("author_name");
+            entity.Property(x=>x.AuthorEmail).HasColumnName("author_email");
+            entity.Property(x=>x.Authentication).HasColumnName("authentication");
+            entity.Property(x=>x.Host).HasColumnName("host");
+            entity.Property(x=>x.Username).HasColumnName("username");
+            entity.Property(x=>x.SshKeyPath).HasColumnName("ssh_key_path");
+            entity.Property(x=>x.Revision).HasColumnName("revision"); entity.Property(x=>x.Name).HasMaxLength(100); entity.Property(x=>x.NameKey).HasMaxLength(100);
+            entity.Property(x=>x.Revision).IsConcurrencyToken(); entity.HasIndex(x=>x.NameKey).IsUnique().HasFilter("active = 1");
+        });
+        modelBuilder.Entity<GitProfileBinding>(entity =>
+        {
+            entity.ToTable("git_profile_bindings", table=>table.HasCheckConstraint("CK_profile_scope", "(workspace_id IS NULL) != (git_repository_id IS NULL)"));
+            entity.Property(x=>x.WorkspaceId).HasColumnName("workspace_id"); entity.Property(x=>x.GitRepositoryId).HasColumnName("git_repository_id");
+            entity.Property(x=>x.GitProfileId).HasColumnName("git_profile_id");
+            entity.Property(x=>x.Mode).HasColumnName("mode");
+            entity.Property(x=>x.Revision).HasColumnName("revision");
+            entity.HasIndex(x=>x.WorkspaceId).IsUnique(); entity.HasIndex(x=>x.GitRepositoryId).IsUnique();
+            entity.HasOne<Workspace>().WithMany().HasForeignKey(x=>x.WorkspaceId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<GitRepository>().WithMany().HasForeignKey(x=>x.GitRepositoryId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<GitProfile>().WithMany().HasForeignKey(x=>x.GitProfileId).OnDelete(DeleteBehavior.Restrict);
+        });
         modelBuilder.Entity<Workspace>(entity =>
         {
             entity.ToTable("workspaces");

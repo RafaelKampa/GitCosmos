@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ProfileScopePanel from '../../profiles/profile-scope-panel/ProfileScopePanel.vue';
 import { computed, onUnmounted, ref, watch } from 'vue';
 import InputText from 'primevue/inputtext';
 import Button from 'primevue/button';
@@ -64,6 +65,7 @@ onUnmounted(() => { disposed = true; previewRequest?.abort(); cloneRequest?.abor
 </script>
 
 <template>
+  <ProfileScopePanel :disabled="busy || disabled" :workspace-id="workspaceId" />
   <div class="repository-clone-form">
     <form @submit.prevent="review">
       <label for="clone-repository-url">{{ i18n.t('cloneUrl') }}</label>

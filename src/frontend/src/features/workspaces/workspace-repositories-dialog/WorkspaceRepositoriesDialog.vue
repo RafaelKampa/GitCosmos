@@ -2,6 +2,7 @@
 import { onMounted, onUnmounted, ref, watch } from 'vue';
 import Dialog from 'primevue/dialog';
 import FolderPathField from '../../../shared/components/folder-path-field/FolderPathField.vue';
+import RepositoryInitializeForm from '../../repositories/repository-initialize-form/RepositoryInitializeForm.vue';
 import RepositoryCloneForm from '../repository-clone-form/RepositoryCloneForm.vue';
 import Button from 'primevue/button';
 import { useLanguageStore } from '../../../core/i18n/language.store';
@@ -24,7 +25,7 @@ const loading = ref(true);
 const loaded = ref(false);
 const saving = ref(false);
 const selecting = ref(false);
-const mode = ref<'local' | 'clone'>('local');
+const mode = ref<'local' | 'clone' | 'init'>('local');
 const cloneBusy = ref(false);
 const error = ref('');
 const message = ref('');
@@ -94,7 +95,7 @@ function remove(repositoryId: number) {
 }
 function close() { if (!saving.value && !selecting.value && !cloneBusy.value) emit('close'); }
 function cloned() { emit('changed'); void load(); }
-function setMode(value: 'local' | 'clone') { error.value = ''; message.value = ''; importResult.value = null; mode.value = value; }
+function setMode(value: 'local' | 'clone' | 'init') { error.value = ''; message.value = ''; importResult.value = null; mode.value = value; }
 function cancelRemoval() { if (!saving.value) pendingRemoval.value = null; }
 
 onMounted(load);
@@ -110,12 +111,14 @@ onUnmounted(() => { listRequest?.abort(); saveRequest?.abort(); });
       <div class="repository-add-options" role="group" :aria-label="i18n.t('repositoryAddOptions')">
         <button type="button" :aria-pressed="mode === 'local'" :disabled="saving || selecting || cloneBusy || pendingRemoval !== null" @click="setMode('local')">{{ i18n.t('addLocalRepository') }}</button>
         <button type="button" :aria-pressed="mode === 'clone'" :disabled="saving || selecting || cloneBusy || pendingRemoval !== null" @click="setMode('clone')">{{ i18n.t('cloneRepository') }}</button>
+<button type="button" :disabled="saving || selecting || cloneBusy || pendingRemoval !== null" :aria-pressed="mode === 'init'" @click="setMode('init')">{{ i18n.t('initializeRepository') }}</button>
       </div>
       <form v-if="mode === 'local'" class="repository-path-form" @submit.prevent="add">
         <FolderPathField id="repository-path" v-model="path" :label="i18n.t('repositoryPath')" :help="i18n.t('importHelp')"
           :disabled="loading || saving || pendingRemoval !== null" @busy="selecting = $event" @error="error = $event" />
         <Button type="submit" :label="i18n.t('addRepository')" :disabled="loading || saving || selecting || pendingRemoval !== null" />
       </form>
+      <RepositoryInitializeForm v-else-if="mode === 'init'" :workspace-id="workspace.id" :disabled="loading || saving || pendingRemoval !== null" @busy="cloneBusy = $event" @changed="cloned" />
       <RepositoryCloneForm v-else :workspace-id="workspace.id" :disabled="loading || saving || pendingRemoval !== null" @busy="cloneBusy = $event" @changed="cloned" />
       <p v-if="message" role="status">{{ message }}</p>
       <section v-if="importResult" class="repository-import-results" :aria-label="i18n.t('importResults')">

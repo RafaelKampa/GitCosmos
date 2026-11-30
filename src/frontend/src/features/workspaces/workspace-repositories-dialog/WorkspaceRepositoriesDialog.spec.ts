@@ -6,6 +6,7 @@ import Dialog from 'primevue/dialog';
 import Button from 'primevue/button';
 import WorkspaceRepositoriesDialog from './WorkspaceRepositoriesDialog.vue';
 import FolderPathField from '../../../shared/components/folder-path-field/FolderPathField.vue';
+import RepositoryInitializeForm from '../../repositories/repository-initialize-form/RepositoryInitializeForm.vue';
 import RepositoryCloneForm from '../repository-clone-form/RepositoryCloneForm.vue';
 import { WorkspaceRepositoryApiService } from '../../../core/workspaces/workspace-repository-api.service';
 import { useLanguageStore } from '../../../core/i18n/language.store';
@@ -38,7 +39,7 @@ describe('workspace repositories', () => {
   beforeEach(() => { localStorage.clear(); setActivePinia(createPinia()); });
   afterEach(() => { wrapper?.unmount(); wrapper = undefined; vi.unstubAllGlobals(); });
   function render() {
-    wrapper = mount(WorkspaceRepositoriesDialog, { props: { workspace }, global: { plugins: [PrimeVue], stubs: {
+    wrapper = mount(WorkspaceRepositoriesDialog, { props: { workspace }, global: { plugins: [PrimeVue], stubs: { RepositoryInitializeForm: true,
       Dialog: dialogStub,
       Button: { props: ['label', 'disabled'], template: '<button :disabled="disabled">{{ label }}</button>' },
     } } });
@@ -269,7 +270,7 @@ describe('workspace repositories', () => {
     await page.get('#repository-path').setValue('C:/Repos');
     await page.get('form').trigger('submit'); await flushPromises();
     expect(page.get('.repository-import-results').text()).toContain('Nenhuma subpasta foi encontrada');
-    await page.get('.repository-add-options button:last-child').trigger('click');
+    await page.findAll('.repository-add-options button')[1]!.trigger('click');
     expect(page.find('.repository-import-results').exists()).toBe(false);
   });
 
@@ -306,7 +307,7 @@ describe('workspace repositories', () => {
     const list = vi.spyOn(WorkspaceRepositoryApiService.prototype, 'getRepositories').mockResolvedValue(empty);
     const page = render(); await flushPromises();
     expect(page.get('.repository-add-options button:first-child').text()).toBe('Adicionar repositório local');
-    await page.get('.repository-add-options button:last-child').trigger('click');
+    await page.findAll('.repository-add-options button').find(button => button.text() === useLanguageStore().t('cloneRepository'))!.trigger('click');
     const form = page.getComponent(RepositoryCloneForm);
     expect(form.props('workspaceId')).toBe(3);
     form.vm.$emit('busy', true); await flushPromises();
@@ -321,4 +322,5 @@ describe('workspace repositories', () => {
     expect(page.find('#repository-path').exists()).toBe(true);
   });
 
+it('initializes inside the selected workspace and refreshes its list after registration',async()=>{const list=vi.spyOn(WorkspaceRepositoryApiService.prototype,'getRepositories').mockResolvedValue(empty);const page=render();await flushPromises();await page.findAll('.repository-add-options button')[2]!.trigger('click');const form=page.getComponent(RepositoryInitializeForm);expect(form.props('workspaceId')).toBe(3);form.vm.$emit('busy',true);await flushPromises();expect(page.getComponent(Dialog).props('closable')).toBe(false);form.vm.$emit('busy',false);form.vm.$emit('changed');await flushPromises();expect(list).toHaveBeenCalledTimes(2);expect(page.emitted('changed')).toHaveLength(1);});
 });

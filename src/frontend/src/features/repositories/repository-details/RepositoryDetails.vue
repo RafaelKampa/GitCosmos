@@ -22,6 +22,8 @@ import { usePanelLayout } from '../../../core/preferences/panel-layout.store';
 import type { MoveFilesRequest, RepositoryEditResult } from '../../../core/repositories/models/repository-edit.model';
 import { useExplorerAppearance } from '../../../core/preferences/explorer-appearance.store';
 import { sameSnapshot } from '../../../shared/utils/same-snapshot';
+import GitContextSettingsDialog from '../../profiles/profile-context-settings/GitContextSettingsDialog.vue';
+import settingsIcon from '../../../shared/assets/icons/actions/git-settings-cosmic-violet.svg';
 
 const props = defineProps<{ workspaceId: number; repositoryId: number }>();
 const appearance = useExplorerAppearance();
@@ -42,6 +44,7 @@ function openFileMenu(value: LocalFileContext) { fileContext.value = value; menu
 const editMessage = ref(''); const editWarning = ref('');
 const commitForm = ref<InstanceType<typeof RepositoryCommitForm>>();
 const error = ref(''); const diffError = ref('');
+const settingsOpen = ref(false);
 let listRequest: AbortController | undefined;
 let diffRequest: AbortController | undefined;
 function message(cause: unknown) { return cause instanceof ApiError ? cause.message : i18n.t('changesError'); }
@@ -132,7 +135,7 @@ onUnmounted(() => { listRequest?.abort(); diffRequest?.abort(); });
 
 <template>
   <section class="repository-details" :aria-busy="loading">
-    <RouterLink :to="workspaceId ? '/workspaces/' + workspaceId : '/repositories'">{{ i18n.t('changesBack') }}</RouterLink>
+    <div class="repository-page-top"><RouterLink :to="workspaceId ? '/workspaces/' + workspaceId : '/repositories'">{{ i18n.t('changesBack') }}</RouterLink><button type="button" class="context-settings-trigger" :title="i18n.t('repositorySettings')" :aria-label="i18n.t('repositorySettings')" :disabled="loading || !repository" @click="settingsOpen = true"><img :src="settingsIcon" alt="" aria-hidden="true" /></button></div>
     <div class="repository-heading">
       <div>
         <h1>{{ repository ? appearance.name(repositoryId, repository.name) : i18n.t('changesTitle') }}</h1>
@@ -142,7 +145,7 @@ onUnmounted(() => { listRequest?.abort(); diffRequest?.abort(); });
             <span v-if="!repository.status.hasCommits"> · {{ i18n.t('gitNoCommits') }}</span></p>
         </template>
       </div>
-      <RepositoryToolbar :repository-id="repositoryId" :workspace-id="workspaceId" :disabled="loading || !repository || editing" @busy="toolbarBusy = $event" />
+<RepositoryToolbar :repository-id="repositoryId" :workspace-id="workspaceId" :disabled="loading || !repository || editing" @busy="toolbarBusy = $event" />
     </div>
     <p v-if="editWarning" class="edit-warning" role="alert">{{ editWarning }}</p><p v-else-if="editMessage" role="status">{{ editMessage }}</p>
     <p v-if="loading" role="status">{{ i18n.t('changesLoading') }}</p>
@@ -179,11 +182,17 @@ onUnmounted(() => { listRequest?.abort(); diffRequest?.abort(); });
       </template>
     </template>
     <LocalFileMenu v-if="fileContext" :key="menuRevision" :repository-id="repositoryId" :workspace-id="workspaceId" :context="fileContext" :untracked="fileContext.paths.every(path => repository?.files.some(file => file.path === path && file.isUntracked))" @close="fileContext = null" @busy="menuBusy = $event" @move="move" @changed="stagedLines" />
+    <GitContextSettingsDialog v-if="settingsOpen && repository" :visible="settingsOpen" kind="repository" :repository-id="repositoryId" :workspace-id="workspaceId" :context-name="repository.name" @close="settingsOpen = false" />
   </section>
 </template>
 
 <style scoped>
 .repository-heading { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; margin-block: 1rem; }
+.repository-page-top { display:flex; justify-content:space-between; align-items:center; }
+.context-settings-trigger { display:inline-flex; align-items:center; justify-content:center; width:2.5rem; height:2.5rem; border:1px solid var(--gc-border); border-radius:.45rem; background:var(--gc-surface); cursor:pointer; }
+.context-settings-trigger img { width:1.5rem; height:1.5rem; }
+.context-settings-trigger:hover:not(:disabled) { background:var(--gc-surface-raised); }
+.context-settings-trigger:disabled { opacity:.55; cursor:default; }
 .repository-heading h1 { margin: .5rem 0; overflow-wrap: anywhere; font-size: clamp(1.5rem, 2vw, 2rem); line-height: 1.2; }
 .repository-path { color: var(--gc-text-muted); overflow-wrap: anywhere; }
 .repository-workbench { display: grid; grid-template-columns: minmax(0, var(--changes-width)) 8px minmax(0, 1fr); grid-template-rows: var(--changes-height) 8px auto; }
