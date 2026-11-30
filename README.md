@@ -110,7 +110,7 @@ Estado consolidado em **29/11/2026**. Itens marcados representam funcionalidades
 
 - [x] Cancelamento de requisições/processos e descarte de respostas antigas nos fluxos individuais implementados.
 - [x] Bloqueio de mutações pelo diretório Git compartilhado, inclusive entre worktrees/workspaces.
-- [x] Logs de requisições, correlação e classificação de falhas Git sem expor stderr bruto ou credenciais.
+- [x] Logs de requisições, correlação e classificação de falhas Git; diagnósticos são limitados e têm credenciais removidas antes de serem mostrados ao usuário.
 - [x] Testes de falhas, estado alterado, cancelamento e preservação de arquivos nos fluxos implementados.
 - [x] Monitoramento de alterações locais com FileSystemWatcher e notificações por consulta longa.
 - [x] Registro básico de SignalR no backend.
@@ -555,7 +555,7 @@ Patches e comparações são leituras locais limitadas a dois milhões de caract
 
 ## Diagnóstico de falhas Git
 
-Falhas de Push/Fetch e outras operações passam a distinguir resolução DNS, conexão, autenticação/permissão, rejeição por divergência e hooks. O executor captura uma quantidade limitada de stderr apenas para classificação interna; a interface recebe mensagens localizadas em pt-BR/es/en, sem devolver stderr bruto ou credenciais. Uma falha de envio não apaga um commit local, e não provoca repetição automática de Push.
+Falhas de Push/Fetch e outras operações passam a distinguir resolução DNS, conexão, autenticação/permissão, rejeição por divergência e hooks. Quando o Git retorna um erro operacional, a interface abre o diálogo **Erro do Git** com a saída de diagnóstico do próprio comando. A resposta limita o tamanho do texto e remove credenciais embutidas em URLs, cabeçalhos de autorização e atribuições de tokens/senhas. Falhas de autenticação continuam no fluxo de recuperação de perfil. Uma falha de envio não apaga um commit local, e não provoca repetição automática de Push.
 
 ### Tags, submódulos e cherry-pick
 

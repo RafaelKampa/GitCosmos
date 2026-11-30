@@ -144,9 +144,31 @@ h3 { font-size: 1.05rem; }
 .workspace-form small { color: var(--gc-text-muted); }
 
 .workspace-action-dialog { background: var(--gc-surface-raised); color: var(--gc-text); border: 1px solid var(--gc-border); }
-.workspace-action-dialog form { display: grid; gap: 1rem; }
+.p-dialog .p-dialog-header { padding-bottom: .15rem; }
+.p-dialog .p-dialog-content { position: relative; padding-top: .15rem; padding-left: 6rem; }
+.p-dialog .p-dialog-content::before { content: ""; position: absolute; inset: 0 auto 0 1rem; width: 4.25rem; background: url("/GitCosmos-favicon.svg") center 1rem / contain no-repeat; pointer-events: none; }
+.p-dialog .operation-identity { display: block; }
+.p-dialog .operation-identity img { display: none; }
+.p-dialog .p-dialog-content > .operation-identity p { margin: 0 !important; }
+.p-dialog .p-dialog-content > p:first-child { margin-top: 0 !important; }
+.p-dialog .p-dialog-header-icon, .p-dialog .p-dialog-close-button, .p-dialog .p-dialog-header-close-button { width: 1.65rem; height: 1.65rem; min-width: 1.65rem; min-height: 1.65rem; padding: .25rem; border: 0; border-radius: 0; box-shadow: none; background: transparent; }
+.p-dialog .p-dialog-header-icon svg, .p-dialog .p-dialog-close-button svg, .p-dialog .p-dialog-header-close-button svg { width: .8rem; height: .8rem; }
+.p-dialog .p-dialog-header-icon:focus, .p-dialog .p-dialog-header-icon:active,
+.p-dialog .p-dialog-close-button:focus, .p-dialog .p-dialog-close-button:active,
+.p-dialog .p-dialog-header-close-button:focus, .p-dialog .p-dialog-header-close-button:active {
+  border: 0 !important; border-radius: 0 !important; outline: 0 !important; box-shadow: none !important; background: transparent !important;
+}
+.p-dialog .p-dialog-header-icon:hover, .p-dialog .p-dialog-close-button:hover, .p-dialog .p-dialog-header-close-button:hover {
+  border: 0 !important; border-radius: 0 !important; outline: 0 !important; box-shadow: none !important; background: transparent !important; color: var(--gc-danger) !important; font-weight: 700;
+}
+.p-dialog .p-dialog-header-icon:hover svg, .p-dialog .p-dialog-close-button:hover svg, .p-dialog .p-dialog-header-close-button:hover svg { stroke-width: 3; transform: scale(1.08); }
+.p-dialog .p-dialog-content { line-height: 1.3; }
+.p-dialog .p-dialog-content p { margin-block: .3rem !important; }
+.p-dialog .p-dialog-content form { row-gap: .55rem !important; }
+.workspace-action-dialog form { display: grid; gap: .55rem; }
 .workspace-action-dialog input:not([type='checkbox']):not([type='range']) { width: 100%; }
 .workspace-action-dialog small { color: var(--gc-text-muted); }
+@media (max-width: 600px) { .p-dialog .p-dialog-content { padding-left: 4.5rem; } .p-dialog .p-dialog-content::before { left: .5rem; width: 3.5rem; } }
 .workspace-delete-name { overflow-wrap: anywhere; }
 .workspace-dialog-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: .75rem; margin-top: .5rem; }
 .workspace-danger-action { font: inherit; font-weight: 500; cursor: pointer; padding: .5rem .75rem; border: 1px solid var(--gc-danger); border-radius: .5rem; background: var(--gc-surface); color: var(--gc-danger); }

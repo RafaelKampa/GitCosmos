@@ -10,7 +10,12 @@ internal static class TagPublication
     {
         try { await Publish(reader, writer, root, remote, name, expected, ct); }
         catch (Exception cause) when (cause is OperationFailedAppException or ConflictAppException or ValidationAppException)
-        { throw new OperationFailedAppException(LocalizedText.Get("tag.created_push_failed"), cause is AppException { ErrorCode: "git_authentication" } ? "git_authentication_partial" : "operation_failed", cause is AppException { ErrorCode: "git_authentication" } ? 403 : 500); }
+        {
+            var authenticationFailure = cause is AppException { ErrorCode: "git_authentication" };
+            var message = cause is OperationFailedAppException { ErrorCode: "git_operation_failed" or "git_authentication" } ? cause.Message : LocalizedText.Get("tag.created_push_failed");
+            var gitFailure = cause is AppException { ErrorCode: "git_operation_failed" or "git_authentication" };
+            throw new OperationFailedAppException(message, authenticationFailure ? "git_authentication_partial" : gitFailure ? "git_operation_failed" : "operation_failed", authenticationFailure ? 403 : 500);
+        }
     }
     public static async Task<string> Validate(IBoundedGitProcessRunner reader, string root, string remote, CancellationToken ct)
     {

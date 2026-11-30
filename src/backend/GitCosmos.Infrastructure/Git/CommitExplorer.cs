@@ -25,7 +25,7 @@ public class CommitExplorer(IBoundedGitProcessRunner runner, IGitRepositoryInspe
         {
             var output = await runner.RunLimitedAsync(root, args, 2_000_000, ct);
             if (output.Truncated) throw new ValidationAppException(LocalizedText.Get("commit.limit"));
-            if (output.ExitCode != 0) throw new OperationFailedAppException(LocalizedText.Get("history.failed"));
+            if (output.ExitCode != 0) throw GitFailure.From(output);
             return output.Output;
         }
         finally { ReadSlots.Release(); }

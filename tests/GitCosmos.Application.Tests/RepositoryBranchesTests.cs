@@ -98,6 +98,21 @@ public class RepositoryBranchesTests
         await Assert.ThrowsAsync<ConflictAppException>(() => fixture.Branches.PrepareAsync(Root, Request("checkout")));
         fixture.Writer.VerifyNoOtherCalls();
     }
+    [Theory]
+    [InlineData("keep", "switch")]
+    [InlineData("stash", "stash,switch,stash")]
+    [InlineData("discard", "reset,clean,switch")]
+    public async Task CheckoutHandlesLocalChangesOnlyAccordingToTheExplicitChoice(string localChangesAction, string expectedCommands)
+    {
+        var fixture = new Fixture(); fixture.Read("status", " M tracked.txt\0? untracked.txt\0");
+        var request = Request("checkout") with { LocalChangesAction = localChangesAction };
+        var plan = await fixture.Branches.PrepareAsync(Root, request);
+        await fixture.Branches.ExecuteAsync(Root, new(request, plan.Token));
+        var commands = fixture.Writer.Invocations.Select(call => ((IReadOnlyList<string>)call.Arguments[1])[0]).ToArray();
+        Assert.Equal(expectedCommands.Split(','), commands);
+        if (localChangesAction == "stash") { fixture.Writer.Verify(x => x.RunAsync(Root, It.Is<IReadOnlyList<string>>(args => args.SequenceEqual(new[] { "stash", "push", "--include-untracked", "-m", "GitCosmos branch checkout" })), It.IsAny<CancellationToken>()), Times.Once); fixture.Writer.Verify(x => x.RunAsync(Root, It.Is<IReadOnlyList<string>>(args => args.SequenceEqual(new[] { "stash", "pop", "--index" })), It.IsAny<CancellationToken>()), Times.Once); }
+        if (localChangesAction == "discard") { fixture.Writer.Verify(x => x.RunAsync(Root, It.Is<IReadOnlyList<string>>(args => args.SequenceEqual(new[] { "reset", "--hard" })), It.IsAny<CancellationToken>()), Times.Once); fixture.Writer.Verify(x => x.RunAsync(Root, It.Is<IReadOnlyList<string>>(args => args.SequenceEqual(new[] { "clean", "-fd" })), It.IsAny<CancellationToken>()), Times.Once); }
+    }
     [Fact]
     public async Task RefusesUnmergedBranchesInvalidOrDuplicateNamesMissingSourcesAndInProgressOperations()
     {

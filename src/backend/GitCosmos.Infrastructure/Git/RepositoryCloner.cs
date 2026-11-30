@@ -57,7 +57,7 @@ public class RepositoryCloner(IGitCloneRunner runner, IGitRepositoryInspector in
         {
             Directory.CreateDirectory(staging);
             var result = await runner.CloneAsync(verified.RemoteUrl, staging, cancellationToken);
-            if (result.ExitCode != 0) throw new OperationFailedAppException(LocalizedText.Get("clone.failed"));
+            if (result.ExitCode != 0) throw GitFailure.FromCommand(result);
             cancellationToken.ThrowIfCancellationRequested();
             EnsureAbsent(verified.DestinationPath);
             try { Directory.Move(staging, verified.DestinationPath); }

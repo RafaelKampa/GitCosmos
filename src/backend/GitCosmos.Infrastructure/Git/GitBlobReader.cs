@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Text;
 using GitCosmos.Application.Common.Exceptions;
 using GitCosmos.Application.Common.Localization;
 using GitCosmos.Application.Interfaces.Git;
@@ -27,7 +28,7 @@ public class GitBlobReader(string executable, TimeSpan timeout) : IGitBlobReader
         foreach (var arg in new[] { "cat-file", "blob", oid }) process.StartInfo.ArgumentList.Add(arg);
         try { process.Start(); } catch (Win32Exception) { throw Failed(); }
         process.StandardInput.Close();
-        var errors = DrainAsync(process.StandardError.BaseStream);
+        var errors = ReadErrorAsync(process.StandardError);
         using var output = new MemoryStream();
         try
         {
@@ -38,7 +39,7 @@ public class GitBlobReader(string executable, TimeSpan timeout) : IGitBlobReader
                 output.Write(buffer, 0, count);
             }
             await process.WaitForExitAsync(linked.Token); await errors;
-            if (process.ExitCode != 0) throw Failed();
+            if (process.ExitCode != 0) throw GitFailure.From(new LimitedGitOutput(process.ExitCode, "", false) { Error = await errors });
             return output.ToArray();
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
@@ -51,6 +52,12 @@ public class GitBlobReader(string executable, TimeSpan timeout) : IGitBlobReader
             await process.WaitForExitAsync(CancellationToken.None); await errors;
         }
     }
-    private static async Task DrainAsync(Stream stream) { var buffer = new byte[4096]; while (await stream.ReadAsync(buffer) > 0) { } }
+    private static async Task<string> ReadErrorAsync(StreamReader reader)
+    {
+        var value = new StringBuilder(); var buffer = new char[2048];
+        int count;
+        while ((count = await reader.ReadAsync(buffer.AsMemory())) > 0) { var take = Math.Min(count, 20_000 - value.Length); if (take > 0) value.Append(buffer, 0, take); }
+        return value.ToString();
+    }
     private static OperationFailedAppException Failed() => new(LocalizedText.Get("history.failed"));
 }

@@ -8,7 +8,8 @@ public class RepositoryStashReader(IBoundedGitProcessRunner reader, IGitReposito
     private async Task<string> Git(string root, IReadOnlyList<string> args, CancellationToken ct)
     {
         var result = await reader.RunLimitedAsync(root, args, 1_000_000, ct);
-        if (result.Truncated || result.ExitCode != 0) throw Failed(); return result.Output;
+        if (result.ExitCode != 0) throw GitFailure.From(result);
+        if (result.Truncated) throw Failed(); return result.Output;
     }
     private async Task<T> Locked<T>(string root, Func<Task<T>> action, CancellationToken ct)
     {

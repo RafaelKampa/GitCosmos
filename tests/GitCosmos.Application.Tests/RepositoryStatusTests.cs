@@ -100,7 +100,8 @@ public class RepositoryStatusTests
         Assert.Equal(0, (await reader.ReadAsync(path, source.Token)).ChangedFiles);
         runner.Setup(x => x.RunAsync(path, It.IsAny<IReadOnlyList<string>>(), source.Token)).ReturnsAsync(new GitCommandResult(1, "private diagnostic"));
         var error = await Assert.ThrowsAsync<OperationFailedAppException>(() => reader.ReadAsync(path, source.Token));
-        Assert.Equal(LocalizedText.Get("dashboard.status_failed"), error.Message);
+        Assert.Equal("git_operation_failed", error.ErrorCode);
+        Assert.Contains("private diagnostic", error.Message);
         inspector.Setup(x => x.InspectAsync(path, source.Token)).ReturnsAsync(new LocalGitRepository("parent", Path.GetDirectoryName(path)!, "parent"));
         await Assert.ThrowsAsync<ValidationAppException>(() => reader.ReadAsync(path, source.Token));
         source.Cancel();

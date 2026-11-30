@@ -82,7 +82,7 @@ public class CommitOperationsTests
         f.Reader.Setup(x => x.RunLimitedAsync(f.Root, It.Is<IReadOnlyList<string>>(args => args.SequenceEqual(new[] { "rev-parse", "--verify", "HEAD" })), It.IsAny<int>(), It.IsAny<CancellationToken>())).ReturnsAsync(new LimitedGitOutput(1, "", false));
         var result = await f.Engine.ContextAsync(f.Root, Selected, default); Assert.Equal("stash@{1}", result.StashReference); Assert.Equal("", result.Head); Assert.False(result.IsAncestor); f.Writer.VerifyNoOtherCalls();
     }
-    private const string Selected = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", Parent = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", Head = "cccccccccccccccccccccccccccccccccccccccc", Grandparent = "dddddddddddddddddddddddddddddddddddddddd";
+    private const string Selected = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", NewStash = "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee", Parent = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", Head = "cccccccccccccccccccccccccccccccccccccccc", Grandparent = "dddddddddddddddddddddddddddddddddddddddd";
     private sealed class Fixture : IDisposable
     {
         public string Root = Directory.CreateTempSubdirectory("gitcosmos-commit-menu-tests-").FullName;
@@ -108,6 +108,8 @@ public class CommitOperationsTests
                     "for-each-ref" => Refs,
                     "ls-files" => Config,
                     "diff" => args.Contains("--name-status") ? "M\0file.cs\0" : Patch,
+                    "show" when args.Contains("--format=%T") => Parent,
+                    "commit-tree" => NewStash + "\n",
                     "show" => Patch,
                     "log" => EmptyRange ? "" : args.Contains(Grandparent + ".." + Head) ? Log(Parent, Grandparent) + Log(Selected, Parent) + Log(Head, Selected) : args.Contains(Selected + ".." + Head) ? Log(Head, Selected) : Log(Selected, Parent) + Log(Head, Selected),
                     _ => ""
@@ -140,9 +142,19 @@ public class CommitOperationsTests
     [InlineData("stashApply")][InlineData("stashRename")][InlineData("stashDelete")]
     public async Task AppliesWithoutDroppingAndRenamesOrDropsOnlyAReviewedStash(string operation)
     {
-        using var f = new Fixture { Stashes = Selected + "\0Saved\0" }; var request = f.Request(operation); var plan = await f.Engine.PrepareAsync(f.Root, request, default);
-        f.Writer.Setup(x => x.RunAsync(f.Root, It.IsAny<IReadOnlyList<string>>(), default)).ReturnsAsync((string _, IReadOnlyList<string> args, CancellationToken _) => { if (args[1] == "store") f.Stashes = Selected + "\0New message\0" + f.Stashes; return new LimitedGitOutput(0, "", false); });
+        using var f = new Fixture { Stashes = Selected + "\0Saved\0" }; var request = f.Request(operation) with { Upstream = operation == "stashDelete" ? "stash@{0}" : "", Confirmation = operation == "stashDelete" ? "no-typed-confirmation" : "" }; var plan = await f.Engine.PrepareAsync(f.Root, request, default);
+        f.Writer.Setup(x => x.RunAsync(f.Root, It.IsAny<IReadOnlyList<string>>(), default)).ReturnsAsync((string _, IReadOnlyList<string> args, CancellationToken _) => { if (args[1] == "store") f.Stashes = NewStash + "\0On main: New message\0" + f.Stashes; return new LimitedGitOutput(0, "", false); });
         await f.Engine.ExecuteAsync(f.Root, request, plan, default); var commands = f.Writer.Invocations.Select(call => (IReadOnlyList<string>)call.Arguments[1]).ToArray(); if (operation == "stashApply") { Assert.Single(commands); Assert.Contains("--index", commands[0]); Assert.DoesNotContain(commands, args => args.Contains("drop")); } if (operation == "stashRename") { Assert.Equal(2, commands.Length); Assert.Equal("stash@{1}", commands[1][^1]); } if (operation == "stashDelete") Assert.Equal("stash@{0}", commands[0][^1]);
+    }
+    [Fact]
+    public async Task AppliesStashAndDropsOnlyTheSelectedOrdinalWhenRequested()
+    {
+        using var f = new Fixture { Stashes = Parent + "\0Other\0" + Selected + "\0Selected\0" };
+        var request = f.Request("stashApply") with { Upstream = "stash@{1}", DropStashAfterApply = true };
+        var plan = await f.Engine.PrepareAsync(f.Root, request, default);
+        await f.Engine.ExecuteAsync(f.Root, request, plan, default);
+        var commands = f.Writer.Invocations.Select(call => (IReadOnlyList<string>)call.Arguments[1]).ToArray();
+        Assert.Equal(2, commands.Length); Assert.Equal(new[] { "stash", "apply", "--index", Selected }, commands[0]); Assert.Equal(new[] { "stash", "drop", "stash@{1}" }, commands[1]);
     }
     [Fact]
     public async Task ExportsCommitStashAndLocalComparisonPatchesWithoutMutatingGit()
@@ -155,7 +167,7 @@ public class CommitOperationsTests
         using var f = new Fixture { Status = " M file.cs\0" }; var request = f.Request("commitReset"); await Assert.ThrowsAsync<ConflictAppException>(() => f.Engine.PrepareAsync(f.Root, request, default)); f.Status = "";
         await Assert.ThrowsAsync<ValidationAppException>(() => f.Engine.PrepareAsync(f.Root, request with { Confirmation = "wrong" }, default)); await Assert.ThrowsAsync<ValidationAppException>(() => f.Engine.PrepareAsync(f.Root, request with { Destination = "unsafe" }, default)); f.Branch = ""; await Assert.ThrowsAsync<ValidationAppException>(() => f.Engine.PrepareAsync(f.Root, request, default)); f.Branch = "main";
         File.WriteAllText(Path.Combine(f.Root, ".git", "CHERRY_PICK_HEAD"), Selected); await Assert.ThrowsAsync<ConflictAppException>(() => f.Engine.PrepareAsync(f.Root, request, default)); File.Delete(Path.Combine(f.Root, ".git", "CHERRY_PICK_HEAD"));
-        await Assert.ThrowsAsync<NotFoundAppException>(() => f.Engine.PrepareAsync(f.Root, f.Request("stashApply"), default)); f.Stashes = Selected + "\0Saved\0"; await Assert.ThrowsAsync<ValidationAppException>(() => f.Engine.PrepareAsync(f.Root, f.Request("stashDelete") with { Confirmation = "stash@{1}" }, default)); await Assert.ThrowsAsync<ValidationAppException>(() => f.Engine.PrepareAsync(f.Root, f.Request("stashRename") with { Message = "bad\nmessage" }, default));
+        await Assert.ThrowsAsync<NotFoundAppException>(() => f.Engine.PrepareAsync(f.Root, f.Request("stashApply"), default)); f.Stashes = Selected + "\0Saved\0"; await Assert.ThrowsAsync<ConflictAppException>(() => f.Engine.PrepareAsync(f.Root, f.Request("stashDelete") with { Upstream = "stash@{1}", Confirmation = "ignored" }, default)); await Assert.ThrowsAsync<ValidationAppException>(() => f.Engine.PrepareAsync(f.Root, f.Request("stashRename") with { Message = "bad\nmessage" }, default));
     }
     [Fact]
     public async Task ProtectsMergeMainlinesAndRebaseRanges()
@@ -206,9 +218,25 @@ public class CommitOperationsTests
         foreach (var reference in new[] { "invalid", "stash@{999999999999}", "stash@{501}", "stash@{4}" }) await Assert.ThrowsAsync<ConflictAppException>(() => f.Engine.PrepareAsync(f.Root, request with { Upstream = reference }, default)); f.Stashes = Selected + "\0First\0" + Head + "\0Other\0"; await Assert.ThrowsAsync<ConflictAppException>(() => f.Engine.PrepareAsync(f.Root, request, default));
     }
     [Theory]
-    [InlineData("Could not resolve host", "git.dns")][InlineData("Name or service not known", "git.dns")][InlineData("Authentication failed https://user:secret@example.com", "git.authentication")][InlineData("Permission denied", "git.authentication")][InlineData("could not read username", "git.authentication")][InlineData("terminal prompts disabled", "git.authentication")][InlineData("requested URL returned error: 403", "git.authentication")][InlineData("requested URL returned error: 401", "git.authentication")][InlineData("Write access to repository not granted", "git.authentication")][InlineData("non-fast-forward", "git.rejected")][InlineData("fetch first", "git.rejected")][InlineData("[rejected]", "git.rejected")][InlineData("hook declined", "git.hook")][InlineData("pre-push hook", "git.hook")][InlineData("failed to connect", "git.connection")][InlineData("unable to access", "git.connection")][InlineData("connection refused", "git.connection")][InlineData("timed out", "git.connection")][InlineData("private-secret-output", "branch.operation_failed")]
-    public void ClassifiesDiagnosticsWithoutLeakingPrivateStderr(string diagnostic, string key)
-    { var exception = GitFailure.From(new(1, "", false) { Error = diagnostic }); Assert.Equal(LocalizedText.Get(key), exception.Message); Assert.DoesNotContain("secret", exception.Message); }
+    [InlineData("Could not resolve host", "git_operation_failed")][InlineData("Name or service not known", "git_operation_failed")][InlineData("Authentication failed https://user:secret@example.com", "git_authentication")][InlineData("Permission denied", "git_authentication")][InlineData("could not read username", "git_authentication")][InlineData("terminal prompts disabled", "git_authentication")][InlineData("requested URL returned error: 403", "git_authentication")][InlineData("requested URL returned error: 401", "git_authentication")][InlineData("Write access to repository not granted", "git_authentication")][InlineData("non-fast-forward", "git_operation_failed")][InlineData("fetch first", "git_operation_failed")][InlineData("[rejected]", "git_operation_failed")][InlineData("hook declined", "git_operation_failed")][InlineData("pre-push hook", "git_operation_failed")][InlineData("failed to connect", "git_operation_failed")][InlineData("unable to access", "git_operation_failed")][InlineData("connection refused", "git_operation_failed")][InlineData("timed out", "git_operation_failed")][InlineData("fatal: sample failure", "git_operation_failed")][InlineData("token=private-value", "git_operation_failed")][InlineData("Authorization: Bearer private-value", "git_operation_failed")]
+    public void PreservesGitDiagnosticsAndRedactsCredentialMaterial(string diagnostic, string errorCode)
+    { var exception = GitFailure.From(new(1, "", false) { Error = diagnostic }); Assert.Equal(errorCode, exception.ErrorCode); if (diagnostic.Contains("secret", StringComparison.OrdinalIgnoreCase) || diagnostic.Contains("private-value", StringComparison.OrdinalIgnoreCase)) { Assert.DoesNotContain("secret", exception.Message); Assert.DoesNotContain("private-value", exception.Message); Assert.Contains("[redacted]", exception.Message); } else Assert.Contains(diagnostic, exception.Message); }
     [Fact]
-    public void ClassifiesGitHubWriteDenialWithoutExposingAccountNames() => Assert.Equal(LocalizedText.Get("git.authentication"), GitFailure.From(new(128, "", false) { Error = "remote: Permission to private/repository denied to private-user." }).Message);
+    public async Task FailedStashApplyReturnsItsGitOutputAndErrorInsteadOfTheGenericOperationMessage()
+    {
+        using var f = new Fixture { Stashes = Selected + "\0On main: conflict\0" };
+        var request = f.Request("stashApply"); var plan = await f.Engine.PrepareAsync(f.Root, request, default);
+        f.Writer.Setup(x => x.RunAsync(f.Root, It.Is<IReadOnlyList<string>>(args => args.Contains("apply")), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new LimitedGitOutput(1, "Already up to date.\nOn branch main", false) { Error = "error: could not restore untracked files from stash" });
+        var error = await Assert.ThrowsAsync<OperationFailedAppException>(() => f.Engine.ExecuteAsync(f.Root, request, plan, default));
+        Assert.Equal("git_operation_failed", error.ErrorCode); Assert.Contains("Already up to date.", error.Message); Assert.Contains("error: could not restore untracked files from stash", error.Message);
+    }
+    [Fact]
+    public void CombinesGitStandardOutputAndErrorForTheDetailsDialog() { var exception = GitFailure.From(new(128, "Already up to date.\nOn branch main", false) { Error = "error: could not restore untracked files from stash" }); Assert.Equal("git_operation_failed", exception.ErrorCode); Assert.Contains("Already up to date.", exception.Message); Assert.Contains("\nerror: could not restore untracked files from stash", exception.Message); }
+    [Fact]
+    public void RetainsAuthenticationClassificationAndGitDiagnosticWithoutCredentialUrl() { var exception = GitFailure.From(new(128, "", false) { Error = "remote: Permission to private/repository denied to private-user." }); Assert.Equal("git_authentication", exception.ErrorCode); Assert.Contains("denied to private-user", exception.Message); }
+    [Fact]
+    public void BoundsLargeGitDiagnosticsBeforeReturningThemToTheClient() { var exception = GitFailure.From(new(1, new string('x', 15_000), false)); Assert.Equal("git_operation_failed", exception.ErrorCode); Assert.Equal(12_000, exception.Message.Length); }
+    [Fact]
+    public void AcceptsTheFullProcessResultIncludingItsStandardError() { var exception = GitFailure.FromCommand(new GitCommandResult(1, "") { Error = "fatal: permission denied" }); Assert.Equal("git_authentication", exception.ErrorCode); Assert.Contains("fatal: permission denied", exception.Message); }
 }

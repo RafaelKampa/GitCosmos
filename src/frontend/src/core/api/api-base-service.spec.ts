@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiBaseService } from './api-base-service';
 import { ApiError } from './api-error';
+import { gitOperationErrorEvent } from './git-operation-error';
 
 describe('API client', () => {
   const fetchMock = vi.fn();
@@ -28,6 +29,24 @@ describe('API client', () => {
     fetchMock.mockResolvedValue(new Response(JSON.stringify({ success: false, errors: ['Campo inválido'], traceId: 'trace-1' }), { status }));
     const error = await api.get('/api').catch(e => e as ApiError);
     expect(error).toMatchObject({ name: 'ApiError', message: 'Campo inválido', status, traceId: 'trace-1' });
+  });
+
+  it('publishes the original multi-line Git diagnostic to the shared error dialog', async () => {
+    const message = "Already up to date.\nOn branch main\n\nnothing to commit, working tree clean\n\nGitCosmosSamples/SCENARIOS.md already exists, no checkout\nerror: could not restore untracked files from stash";
+    const listener = vi.fn(); window.addEventListener(gitOperationErrorEvent, listener);
+    fetchMock.mockResolvedValue(new Response(JSON.stringify({ success: false, errors: [message], errorCode: 'git_operation_failed' }), { status: 500 }));
+    try {
+      await expect(api.post('/api/RepositoryBranch/Execute', {})).rejects.toMatchObject({ message, errorCode: 'git_operation_failed' });
+      expect(listener).toHaveBeenCalledTimes(1);
+      expect(listener.mock.calls[0]![0]).toMatchObject({ detail: { message } });
+    } finally { window.removeEventListener(gitOperationErrorEvent, listener); }
+  });
+
+  it('publishes a failed post-commit push diagnostic without changing the successful commit response', async () => {
+    const message = 'remote: permission denied'; const listener = vi.fn(); window.addEventListener(gitOperationErrorEvent, listener);
+    fetchMock.mockResolvedValue(new Response(JSON.stringify({ success: true, result: { committed: true, pushAttempted: true, pushSucceeded: false, warning: message }, errors: [] })));
+    try { expect(await api.post('/api/RepositoryEditor/Execute', {})).toMatchObject({ result: { committed: true } }); expect(listener).toHaveBeenCalledOnce(); expect(listener.mock.calls[0]![0]).toMatchObject({ detail: { message } }); }
+    finally { window.removeEventListener(gitOperationErrorEvent, listener); }
   });
 
   it.each([{}, { errors: [] }])('uses a translated fallback for incomplete errors', async body => {

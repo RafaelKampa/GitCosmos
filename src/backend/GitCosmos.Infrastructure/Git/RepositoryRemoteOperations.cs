@@ -68,7 +68,7 @@ public class RepositoryRemoteOperations(IBoundedGitProcessRunner reader, IGitMut
         var renamed = request.NewName != request.Name;
         if (renamed) await Write(root, ["remote", "rename", "--", request.Name, request.NewName], ct);
         try { await Write(root, ["remote", "set-url", "--", request.NewName, request.Url], ct); }
-        catch (OperationFailedAppException) when (renamed) { throw new OperationFailedAppException(LocalizedText.Get("remote.renamed_url_failed")); }
+        catch (OperationFailedAppException exception) when (renamed) { throw new OperationFailedAppException(exception.Message, exception.ErrorCode, exception.StatusCode); }
         return request.NewName;
     }
     private async Task Write(string root, string[] args, CancellationToken ct)

@@ -88,6 +88,7 @@ public class GitRepositoryTests
         Assert.Equal(root.PathKey, (await inspector.InspectAsync(fixture.RepositoryPath.ToUpperInvariant())).PathKey);
         var failed = await new GitProcessRunner("git", TimeSpan.FromSeconds(10)).RunAsync(fixture.RepositoryPath, ["rev-parse", "--verify", "missing-ref"]);
         Assert.NotEqual(0, failed.ExitCode);
+        Assert.Contains("fatal:", failed.Error, StringComparison.OrdinalIgnoreCase);
     }
 
     [Theory]

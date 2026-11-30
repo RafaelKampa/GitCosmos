@@ -30,7 +30,8 @@ public class RepositoryBranches(IBoundedGitProcessRunner reader, IGitMutationRun
     private async Task<string> ReadGitAsync(string path, IReadOnlyList<string> arguments, CancellationToken cancellationToken)
     {
         var output = await reader.RunLimitedAsync(path, arguments, 1_000_000, cancellationToken);
-        if (output.ExitCode != 0 || output.Truncated) throw Failed();
+        if (output.ExitCode != 0) throw GitFailure.From(output);
+        if (output.Truncated) throw Failed();
         return output.Output;
     }
     private async Task ValidateRootAsync(string path, CancellationToken cancellationToken)
@@ -87,7 +88,8 @@ public class RepositoryBranches(IBoundedGitProcessRunner reader, IGitMutationRun
         if ((request.Operation == "delete" && source.IsCurrent) || (request.Operation is "rename" or "delete" && source.IsCheckedOut && !source.IsCurrent))
             throw new ConflictAppException(LocalizedText.Get("branch.checked_out"));
         var state = await ReadGitAsync(path, ["status", "--porcelain=v2", "-z", "--untracked-files=all"], cancellationToken);
-        if ((request.Operation == "checkout" && (source.IsCurrent || source.IsCheckedOut || state.Length > 0)) || request.Operation == "create" && request.CheckoutAfterCreate && state.Length > 0)
+        if (request.Operation == "checkout" && request.LocalChangesAction is not ("" or "keep" or "stash" or "discard")) throw new ValidationAppException(LocalizedText.Get("branch.invalid"));
+        if ((request.Operation == "checkout" && (source.IsCurrent || source.IsCheckedOut || state.Length > 0 && request.LocalChangesAction is not ("keep" or "stash" or "discard"))) || request.Operation == "create" && request.CheckoutAfterCreate && state.Length > 0)
             throw new ConflictAppException(LocalizedText.Get("branch.checkout_blocked"));
         var head = snapshot.HasCommits ? (await ReadGitAsync(path, ["rev-parse", "--verify", "HEAD"], cancellationToken)).Trim() : "";
         if (request.Operation == "delete")
@@ -125,12 +127,27 @@ public class RepositoryBranches(IBoundedGitProcessRunner reader, IGitMutationRun
                 "checkout" => ["switch", "--no-guess", "--no-recurse-submodules", "--no-overwrite-ignore", "--", plan.Name],
                 _ => throw new ValidationAppException(LocalizedText.Get("branch.invalid"))
             };
+            if (plan.Operation == "checkout" && request.Request.LocalChangesAction == "stash")
+            {
+                var stash = await writer.RunAsync(localPath, ["stash", "push", "--include-untracked", "-m", "GitCosmos branch checkout"], cancellationToken);
+                if (stash.ExitCode != 0) throw GitFailure.From(stash);
+            }
+            else if (plan.Operation == "checkout" && request.Request.LocalChangesAction == "discard")
+            {
+                var reset = await writer.RunAsync(localPath, ["reset", "--hard"], cancellationToken); if (reset.ExitCode != 0) throw GitFailure.From(reset);
+                var clean = await writer.RunAsync(localPath, ["clean", "-fd"], cancellationToken); if (clean.ExitCode != 0) throw GitFailure.From(clean);
+            }
             var result = await writer.RunAsync(localPath, args, cancellationToken);
-            if (result.ExitCode != 0) throw Failed();
+            if (result.ExitCode != 0) throw GitFailure.From(result);
+            if (plan.Operation == "checkout" && request.Request.LocalChangesAction == "stash")
+            {
+                var restore = await writer.RunAsync(localPath, ["stash", "pop", "--index"], cancellationToken);
+                if (restore.ExitCode != 0) throw GitFailure.From(restore);
+            }
             if (remoteDeletion is not null)
             {
                 try { await _operations.ExecuteAsync(localPath, RemoteRequest(request.Request, remoteDeletion.Name), remoteDeletion, cancellationToken); }
-                catch (OperationFailedAppException) { throw new OperationFailedAppException(LocalizedText.Get("branch.local_deleted_remote_failed")); }
+                catch (OperationFailedAppException exception) { throw new OperationFailedAppException(exception.Message, exception.ErrorCode, exception.StatusCode); }
             }
             return plan.Operation is "create" or "rename" ? plan.NewName : plan.Name;
         }, cancellationToken);

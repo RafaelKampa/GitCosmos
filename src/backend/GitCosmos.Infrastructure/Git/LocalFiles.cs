@@ -14,7 +14,8 @@ public partial class LocalFiles(IBoundedGitProcessRunner reader, IGitMutationRun
     private async Task<string> Git(string root, IReadOnlyList<string> args, CancellationToken ct)
     {
         var output = await reader.RunLimitedAsync(root, args, 2_000_000, ct);
-        if (output.Truncated || output.ExitCode != 0) throw Failed(); return output.Output;
+        if (output.ExitCode != 0) throw GitFailure.From(output);
+        if (output.Truncated) throw Failed(); return output.Output;
     }
     private async Task<T> Locked<T>(string root, Func<Task<T>> action, CancellationToken ct)
     {
@@ -111,7 +112,7 @@ public partial class LocalFiles(IBoundedGitProcessRunner reader, IGitMutationRun
         }
         return true;
     }, ct);
-    private async Task Mutate(string root, IReadOnlyList<string> args, CancellationToken ct) { var result = await writer.RunAsync(root, args, ct); if (result.ExitCode != 0 || result.Truncated) throw Failed(); }
+    private async Task Mutate(string root, IReadOnlyList<string> args, CancellationToken ct) { var result = await writer.RunAsync(root, args, ct); if (result.ExitCode != 0) throw GitFailure.From(result); if (result.Truncated) throw Failed(); }
     private static async Task VerifyWorking(string root, string path, byte[]? expected, CancellationToken ct)
     {
         var actual = await Working(root, path, ct);

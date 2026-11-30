@@ -57,7 +57,7 @@ onMounted(load);onUnmounted(()=>controller?.abort());
     </section>
   </section>
   <ProfileEditor v-if="edit !== undefined" :profile="edit || undefined" @close="edit = undefined" @saved="load" />
-  <Dialog :visible="!!deleting" modal :header="i18n.t('profileDelete')" :closable="!busy" @update:visible="!busy && (deleting = undefined)">
+  <Dialog :visible="!!deleting" modal :header="i18n.t('profileDelete')" :closable="!busy" class="workspace-action-dialog" @update:visible="!busy && (deleting = undefined)">
     <p>{{ deleting?.name }}</p>
     <p v-if="error" role="alert">{{ error }}</p>
     <button type="button" :disabled="busy" @click="remove">{{ i18n.t('profileDelete') }}</button>

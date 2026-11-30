@@ -30,7 +30,8 @@ public class RepositoryEditor(IBoundedGitProcessRunner reader, IGitMutationRunne
     private async Task<string> ReadAsync(string path, IReadOnlyList<string> args, CancellationToken cancellationToken)
     {
         var result = await reader.RunLimitedAsync(path, args, 4_000_000, cancellationToken);
-        if (result.Truncated || result.ExitCode != 0) throw Failed();
+        if (result.ExitCode != 0) throw GitFailure.From(result);
+        if (result.Truncated) throw Failed();
         return result.Output;
     }
 
@@ -38,7 +39,8 @@ public class RepositoryEditor(IBoundedGitProcessRunner reader, IGitMutationRunne
     {
         var result = await reader.RunLimitedAsync(path, ["rev-parse", "--verify", "--quiet", "HEAD"], 256, cancellationToken);
         if (result.ExitCode == 1 && !result.Truncated) return "";
-        if (result.Truncated || result.ExitCode != 0 || !GitHistoryParser.IsSha(result.Output.Trim())) throw Failed();
+        if (result.ExitCode is not (0 or 1)) throw GitFailure.From(result);
+        if (result.Truncated || !GitHistoryParser.IsSha(result.Output.Trim())) throw Failed();
         return result.Output.Trim();
     }
 
@@ -117,19 +119,33 @@ public class RepositoryEditor(IBoundedGitProcessRunner reader, IGitMutationRunne
                 if (action.Amend) args.Add("--amend");
             }
             var result = await writer.RunAsync(localPath, args, cancellationToken);
-            if (result.ExitCode != 0) throw Failed();
+            if (result.ExitCode != 0) throw GitFailure.From(result);
             if (action.Operation != "commit") return new RepositoryEditResult(action.Operation, prepared.Plan.Head, false, false, false, null);
             // Once commit succeeds, report its identity even if push fails or is cancelled.
             var newHead = await HeadAsync(localPath, CancellationToken.None);
             if (!action.Push) return new RepositoryEditResult("commit", newHead, true, false, false, null);
-            var pushed = false; var authenticationRequired=false;
+            var pushed = false; var authenticationRequired=false; string? pushDiagnostic = null;
             try
             {
                 if (!cancellationToken.IsCancellationRequested && prepared.RemoteUrls == await ReadAsync(localPath, ["remote", "get-url", "--push", "--all", prepared.Remote!], cancellationToken))
-                    { var push=await writer.RunAsync(localPath, ["push", "--no-force", "--no-mirror", "--no-follow-tags", "--recurse-submodules=no", "--", prepared.Remote!, newHead + ":" + prepared.RemoteRef], cancellationToken); pushed=push.ExitCode==0; authenticationRequired=!pushed && GitFailure.From(push).ErrorCode=="git_authentication"; }
+                {
+                    var push = await writer.RunAsync(localPath, ["push", "--no-force", "--no-mirror", "--no-follow-tags", "--recurse-submodules=no", "--", prepared.Remote!, newHead + ":" + prepared.RemoteRef], cancellationToken);
+                    pushed = push.ExitCode == 0;
+                    if (!pushed)
+                    {
+                        var failure = GitFailure.From(push);
+                        authenticationRequired = failure.ErrorCode == "git_authentication";
+                        if (!authenticationRequired && (!string.IsNullOrWhiteSpace(push.Output) || !string.IsNullOrWhiteSpace(push.Error))) pushDiagnostic = failure.Message;
+                    }
+                }
             }
-            catch (Exception exception) when (exception is OperationCanceledException or OperationFailedAppException) { }
-            return new RepositoryEditResult("commit", newHead, true, true, pushed, pushed ? null : LocalizedText.Get("edit.push_failed")) { AuthenticationRequired=authenticationRequired };
+            catch (OperationFailedAppException exception)
+            {
+                authenticationRequired = exception.ErrorCode == "git_authentication";
+                if (!authenticationRequired && exception.ErrorCode == "git_operation_failed") pushDiagnostic = exception.Message;
+            }
+            catch (OperationCanceledException) { }
+            return new RepositoryEditResult("commit", newHead, true, true, pushed, pushed ? null : pushDiagnostic ?? LocalizedText.Get("edit.push_failed")) { AuthenticationRequired=authenticationRequired };
         }, cancellationToken);
 
     private static void ValidatePath(string root, string path)

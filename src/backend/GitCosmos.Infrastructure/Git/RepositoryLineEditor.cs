@@ -16,7 +16,8 @@ public class RepositoryLineEditor(IBoundedGitProcessRunner reader, IGitBlobReade
     private async Task<string> Git(string root, IReadOnlyList<string> args, CancellationToken ct)
     {
         var result = await reader.RunLimitedAsync(root, args, 2_000_000, ct);
-        if (result.ExitCode != 0 || result.Truncated) throw Failed();
+        if (result.ExitCode != 0) throw GitFailure.From(result);
+        if (result.Truncated) throw Failed();
         return result.Output;
     }
     private async Task<T> Locked<T>(string root, Func<Task<T>> action, CancellationToken ct)
@@ -35,7 +36,8 @@ public class RepositoryLineEditor(IBoundedGitProcessRunner reader, IGitBlobReade
             await using (var stream = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None, 8192, true)) await stream.WriteAsync(bytes, ct);
             // --path applies Git's clean/eol attributes to untracked files; selected results are already in index format.
             var hash = await writer.RunAsync(root, ["hash-object", cleanPath is null ? "--no-filters" : "--path=" + cleanPath, "-w", "--", temp], ct);
-            var oid = hash.Output.Trim(); if (hash.ExitCode != 0 || hash.Truncated || !GitHistoryParser.IsSha(oid)) throw Failed();
+            if (hash.ExitCode != 0) throw GitFailure.From(hash);
+            var oid = hash.Output.Trim(); if (hash.Truncated || !GitHistoryParser.IsSha(oid)) throw Failed();
             return oid;
         }
         finally { if (File.Exists(temp)) File.Delete(temp); }
@@ -167,7 +169,8 @@ public class RepositoryLineEditor(IBoundedGitProcessRunner reader, IGitBlobReade
         if ((await Read(root, request.Request.File, ct)).View.Token != state.View.Token) throw Stale();
         ct.ThrowIfCancellationRequested(); CommitExplorer.SafePath(root, path);
         var result = await writer.RunAsync(root, plan.RemovesEntry ? ["update-index", "--force-remove", "--", path] : ["update-index", "--add", "--cacheinfo", state.Mode, oid, path], ct);
-        if (result.ExitCode != 0 || result.Truncated) throw Failed();
+        if (result.ExitCode != 0) throw GitFailure.From(result);
+        if (result.Truncated) throw Failed();
         return true;
     }, ct);
     private static string Hash(string text) => Hash(Encoding.UTF8.GetBytes(text));

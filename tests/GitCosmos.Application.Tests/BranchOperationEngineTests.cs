@@ -18,6 +18,22 @@ public class BranchOperationEngineTests
         f.Writer.Verify(x => x.RunAsync(f.Root, It.Is<IReadOnlyList<string>>(args => args.Contains("--autostash") && !args.Contains("--no-autostash")), It.IsAny<CancellationToken>()), Times.Once);
     }
     [Theory]
+    [InlineData("keep", "switch")]
+    [InlineData("stash", "stash", "switch", "stash")]
+    [InlineData("discard", "reset", "clean", "switch")]
+    public async Task RemoteCheckoutAppliesTheExplicitDirtyWorktreeChoice(string action, params string[] commands)
+    {
+        using var f = new Fixture(); f.Read("status", "? local.txt\0");
+        var request = Request("checkoutRemote", true) with { NewName = "tracking-local", LocalChangesAction = action };
+        var plan = await f.Engine.PrepareAsync(f.Root, f.Local, request, default);
+        await f.Engine.ExecuteAsync(f.Root, request, plan, default);
+        var actual = f.Writer.Invocations.Select(call => ((IReadOnlyList<string>)call.Arguments[1])[0]).ToArray();
+        Assert.Equal(commands, actual);
+        if (action == "stash") Assert.Contains("--include-untracked", (IReadOnlyList<string>)f.Writer.Invocations[0].Arguments[1]);
+        if (action == "discard") Assert.Contains("--hard", (IReadOnlyList<string>)f.Writer.Invocations[0].Arguments[1]);
+        if (action == "stash") Assert.Contains("--index", (IReadOnlyList<string>)f.Writer.Invocations.Last().Arguments[1]);
+    }
+    [Theory]
     [InlineData(false, false)][InlineData(true, false)][InlineData(false, true)][InlineData(true, true)]
     public async Task InteractiveRebaseFlagsAreSignedWithoutInvalidatingTheDisplayedCommitSet(bool updateRefs, bool backup)
     {

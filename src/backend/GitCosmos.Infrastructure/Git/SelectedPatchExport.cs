@@ -15,14 +15,16 @@ internal static class SelectedPatchExport
         {
             await File.WriteAllBytesAsync(first, before, ct); await File.WriteAllBytesAsync(second, after, ct);
             var output = await reader.RunLimitedAsync(root, ["diff", "--no-index", "--patch", "--binary", "--full-index", "--no-ext-diff", "--no-textconv", "--no-color", "--no-renames", "--unified=3", "--output-indicator-new=+", "--output-indicator-old=-", "--output-indicator-context= ", "--", first, second], limit, ct);
-            if (output.ExitCode is not (0 or 1) || output.Truncated) throw Failed();
+            if (output.ExitCode is not (0 or 1)) throw GitFailure.From(output);
+            if (output.Truncated) throw Failed();
             var a = LocalFiles.QuotePath("a/" + path); var b = LocalFiles.QuotePath("b/" + path);
             var header = "diff --git " + a + " " + b + "\n" + (newFile ? "new file mode 100644\n" : removed ? "deleted file mode 100644\n" : "");
             if (output.Output.Length == 0)
             {
                 if (!newFile && !removed) return "";
                 var hash = await reader.RunLimitedAsync(root, ["hash-object", "--no-filters", "--", first], 200, ct);
-                var oid = hash.Output.Trim(); if (hash.ExitCode != 0 || hash.Truncated || !GitHistoryParser.IsSha(oid)) throw Failed();
+                if (hash.ExitCode != 0) throw GitFailure.From(hash);
+                var oid = hash.Output.Trim(); if (hash.Truncated || !GitHistoryParser.IsSha(oid)) throw Failed();
                 var zero = new string('0', oid.Length);
                 return header + "index " + (newFile ? zero + ".." + oid : oid + ".." + zero) + "\n";
             }

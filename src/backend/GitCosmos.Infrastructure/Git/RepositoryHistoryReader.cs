@@ -28,7 +28,7 @@ public class RepositoryHistoryReader(IBoundedGitProcessRunner runner, IGitReposi
     private async Task<string> RunAsync(string path, IReadOnlyList<string> args, CancellationToken cancellationToken)
     {
         var result = await runner.RunLimitedAsync(path, args, MetadataLimit, cancellationToken);
-        if (result.ExitCode != 0) throw new OperationFailedAppException(LocalizedText.Get("history.failed"));
+        if (result.ExitCode != 0) throw GitFailure.From(result);
         if (result.Truncated) throw new OperationFailedAppException(LocalizedText.Get("history.limit"));
         return result.Output;
     }
@@ -37,9 +37,11 @@ public class RepositoryHistoryReader(IBoundedGitProcessRunner runner, IGitReposi
     {
         var refs = await RunAsync(path, ["for-each-ref", "--format=%(refname)%00%(objectname)%00"], cancellationToken);
         var head = await runner.RunLimitedAsync(path, ["rev-parse", "--verify", "--quiet", "HEAD"], 256, cancellationToken);
-        if (head.Truncated || head.ExitCode is not (0 or 1)) throw new OperationFailedAppException(LocalizedText.Get("history.failed"));
+        if (head.Truncated) throw new OperationFailedAppException(LocalizedText.Get("history.limit"));
+        if (head.ExitCode is not (0 or 1)) throw GitFailure.From(head);
         var symbolic = await runner.RunLimitedAsync(path, ["symbolic-ref", "--quiet", "HEAD"], 32768, cancellationToken);
-        if (symbolic.Truncated || symbolic.ExitCode is not (0 or 1)) throw new OperationFailedAppException(LocalizedText.Get("history.failed"));
+        if (symbolic.Truncated) throw new OperationFailedAppException(LocalizedText.Get("history.limit"));
+        if (symbolic.ExitCode is not (0 or 1)) throw GitFailure.From(symbolic);
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(refs + "\0HEAD\0" + head.Output + "\0" + symbolic.Output)));
     }
 
@@ -157,11 +159,11 @@ public class RepositoryHistoryReader(IBoundedGitProcessRunner runner, IGitReposi
             if (file.OriginalPath != null) paths.Add(file.OriginalPath);
             var args = DiffArguments(file.SourceSha is null ? details.Commit : details.Commit with { Sha = file.SourceSha, Parents = file.SourceBaseSha is null ? [] : [file.SourceBaseSha] });
             var numbers = await runner.RunLimitedAsync(localPath, [.. args, "--numstat", "-z", "--", .. paths], DiffLimit, cancellationToken);
-            if (numbers.ExitCode != 0) throw new OperationFailedAppException(LocalizedText.Get("history.failed"));
+            if (numbers.ExitCode != 0) throw GitFailure.From(numbers);
             if (numbers.Truncated) return new GitFileDiff(path, "working", "tooLarge", "");
             if (numbers.Output.StartsWith("-\t-\t", StringComparison.Ordinal)) return new GitFileDiff(path, "working", "binary", "");
             var patch = await runner.RunLimitedAsync(localPath, [.. args, "--patch", "--unified=3", "--", .. paths], DiffLimit, cancellationToken);
-            if (patch.ExitCode != 0) throw new OperationFailedAppException(LocalizedText.Get("history.failed"));
+            if (patch.ExitCode != 0) throw GitFailure.From(patch);
             if (patch.Truncated || patch.Output.Count(x => x == '\n') > 4000) return new GitFileDiff(path, "working", "tooLarge", "");
             return new GitFileDiff(path, "working", patch.Output.Length == 0 ? "empty" : "text", patch.Output);
         }, cancellationToken);

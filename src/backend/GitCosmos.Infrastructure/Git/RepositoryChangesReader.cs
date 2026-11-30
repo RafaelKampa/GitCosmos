@@ -24,7 +24,7 @@ public class RepositoryChangesReader(IBoundedGitProcessRunner runner, IGitReposi
             throw new ValidationAppException(LocalizedText.Get("dashboard.root_changed"));
         var result = await runner.RunLimitedAsync(localPath,
             ["-c", "core.fsmonitor=false", "status", "--porcelain=v2", "--branch", "-z", "--untracked-files=all", "--ignore-submodules=none", "--renames", "--ahead-behind"], 1_000_000, cancellationToken);
-        if (result.ExitCode != 0) throw new OperationFailedAppException(LocalizedText.Get("dashboard.status_failed"));
+        if (result.ExitCode != 0) throw GitFailure.From(result);
         if (result.Truncated) throw new OperationFailedAppException(LocalizedText.Get("changes.list_limit"));
         return GitChangesParser.Parse(result.Output);
     }
@@ -48,10 +48,10 @@ public class RepositoryChangesReader(IBoundedGitProcessRunner runner, IGitReposi
             var arguments = new List<string> { "--literal-pathspecs", "-c", "core.fsmonitor=false", "diff", "--no-ext-diff", "--no-textconv", "--no-color", "--no-relative", "--no-exit-code", "--no-quiet", "--submodule=short", "--find-renames" };
             if (area == "staged") arguments.Add("--cached");
             var numbers = await runner.RunLimitedAsync(localPath, [.. arguments, "--numstat", "-z", "--", .. paths], MaximumDiffCharacters, cancellationToken);
-            if (numbers.ExitCode != 0) throw new OperationFailedAppException(LocalizedText.Get("changes.diff_failed"));
+            if (numbers.ExitCode != 0) throw GitFailure.From(numbers);
             if (numbers.Output.StartsWith("-\t-\t", StringComparison.Ordinal)) return new(path, area, "binary", "");
             var result = await runner.RunLimitedAsync(localPath, [.. arguments, "--patch", "--unified=3", "--", .. paths], MaximumDiffCharacters, cancellationToken);
-            if (result.ExitCode != 0) throw new OperationFailedAppException(LocalizedText.Get("changes.diff_failed"));
+            if (result.ExitCode != 0) throw GitFailure.From(result);
             if (result.Truncated || result.Output.Count(c => c == '\n') > 4000) return new(path, area, "tooLarge", "");
             return new(path, area, result.Output.Length == 0 ? "empty" : "text", result.Output);
         }

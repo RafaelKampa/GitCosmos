@@ -18,7 +18,8 @@ public class RepositoryConflicts(IBoundedGitProcessRunner reader, IGitBlobReader
     private async Task<string> ReadGitAsync(string root, IReadOnlyList<string> args, CancellationToken ct)
     {
         var output = await reader.RunLimitedAsync(root, args, 2_000_000, ct);
-        if (output.Truncated || output.ExitCode != 0) throw Failed();
+        if (output.ExitCode != 0) throw GitFailure.From(output);
+        if (output.Truncated) throw Failed();
         return output.Output;
     }
     private async Task<T> LockedAsync<T>(string root, Func<Task<T>> action, CancellationToken ct)
@@ -127,7 +128,7 @@ public class RepositoryConflicts(IBoundedGitProcessRunner reader, IGitBlobReader
         }
         // A failed/cancelled add may leave a saved resolution: never retry or roll back automatically.
         var result = await writer.RunAsync(root, ["--literal-pathspecs", "add", "--all", "--", request.File.Path], ct);
-        if (result.ExitCode != 0) throw Failed();
+        if (result.ExitCode != 0) throw GitFailure.From(result);
         var remaining = await ReadGitAsync(root, ["--literal-pathspecs", "ls-files", "--unmerged", "-z", "--", request.File.Path], ct);
         if (remaining.Length > 0) throw Failed();
         return true;

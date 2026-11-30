@@ -13,7 +13,7 @@ public class GitCloneRunner : IGitCloneRunner
         {
             var result=await _runner.RunLimitedAsync(Path.GetDirectoryName(destinationPath)!, ["clone", "--", remoteUrl, destinationPath], 200_000, cancellationToken);
             if(result.ExitCode!=0)throw GitFailure.From(result);
-            return new(result.ExitCode,result.Output);
+            return new(result.ExitCode,result.Output) { Error = result.Error };
         }
         finally { _slots.Release(); }
     }

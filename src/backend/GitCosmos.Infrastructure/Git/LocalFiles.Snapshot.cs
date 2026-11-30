@@ -28,7 +28,8 @@ public partial class LocalFiles
         async Task<string> Run(IReadOnlyList<string> arguments)
         {
             var result = await writer.RunWithIndexAsync(root, arguments, temporary, ct);
-            if (result.ExitCode != 0 || result.Truncated) throw Failed();
+            if (result.ExitCode != 0) throw GitFailure.From(result);
+            if (result.Truncated) throw Failed();
             return result.Output;
         }
     }

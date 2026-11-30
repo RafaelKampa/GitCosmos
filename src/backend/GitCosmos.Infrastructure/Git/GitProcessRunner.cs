@@ -12,7 +12,7 @@ public class GitProcessRunner(string executable, TimeSpan timeout) : IGitProcess
     public async Task<GitCommandResult> RunAsync(string directory, IReadOnlyList<string> arguments, CancellationToken cancellationToken = default)
     {
         var result = await RunLimitedAsync(directory, arguments, int.MaxValue, cancellationToken);
-        return new(result.ExitCode, result.Output);
+        return new(result.ExitCode, result.Output) { Error = result.Error };
     }
 
     public Task<LimitedGitOutput> RunLimitedAsync(string directory, IReadOnlyList<string> arguments, int maximumCharacters, CancellationToken cancellationToken = default) =>

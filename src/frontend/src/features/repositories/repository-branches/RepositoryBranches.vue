@@ -26,7 +26,8 @@ const loading = ref(true); const busy = ref(false); const error = ref(''); const
 const remoteContext = ref<{name: string; x: number; y: number} | null>(null); const editingRemote = ref('');
 function remoteMenu(event: MouseEvent | KeyboardEvent, name: string) { if (busy.value) return; if (event instanceof KeyboardEvent && event.key !== 'ContextMenu' && !(event.key === 'F10' && event.shiftKey)) return; event.preventDefault(); event.stopPropagation(); const rect = (event.currentTarget as HTMLElement).getBoundingClientRect(); remoteContext.value = { name, x: event instanceof MouseEvent ? event.clientX : rect.left, y: event instanceof MouseEvent ? event.clientY : rect.bottom }; }
 function editRemote(name: string) { remoteContext.value = null; editingRemote.value = name; }
-const action = ref<{ branch: BranchItem; operation: BranchOperation } | null>(null);
+const action = ref<{ branch: BranchItem; operation: BranchOperation; checkoutPrompt?: boolean } | null>(null);
+let branchClickTimer: ReturnType<typeof setTimeout> | undefined;
 let readController: AbortController | undefined; let resourceController: AbortController | undefined;
 let navigationController: AbortController | undefined;
 const currentBranch = computed(() => resources.value.currentBranch || snapshot.value?.currentBranch || '');
@@ -68,6 +69,20 @@ function openHistory(branch: BranchItem) {
   preferences.repositoryTabs[props.repositoryId] = 'history';
   void router.push(props.workspaceId ? `/workspaces/${props.workspaceId}/repositories/${props.repositoryId}` : `/repositories/${props.repositoryId}`);
 }
+function scheduleHistory(branch: BranchItem) { if (branchClickTimer) clearTimeout(branchClickTimer); branchClickTimer = setTimeout(() => { branchClickTimer = undefined; openHistory(branch); }, 240); }
+async function checkoutBranch(branch: BranchItem) {
+  if (branchClickTimer) clearTimeout(branchClickTimer); branchClickTimer = undefined;
+  if (busy.value || branch.isCurrent || branch.isCheckedOut) return;
+  const operation: BranchOperation = branch.isRemote ? 'checkoutRemote' : 'checkout';
+  const current = new AbortController(); navigationController?.abort(); navigationController = current;
+  try {
+    const response = await changesApi.getChanges(props.workspaceId, props.repositoryId, current.signal);
+    if (current.signal.aborted) return;
+    if (!response.result) throw new ApiError(i18n.t('changesError'));
+    if (response.result.status.changedFiles > 0) action.value = { branch, operation, checkoutPrompt: true };
+    else await choose(branch, operation);
+  } catch (cause) { if (!current.signal.aborted) error.value = failure(cause); }
+}
 async function choose(branch: BranchItem, operation: BranchOperation | 'copy') {
   if (busy.value) return;
   navigationController?.abort();
@@ -104,7 +119,7 @@ watch([() => props.repositoryId, () => props.workspaceId, () => props.remoteMode
 watch(() => preferences.repositoryVersions[props.repositoryId], () => load());
 watch(() => preferences.resourceVersions[props.repositoryId], () => load());
 watch(() => useExplorerStore().localVersions[props.repositoryId], () => load(true));
-onUnmounted(() => { readController?.abort(); resourceController?.abort(); navigationController?.abort(); });
+onUnmounted(() => { readController?.abort(); resourceController?.abort(); navigationController?.abort(); if (branchClickTimer) clearTimeout(branchClickTimer); });
 </script>
 <template>
   <section class="local-branches" :aria-label="i18n.t(remoteMode ? 'repositoryRemotesTab' : 'repositoryBranchesTab')" :aria-busy="loading || busy">
@@ -115,7 +130,7 @@ onUnmounted(() => { readController?.abort(); resourceController?.abort(); naviga
       <div v-for="group in groups" :key="group" class="remote-branch-group"><h4 v-if="group" tabindex="0" aria-haspopup="menu" @contextmenu="remoteMenu($event, group)" @keydown="remoteMenu($event, group)">{{ group }}</h4><ul class="local-branch-list">
         <li v-for="branch in visible.filter(item => !remoteMode || item.remote === group)" :key="branch.name" :class="{ 'stale-branch-selected': !remoteMode && groupPreferences.stale[repositoryId]?.includes(branch.name) }">
           <BranchContextMenu v-slot="{ opened, menuId }" :branch="branch" :current-branch="currentBranch" :disabled="busy" @open="loadResources" @select="choose(branch, $event)">
-            <div class="branch-row"><button class="branch-select" :class="{ current: branch.isCurrent }" :title="branch.name + '\n' + branch.sha" :disabled="busy" :aria-pressed="selected === branch.name || !!(!remoteMode && groupPreferences.stale[repositoryId]?.includes(branch.name))" aria-haspopup="menu" :aria-expanded="opened" :aria-controls="opened ? menuId : undefined" aria-keyshortcuts="Shift+F10" @click="openHistory(branch)"><BranchIcon /><span class="branch-name"><MaterialIcon v-if="branch.isCurrent" class="current-mark" name="check" />{{ branch.isRemote ? branch.sourceBranch : branch.name }}</span><span v-if="branch.isCurrent" class="branch-meta">({{ i18n.t('branchCurrent') }})</span></button></div>
+            <div class="branch-row"><button class="branch-select" :class="{ current: branch.isCurrent }" :title="branch.name + '\n' + branch.sha" :disabled="busy" :aria-pressed="selected === branch.name || !!(!remoteMode && groupPreferences.stale[repositoryId]?.includes(branch.name))" aria-haspopup="menu" :aria-expanded="opened" :aria-controls="opened ? menuId : undefined" aria-keyshortcuts="Shift+F10" @click="scheduleHistory(branch)" @dblclick.prevent="checkoutBranch(branch)"><BranchIcon /><span class="branch-name"><MaterialIcon v-if="branch.isCurrent" class="current-mark" name="check" />{{ branch.isRemote ? branch.sourceBranch : branch.name }}</span><span v-if="branch.isCurrent" class="branch-meta">({{ i18n.t('branchCurrent') }})</span></button></div>
             <small v-if="branch.upstream" class="branch-meta" :title="branch.upstream"><MaterialIcon name="subdirectory_arrow_right" /> {{ branch.upstream.replace(/^refs\/remotes\//, '') }}</small><small v-if="branch.isCheckedOut && !branch.isCurrent" class="branch-meta">{{ i18n.t('branchOtherWorktree') }}</small>
           </BranchContextMenu>
         </li>
@@ -125,7 +140,7 @@ onUnmounted(() => { readController?.abort(); resourceController?.abort(); naviga
     </template>
     <ContextPopup v-if="remoteContext" :x="remoteContext.x" :y="remoteContext.y" :label="remoteContext.name" @close="remoteContext = null"><button role="menuitem" @click="editRemote(remoteContext.name)">{{ i18n.t('remoteEdit') }}</button><button role="menuitem" @click="action = { operation: 'remoteDelete', branch: { name: remoteContext.name, sha: '', upstream: null, isCurrent: false, isCheckedOut: false, isRemote: false, remote: remoteContext.name, sourceBranch: '' } }; remoteContext = null">{{ i18n.t('remoteDelete') }}</button></ContextPopup>
     <RemoteEditDialog v-if="editingRemote" :key="repositoryId + '/' + workspaceId + '/' + editingRemote" :repository-id="repositoryId" :workspace-id="workspaceId" :remote="editingRemote" @busy="busy = $event" @close="editingRemote = ''; busy = false" @changed="success = $event; invalidate()" @uncertain="invalidate" />
-    <BranchActionDialog v-if="action" :repository-id="repositoryId" :workspace-id="workspaceId" :branch="action.branch" :operation="action.operation" :resources="resources" @busy="busy = $event" @close="close" @changed="changed" @uncertain="invalidate" />
+    <BranchActionDialog v-if="action" :repository-id="repositoryId" :workspace-id="workspaceId" :branch="action.branch" :operation="action.operation" :resources="resources" :checkout-prompt="action.checkoutPrompt" @busy="busy = $event" @close="close" @changed="changed" @uncertain="invalidate" />
   </section>
 </template>
 <style scoped>

@@ -16,8 +16,8 @@ public class CommitOperations(IBoundedGitProcessRunner reader, IGitMutationRunne
     { var value = await reader.RunLimitedAsync(root, args, 2_000_000, token); if (value.ExitCode != 0 || value.Truncated) throw GitFailure.From(value); return value.Output; }
     private async Task<string> Sha(string root, string value, CancellationToken token)
     { var sha = (await Read(root, ["rev-parse", "--verify", "--end-of-options", value + "^{commit}"], token)).Trim(); if (!GitHistoryParser.IsSha(sha)) throw Invalid(); return sha; }
-    private async Task<string[]> Stashes(string root, CancellationToken token)
-    { var fields = (await Read(root, ["stash", "list", "--no-color", "--no-show-signature", "--encoding=UTF-8", "-z", "--format=%H%x00%gs", "--max-count=501"], token)).Split('\0'); if (fields[^1] != "" || (fields.Length - 1) % 2 != 0 || fields.Where((_, index) => index < fields.Length - 1 && index % 2 == 0).Any(value => !GitHistoryParser.IsSha(value))) throw Invalid(); return fields[..^1]; }
+    private async Task<string[]> Stashes(string root, CancellationToken token, int limit = 501)
+    { var fields = (await Read(root, ["stash", "list", "--no-color", "--no-show-signature", "--encoding=UTF-8", "-z", "--format=%H%x00%gs", "--max-count=" + limit], token)).Split('\0'); if (fields[^1] != "" || (fields.Length - 1) % 2 != 0 || fields.Where((_, index) => index < fields.Length - 1 && index % 2 == 0).Any(value => !GitHistoryParser.IsSha(value))) throw Invalid(); return fields[..^1]; }
     public async Task<CommitActionContext> ContextAsync(string root, string sha, CancellationToken token)
     {
         if (!GitHistoryParser.IsSha(sha)) throw Invalid(); sha = await Sha(root, sha, token);
@@ -85,7 +85,6 @@ public class CommitOperations(IBoundedGitProcessRunner reader, IGitMutationRunne
         }
         if (request.Operation == "commitReset" && (request.Destination is not ("soft" or "mixed" or "hard") || request.Confirmation != context.Sha)) throw Invalid();
         if (request.Operation is "commitCherryPick" or "commitRevert" && context.Parents.Count > 1 && (!int.TryParse(request.Destination, out var parent) || parent < 1 || parent > context.Parents.Count)) throw Invalid();
-        if (request.Operation == "stashDelete" && request.Confirmation != context.StashReference) throw Invalid();
         if (request.Operation == "stashRename" && (string.IsNullOrWhiteSpace(request.Message) || request.Message.Length > 200 || request.Message.Any(char.IsControl))) throw Invalid();
         if (request.Operation is "commitInteractiveRebase" or "commitReword" or "commitEdit" or "commitSquash" or "commitFixup" or "commitDrop")
         {
@@ -127,15 +126,39 @@ public class CommitOperations(IBoundedGitProcessRunner reader, IGitMutationRunne
             "commitRebase" => ["-c", "core.editor=true", "rebase", request.AutoStash ? "--autostash" : "--no-autostash", "--no-update-refs", "--no-rebase-merges", context.Sha],
             "stashApply" => ["stash", "apply", "--index", context.Sha],
             "stashDelete" => ["stash", "drop", context.StashReference!],
-            "stashRename" => ["stash", "store", "-m", request.Message, context.Sha],
+            "stashRename" => [],
             _ => throw Invalid()
         };
-        var result = await writer.RunAsync(root, args, token); if (result.ExitCode != 0) throw GitFailure.From(result);
+        LimitedGitOutput result;
+        string? renamedStashSha = null;
+        if (request.Operation == "stashRename")
+        {
+            var tree = (await Read(root, ["show", "-s", "--format=%T", context.Sha], token)).Trim();
+            if (!GitHistoryParser.IsSha(tree)) throw Invalid();
+            var create = new List<string> { "commit-tree", tree };
+            foreach (var parent in context.Parents) { create.Add("-p"); create.Add(parent); }
+            create.Add("-m"); create.Add(request.Message);
+            renamedStashSha = (await Read(root, create, token)).Trim();
+            if (!GitHistoryParser.IsSha(renamedStashSha)) throw Invalid();
+            var label = "On " + (context.CurrentBranch.Length > 0 ? context.CurrentBranch : "HEAD") + ": " + request.Message;
+            result = await writer.RunAsync(root, ["stash", "store", "-m", label, renamedStashSha], token);
+        }
+        else result = await writer.RunAsync(root, args, token);
+        if (result.ExitCode != 0) throw GitFailure.From(result);
+        if (request.Operation == "stashApply" && request.DropStashAfterApply)
+        {
+            var currentStashes = await Stashes(root, token);
+            var stashIndex = int.Parse(context.StashReference![7..^1], System.Globalization.CultureInfo.InvariantCulture);
+            var entry = stashIndex * 2;
+            if (entry >= currentStashes.Length || currentStashes[entry] != context.Sha) throw new ConflictAppException(LocalizedText.Get("edit.stale"));
+            var drop = await writer.RunAsync(root, ["stash", "drop", "stash@{" + (entry / 2) + "}"], token);
+            if (drop.ExitCode != 0) throw GitFailure.From(drop);
+        }
         if (request.Operation == "commitTag" && request.PublishTag) await TagPublication.PublishCreated(reader, writer, root, request.Remote, request.NewName, plan.PublishTargetHash, token);
         if (request.Operation == "stashRename")
         {
             var original = int.Parse(context.StashReference![7..^1], System.Globalization.CultureInfo.InvariantCulture);
-            var values = await Stashes(root, token); if (values.Length < (original + 2) * 2 || values[0] != context.Sha || values[(original + 1) * 2] != context.Sha) throw new ConflictAppException(LocalizedText.Get("edit.stale"));
+            var values = await Stashes(root, token, 502); if (values.Length < (original + 2) * 2 || values[0] != renamedStashSha || values[(original + 1) * 2] != context.Sha) throw new ConflictAppException(LocalizedText.Get("edit.stale"));
             var drop = await writer.RunAsync(root, ["stash", "drop", "stash@{" + (original + 1) + "}"], token); if (drop.ExitCode != 0) throw GitFailure.From(drop);
         }
         return context.Sha;

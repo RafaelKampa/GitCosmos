@@ -75,9 +75,10 @@ public class BranchOperationEngine(IBoundedGitProcessRunner reader, IGitMutation
         var recovery = request.Operation is "continue" or "abort";
         if (recovery ? resources.OperationState is not ("merge" or "rebase" or "cherry-pick" or "revert") : resources.OperationState.Length > 0) throw new ConflictAppException(LocalizedText.Get("edit.in_progress"));
         var status = await ReadAsync(path, ["status", "--porcelain=v2", "-z", "--untracked-files=all"], token);
+        if (request.Operation == "checkoutRemote" && request.LocalChangesAction is not ("" or "keep" or "stash" or "discard")) throw Invalid();
         var head = local.HasCommits ? await ShaAsync(path, "HEAD", token) : "";
         var cleanOperation = request.Operation is "merge" or "rebase" or "interactiveRebase" or "pull" or "checkoutRemote" || request.Operation == "fastForward" && source.IsCurrent;
-        if (cleanOperation && ((status.Length > 0 && !(request.Operation == "rebase" && request.AutoStash)) || request.Operation != "checkoutRemote" && (local.IsDetached || head.Length == 0))) throw new ConflictAppException(LocalizedText.Get("branch.checkout_blocked"));
+        if (cleanOperation && ((status.Length > 0 && !(request.Operation == "rebase" && request.AutoStash) && !(request.Operation == "checkoutRemote" && (request.LocalChangesAction is "keep" or "stash" or "discard"))) || request.Operation != "checkoutRemote" && (local.IsDetached || head.Length == 0))) throw new ConflictAppException(LocalizedText.Get("branch.checkout_blocked"));
         if (request.IsRemote && request.Operation is "rename" or "delete" or "checkout" or "push" or "fastForward" or "setUpstream" or "unsetUpstream") throw Invalid();
         if (request.Operation is "rename" or "delete" || request.Operation == "fastForward" && source.IsCheckedOut && !source.IsCurrent) throw new ConflictAppException(LocalizedText.Get("branch.checked_out"));
         var target = ""; var targetSha = ""; var urls = ""; string? url = null; var published = false;
@@ -215,8 +216,23 @@ public class BranchOperationEngine(IBoundedGitProcessRunner reader, IGitMutation
             return await InteractiveRebase.ExecuteAsync(path, plan.Sha, request.Steps, writer, token, updateRefs: request.UpdateRefs, backupHead: request.BackupBranch ? plan.Head : null);
         }
         if (args.Count == 0) throw Invalid();
+        if (request.Operation == "checkoutRemote" && request.LocalChangesAction == "stash")
+        {
+            var stash = await writer.RunAsync(path, ["stash", "push", "--include-untracked", "-m", "GitCosmos branch checkout"], token);
+            if (stash.ExitCode != 0) throw GitFailure.From(stash);
+        }
+        else if (request.Operation == "checkoutRemote" && request.LocalChangesAction == "discard")
+        {
+            var reset = await writer.RunAsync(path, ["reset", "--hard"], token); if (reset.ExitCode != 0) throw GitFailure.From(reset);
+            var clean = await writer.RunAsync(path, ["clean", "-fd"], token); if (clean.ExitCode != 0) throw GitFailure.From(clean);
+        }
         var result = await writer.RunAsync(path, args, token);
         if (result.ExitCode != 0) throw GitFailure.From(result);
+        if (request.Operation == "checkoutRemote" && request.LocalChangesAction == "stash")
+        {
+            var restore = await writer.RunAsync(path, ["stash", "pop", "--index"], token);
+            if (restore.ExitCode != 0) throw GitFailure.From(restore);
+        }
         if (request.Operation == "tag" && request.PublishTag) await TagPublication.PublishCreated(reader, writer, path, request.Remote, request.NewName, plan.PublishTargetHash, token);
         return request.Operation == "worktree" ? plan.Target : request.Name;
     }

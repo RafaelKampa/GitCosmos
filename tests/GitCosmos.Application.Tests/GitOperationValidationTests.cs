@@ -13,6 +13,12 @@ public class GitOperationValidationTests
         var request = value with { CheckoutAfterCreate = operation is "create" or "commitCreate", DeleteRemoteCounterpart = operation == "delete", AutoStash = operation is "rebase" or "commitRebase", UpdateRefs = operation is "interactiveRebase" or "commitInteractiveRebase", BackupBranch = operation is "interactiveRebase" or "commitInteractiveRebase" };
         Assert.True(validator.Validate(request).IsValid);
         Assert.False(validator.Validate(new RepositoryBranchRequest(1, 0, "fetch", "feature", CheckoutAfterCreate: true, DeleteRemoteCounterpart: true, AutoStash: true, UpdateRefs: true, BackupBranch: true)).IsValid);
+        Assert.True(validator.Validate(new RepositoryBranchRequest(1, 0, "checkout", "feature", LocalChangesAction: "stash")).IsValid);
+        Assert.True(validator.Validate(new RepositoryBranchRequest(1, 0, "checkoutRemote", "origin/feature", IsRemote: true, LocalChangesAction: "discard")).IsValid);
+        Assert.False(validator.Validate(new RepositoryBranchRequest(1, 0, "fetch", "feature", LocalChangesAction: "discard")).IsValid);
+        Assert.False(validator.Validate(new RepositoryBranchRequest(1, 0, "checkoutRemote", "origin/feature", IsRemote: true, LocalChangesAction: "overwrite")).IsValid);
+        Assert.True(validator.Validate(new RepositoryBranchRequest(1, 0, "stashApply", "commit", DropStashAfterApply: true)).IsValid);
+        Assert.False(validator.Validate(new RepositoryBranchRequest(1, 0, "stashDelete", "commit", DropStashAfterApply: true)).IsValid);
     }
     [Fact]
     public void RejectsSpecializedFlagsForUnrelatedOperationsAndAcceptsResourceMenuCommands()

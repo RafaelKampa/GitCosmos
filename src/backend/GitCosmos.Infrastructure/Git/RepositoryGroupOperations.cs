@@ -16,7 +16,8 @@ public class RepositoryGroupOperations(IBoundedGitProcessRunner reader, IGitMuta
     private async Task<string> Read(string root, string[] arguments, CancellationToken token, bool absent = false)
     {
         var result = await reader.RunLimitedAsync(root, arguments, 1_000_000, token);
-        if (result.Truncated || result.ExitCode != 0 && !(absent && result.ExitCode == 1)) throw Failed();
+        if (result.ExitCode != 0 && !(absent && result.ExitCode == 1)) throw GitFailure.From(result);
+        if (result.Truncated) throw Failed();
         return result.Output;
     }
     private static void ModulesFile(string root)

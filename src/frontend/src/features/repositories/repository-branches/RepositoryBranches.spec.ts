@@ -34,7 +34,7 @@ it('updates a changed branch SHA in place and keeps known branches after a backg
 it('does not restart an initial branch read when a notification arrives', async () => { const api = mock(); const pending = deferred<CustomResponse<LocalGitBranches>>(); api.list.mockReturnValueOnce(pending.promise); const page = render(); useExplorerStore().localVersions[2] = 1; await flushPromises(); expect(api.list).toHaveBeenCalledTimes(1); pending.resolve(ok(data)); await flushPromises(); expect(page.findAll('.branch-row')).toHaveLength(2); });
 async function refreshResources() { const prefs = useExplorerPreferences(); prefs.resourceVersions[2] = (prefs.resourceVersions[2] ?? 0) + 1; await flushPromises(); }
 it('reloads branch references after a local filesystem notification', async () => { const api = mock(); render(); await flushPromises(); useExplorerStore().localVersions[2] = 1; await flushPromises(); expect(api.list).toHaveBeenCalledTimes(2); });
-it('sorts branch names from the group preference and exposes stale selection without changing Git', async () => { mock(); const page = render(); await flushPromises(); const groups = useGitGroups(); groups.sorts['2:branches'] = 'alphabetical'; groups.stale[2] = ['feature/other']; await flushPromises(); expect(page.findAll('.branch-select').map(button => button.attributes('title')!.split('\n')[0])).toEqual(['feature/other', 'main']); expect(page.get('.stale-branch-selected .branch-select').attributes('aria-pressed')).toBe('true'); groups.sorts['2:branches'] = 'reverse'; await flushPromises(); expect(page.findAll('.branch-select')[0]!.text()).toContain('main'); await page.findAll('.branch-select')[0]!.trigger('click'); expect(groups.stale[2]).toEqual([]); });
+it('sorts branch names from the group preference and exposes stale selection without changing Git', async () => { mock(); const page = render(); await flushPromises(); const groups = useGitGroups(); groups.sorts['2:branches'] = 'alphabetical'; groups.stale[2] = ['feature/other']; await flushPromises(); expect(page.findAll('.branch-select').map(button => button.attributes('title')!.split('\n')[0])).toEqual(['feature/other', 'main']); expect(page.get('.stale-branch-selected .branch-select').attributes('aria-pressed')).toBe('true'); groups.sorts['2:branches'] = 'reverse'; await flushPromises(); expect(page.findAll('.branch-select')[0]!.text()).toContain('main'); vi.useFakeTimers(); await page.findAll('.branch-select')[0]!.trigger('click'); await vi.advanceTimersByTimeAsync(250); vi.useRealTimers(); await flushPromises(); expect(groups.stale[2]).toEqual([]); });
 function render(remoteMode = false) {
   const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/:pathMatch(.*)*', component: { template: '<div />' } }] });
   view = mount(RepositoryBranches, { props: { repositoryId: 2, workspaceId: 1, remoteMode }, global: { plugins: [router], stubs: { Teleport: true, BranchActionDialog: true, RemoteEditDialog: true } } }); return view;
@@ -45,6 +45,21 @@ it.each([0, 1])('opens history after checkout only when the resulting working tr
   const page = render(); await flushPromises(); const prefs = useExplorerPreferences(); prefs.repositoryTabs[2] = 'changes';
   page.findAllComponents(BranchContextMenu).find(item => item.props('branch').name === 'feature/other')!.vm.$emit('select', 'checkout'); await flushPromises(); page.getComponent(BranchActionDialog).vm.$emit('changed', 'Completed'); await flushPromises();
   expect(read).toHaveBeenCalledWith(1, 2, expect.any(AbortSignal)); expect(prefs.repositoryTabs[2]).toBe(count === 0 ? 'history' : 'changes'); if (!count) expect(prefs.historyNavigation[2]).toMatchObject({ branch: 'feature/other', sha: 'b'.repeat(40) }); else expect(prefs.historyNavigation[2]).toBeUndefined();
+});
+it('checks out a branch on double-click and opens history after a clean checkout', async () => {
+  const api = mock(); const read = vi.spyOn(RepositoryChangesApiService.prototype, 'getChanges').mockResolvedValue(ok({ id: 2, name: 'Repo', localPath: 'C:/repo', status: { changedFiles: 0 } as RepositoryChanges['status'], files: [] }));
+  const page = render(); await flushPromises(); await page.findAll('.branch-select').find(button => button.text().includes('feature/other'))!.trigger('dblclick'); await flushPromises();
+  expect(api.resources).toHaveBeenCalled(); expect(read).toHaveBeenCalled(); expect(useExplorerPreferences().repositoryTabs[2]).toBe('history'); expect(useExplorerPreferences().historyNavigation[2]).toMatchObject({ branch: 'feature/other', sha: 'b'.repeat(40) });
+});
+it('opens one checkout dialog with explicit choices when double-clicking with local changes', async () => {
+  mock(); vi.spyOn(RepositoryChangesApiService.prototype, 'getChanges').mockResolvedValue(ok({ id: 2, name: 'Repo', localPath: 'C:/repo', status: { changedFiles: 2 } as RepositoryChanges['status'], files: [] }));
+  const page = render(); await flushPromises(); await page.findAll('.branch-select').find(button => button.text().includes('feature/other'))!.trigger('dblclick'); await flushPromises();
+  expect(page.getComponent(BranchActionDialog).props()).toMatchObject({ operation: 'checkout', checkoutPrompt: true, branch: { name: 'feature/other' } }); expect(page.getComponent(BranchActionDialog).props('checkoutPrompt')).toBe(true);
+});
+it('opens explicit dirty-worktree choices when double-clicking a remote branch', async () => {
+  mock(); vi.spyOn(RepositoryChangesApiService.prototype, 'getChanges').mockResolvedValue(ok({ id: 2, name: 'Repo', localPath: 'C:/repo', status: { changedFiles: 1 } as RepositoryChanges['status'], files: [] }));
+  const page = render(true); await flushPromises(); await page.get('.branch-select').trigger('dblclick'); await flushPromises();
+  expect(page.getComponent(BranchActionDialog).props()).toMatchObject({ operation: 'checkoutRemote', checkoutPrompt: true, branch: { name: 'origin/feature', isRemote: true } });
 });
 it.each(['localized', 'private', 'incomplete'] as const)('reports %s checkout status failures without navigating', async failure => {
   mock(); const read = vi.spyOn(RepositoryChangesApiService.prototype, 'getChanges'); if (failure === 'incomplete') read.mockResolvedValueOnce(ok<RepositoryChanges>(null)); else read.mockRejectedValueOnce(failure === 'localized' ? new ApiError('Status failed') : new Error('private'));
@@ -111,7 +126,7 @@ it.each([false, true])('opens the branch menu with right click or keyboard while
   expect(page.find('.branch-options').exists()).toBe(false); await target.trigger('contextmenu', { clientX: 50, clientY: 70 }); await flushPromises();
   expect(page.find('[role="menu"]').exists()).toBe(true); expect(target.attributes('aria-expanded')).toBe('true'); expect(preferences.historyNavigation[2]).toBeUndefined(); expect(api.resources).toHaveBeenCalledTimes(remote ? 2 : 1);
   await page.get('[role="menu"]').trigger('keydown', { key: 'Escape' }); await target.trigger('keydown', { key: 'F10', shiftKey: true }); await flushPromises(); expect(page.find('[role="menu"]').exists()).toBe(true);
-  const calls = api.resources.mock.calls.length; await target.trigger('click'); await flushPromises(); expect(page.find('[role="menu"]').exists()).toBe(false); expect(api.resources).toHaveBeenCalledTimes(calls);
+  const calls = api.resources.mock.calls.length; vi.useFakeTimers(); await target.trigger('click'); await vi.advanceTimersByTimeAsync(250); vi.useRealTimers(); await flushPromises(); expect(page.find('[role="menu"]').exists()).toBe(false); expect(api.resources).toHaveBeenCalledTimes(calls);
   expect(preferences.historyNavigation[2]).toMatchObject({ branch: remote ? 'origin/feature' : 'feature/other', sha: 'b'.repeat(40) }); expect(preferences.historyFilters[2]).toEqual({ branch: 'main', search: 'saved' });
 });
 it('opens the same branch menu when its upstream metadata is right-clicked', async () => {

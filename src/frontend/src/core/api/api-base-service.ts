@@ -1,6 +1,7 @@
 import type { CustomResponse, ErrorResponse } from '../../shared/models/custom-response.model';
 import type { TranslationKey } from '../i18n/language.store';
 import { ApiError } from './api-error';
+import { gitOperationErrorEvent } from './git-operation-error';
 import { profileHeaders,reportAuthentication,completeProfileAttempt } from '../profiles/profile-transport';
 
 export class ApiBaseService {
@@ -43,10 +44,12 @@ export class ApiBaseService {
       if (!response.ok || !body.success) {
         const message=body.errors?.join(' ') || this.translate('networkError');
         if(body.errorCode==='git_authentication'||body.errorCode==='git_authentication_partial')reportAuthentication(response,message,body.errorCode.endsWith('_partial'),path,init.body);
+        if(body.errorCode==='git_operation_failed') window.dispatchEvent(new CustomEvent(gitOperationErrorEvent,{detail:{message}}));
         throw new ApiError(message,response.status,body.traceId,body.errorCode);
       }
-      const result=body.result as {authenticationRequired?:boolean;warning?:string}|null;
+      const result=body.result as {authenticationRequired?:boolean;pushAttempted?:boolean;pushSucceeded?:boolean;warning?:string}|null;
       if(result?.authenticationRequired)reportAuthentication(response,result.warning||this.translate('networkError'),true,path,init.body);
+      if(result?.pushAttempted&&!result.pushSucceeded&&!result.authenticationRequired&&result.warning) window.dispatchEvent(new CustomEvent(gitOperationErrorEvent,{detail:{message:result.warning}}));
       completeProfileAttempt(path,init.body);
       return body;
     } catch (error: unknown) {

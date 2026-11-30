@@ -20,7 +20,7 @@ function deferred<T>() { let resolve!: (value: T) => void; let reject!: (error: 
 let view: VueWrapper | undefined;
 beforeEach(() => { localStorage.clear(); setActivePinia(createPinia()); });
 afterEach(() => { view?.unmount(); view = undefined; vi.unstubAllGlobals(); vi.restoreAllMocks(); });
-function render(operation: BranchOperation = 'create', item = branch, options = resources, context?: CommitActionContext) { view = mount(BranchActionDialog, { props: { repositoryId: 2, workspaceId: 1, branch: item, operation, resources: options, context }, global: { stubs: { RebaseCommitPreview: true, PushMergeDialog: true, Dialog: { props: ['visible', 'closable'], emits: ['update:visible'], template: '<div class="actions-dialog"><slot /></div>' } } } }); return view; }
+function render(operation: BranchOperation = 'create', item = branch, options = resources, context?: CommitActionContext, checkoutPrompt = false) { view = mount(BranchActionDialog, { props: { repositoryId: 2, workspaceId: 1, branch: item, operation, resources: options, context, checkoutPrompt }, global: { stubs: { RebaseCommitPreview: true, PushMergeDialog: true, Dialog: { props: ['visible', 'closable'], emits: ['update:visible'], template: '<div class="actions-dialog"><slot /></div>' } } } }); return view; }
 function mock() { return { prepare: vi.spyOn(RepositoryBranchApiService.prototype, 'prepare').mockImplementation(async request => ok({ ...plan, operation: request.operation, name: request.name, newName: request.newName })), execute: vi.spyOn(RepositoryBranchApiService.prototype, 'execute').mockResolvedValue(ok('done')), branches: vi.spyOn(RepositoryBranchApiService.prototype, 'getBranches').mockResolvedValue(ok({ currentBranch: 'main', hasCommits: true, isDetached: false, branches: [branch, { ...branch, name: 'main' }] })) }; }
 async function submit(page: VueWrapper) { await page.get('form').trigger('submit'); await flushPromises(); }
 it.each(['remoteDelete', 'create', 'commitCreate', 'rename', 'delete', 'deleteRemote', 'worktree', 'tag', 'commitTag', 'setUpstream', 'unsetUpstream', 'rebase', 'commitRebase', 'commitCheckout', 'commitCherryPick', 'commitRevert', 'commitReset', 'commitReword', 'commitEdit', 'commitSquash', 'commitFixup', 'commitDrop', 'addSubmodule', 'stashApply', 'stashRename', 'stashDelete'] as const)('executes %s from a single form without another confirmation', async operation => {
@@ -102,12 +102,45 @@ it.each(['soft', 'mixed', 'hard'])('sends the explicitly selected reset mode %s 
   await page.get('.commit-reset-mode').setValue(mode); await page.get('.commit-target-confirmation').setValue(branch.sha);
   await submit(page); expect(api.execute.mock.calls[0]![0]).toMatchObject({ destination: mode, confirmation: branch.sha });
 });
-it('sends the stash ordinal typed into its single confirmation form', async () => {
-  const api = mock(); const context: CommitActionContext = { sha: branch.sha, head: branch.sha, currentBranch: 'main', isAncestor: false, parents: [], stashReference: 'stash@{3}' };
+it('deletes a stash after one explicit confirmation without requiring its name to be typed', async () => {
+  const api = mock(); const context: CommitActionContext = { sha: branch.sha, head: branch.sha, currentBranch: 'main', isAncestor: false, parents: [], stashReference: 'stash@{3}', subject: 'Saved work' };
   const page = render('stashDelete', branch, resources, context);
-  expect(page.get('.commit-target-confirmation').attributes('placeholder')).toBe('stash@{3}');
-  await page.get('.commit-target-confirmation').setValue('stash@{3}'); await submit(page);
-  expect(api.execute.mock.calls[0]![0]).toMatchObject({ confirmation: 'stash@{3}' });
+  expect(page.find('.commit-target-confirmation').exists()).toBe(false); expect(page.text()).toContain('stash@{3}'); expect(page.text()).toContain('Saved work');
+  await submit(page); expect(api.execute.mock.calls[0]![0]).toMatchObject({ operation: 'stashDelete' });
+});
+it('can delete the selected stash from the apply dialog while preserving it by default', async () => {
+  const api = mock(); const context: CommitActionContext = { sha: branch.sha, head: branch.sha, currentBranch: 'main', isAncestor: false, parents: [], stashReference: 'stash@{1}', subject: 'Snapshot' };
+  const page = render('stashApply', branch, resources, context); expect(page.text()).toContain('stash@{1} · Snapshot');
+  await page.get('.stash-drop-after-apply').setValue(true); await submit(page);
+  expect(api.execute.mock.calls[0]![0]).toMatchObject({ operation: 'stashApply', dropStashAfterApply: true }); expect(page.find('.branch-confirm').exists()).toBe(false); expect(page.emitted('close')).toHaveLength(1);
+});
+it('closes the stash apply dialog after Git reports an error', async () => {
+  const api = mock(); const context: CommitActionContext = { sha: branch.sha, head: branch.sha, currentBranch: 'main', isAncestor: false, parents: [], stashReference: 'stash@{1}', subject: 'Snapshot' };
+  api.execute.mockRejectedValueOnce(new ApiError('could not restore untracked files from stash'));
+  const page = render('stashApply', branch, resources, context); await submit(page);
+  expect(page.get('[role="alert"]').text()).toContain('could not restore untracked files from stash');
+  expect(page.emitted('changed')).toBeUndefined(); expect(page.emitted('close')).toHaveLength(1);
+});
+it('lays out the checkout target and local-change choices in the Fork-style compact form', () => {
+  const page = render('checkout', branch, resources, undefined, true);
+  const target = page.get('.checkout-target'); expect(target.text()).toContain('Trocar para:'); expect(target.text()).toContain(branch.name); expect(target.find('img[data-git-icon="branch"]').exists()).toBe(true);
+  const choices = page.get('.checkout-local-changes'); expect(choices.get('.checkout-local-label').text()).toBe('Alterações locais:');
+  expect(choices.find('fieldset').attributes('aria-label')).toBe('Alterações locais');
+  expect(choices.findAll('input[type="radio"]')).toHaveLength(3);
+  expect(choices.find('input[value="keep"]')!.element.nextElementSibling?.textContent).toBe('Manter as alterações locais');
+  expect(choices.find('input[value="stash"]')!.element.nextElementSibling?.textContent).toBe('Guardar e reaplicar as alterações');
+  expect(choices.find('input[value="discard"]')!.element.nextElementSibling?.textContent).toBe('Descartar as alterações locais');
+});
+it.each(['keep', 'stash', 'discard'] as const)('submits the chosen dirty-worktree action for checkout: %s', async localChangesAction => {
+  const api = mock(); const page = render('checkout', branch, resources, undefined, true);
+  await page.get(`input[value="${localChangesAction}"]`).setValue(localChangesAction); await submit(page);
+  expect(api.execute.mock.calls[0]![0]).toMatchObject({ operation: 'checkout', localChangesAction }); expect(page.find('.branch-confirm').exists()).toBe(false);
+});
+it.each(['keep', 'stash', 'discard'] as const)('submits the chosen dirty-worktree action for remote checkout: %s', async localChangesAction => {
+  const api = mock(); const page = render('checkoutRemote', remoteBranch, resources, undefined, true);
+  await page.get(`input[value="${localChangesAction}"]`).setValue(localChangesAction); await submit(page);
+  expect(api.execute.mock.calls[0]![0]).toMatchObject({ operation: 'checkoutRemote', name: 'origin/feature', newName: 'feature', isRemote: true, localChangesAction });
+  expect(page.find('.branch-confirm').exists()).toBe(false);
 });
 it.each(['setUpstream', 'fastForward'] as const)('sends the chosen upstream for %s and displays its resolved SHA when reviewed', async operation => {
   const api = mock(); api.prepare.mockImplementationOnce(async request => ok({ ...plan, operation, name: request.name, target: 'refs/remotes/origin/feature', targetSha: branch.sha }));

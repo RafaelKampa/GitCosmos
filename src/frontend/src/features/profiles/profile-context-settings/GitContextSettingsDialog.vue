@@ -13,7 +13,7 @@ const title = computed(() => i18n.t(props.kind === 'workspace' ? 'workspaceSetti
 </script>
 
 <template>
-  <Dialog :visible="visible" modal :header="title" :closable="true" class="context-settings-dialog" @update:visible="emit('close')">
+  <Dialog :visible="visible" modal :header="title" :closable="true" class="context-settings-dialog workspace-action-dialog" @update:visible="emit('close')">
     <p class="context-settings-name">{{ contextName }}</p>
     <section class="settings-section-card" :aria-label="i18n.t('profileSettingsSection')">
       <header class="settings-section-heading">
@@ -25,7 +25,7 @@ const title = computed(() => i18n.t(props.kind === 'workspace' ? 'workspaceSetti
       <ProfileScopePanel :repository-id="repositoryId" :workspace-id="workspaceId" @changed="emit('changed')" />
     </section>
   </Dialog>
-  <Dialog :visible="helpOpen" modal :header="i18n.t('profileSettingsHelpTitle')" :closable="false" :close-on-escape="true" class="profile-help-dialog" @update:visible="helpOpen = $event">
+  <Dialog :visible="helpOpen" modal :header="i18n.t('profileSettingsHelpTitle')" :closable="false" :close-on-escape="true" class="profile-help-dialog workspace-action-dialog" @update:visible="helpOpen = $event">
     <p class="profile-help-copy">{{ i18n.t('profileSettingsHelp') }}</p>
     <template #footer>
       <button type="button" class="profile-help-close" @click="helpOpen = false">{{ i18n.t('profileSettingsHelpClose') }}</button>

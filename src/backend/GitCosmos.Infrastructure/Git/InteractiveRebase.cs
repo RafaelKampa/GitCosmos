@@ -16,7 +16,8 @@ public static class InteractiveRebase
         {
             if (!GitHistoryParser.IsSha(backupHead)) throw new ValidationAppException(LocalizedText.Get("branch.invalid"));
             var backup = await writer.RunAsync(root, ["branch", "--no-track", "--", "gitcosmos/backup-" + Guid.NewGuid().ToString("N"), backupHead], token);
-            if (backup.ExitCode != 0 || backup.Truncated) throw new OperationFailedAppException(LocalizedText.Get("branch.operation_failed"));
+            if (backup.ExitCode != 0) throw GitFailure.From(backup);
+            if (backup.Truncated) throw new OperationFailedAppException(LocalizedText.Get("branch.operation_failed"));
         }
         var folder = Directory.CreateTempSubdirectory("GitCosmos-rebase-");
         try
@@ -49,7 +50,7 @@ public static class InteractiveRebase
                 else { await File.WriteAllTextAsync(messageFile, "#!/bin/sh\nprintf '%s' '" + payload + "' | base64 -d > \"$1\"\n", token); messageEditor = "sh " + Quote(messageFile); }
             }
             var result = await writer.RunAsync(root, ["-c", "sequence.editor=" + editor, "-c", "core.editor=" + messageEditor, "rebase", "--interactive", "--no-autosquash", "--no-autostash", updateRefs ? "--update-refs" : "--no-update-refs", "--no-rebase-merges", target], token);
-            if (result.ExitCode != 0) throw new OperationFailedAppException(LocalizedText.Get("branch.operation_failed"));
+            if (result.ExitCode != 0) throw GitFailure.From(result);
             return target;
         }
         finally
