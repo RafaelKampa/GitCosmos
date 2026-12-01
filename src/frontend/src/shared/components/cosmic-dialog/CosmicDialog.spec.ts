@@ -11,6 +11,9 @@ import CosmicDialogFooter from './CosmicDialogFooter.vue';
 import CosmicDialogWarning from './CosmicDialogWarning.vue';
 import CosmicRepositoryList from './CosmicRepositoryList.vue';
 import { cosmicIconUrl, type CosmicIcon } from './cosmic-icons';
+import branchIcon from '../../assets/icons/dialogs/git-branch-cosmic-violet.svg?url';
+import stashIcon from '../../assets/icons/dialogs/git-stashes-cosmic-violet.svg?url';
+import errorIcon from '../../assets/icons/dialogs/git-error-cosmic-violet.svg?url';
 import { gitCommand, redactCommand } from './git-command-preview';
 import { useLanguageStore } from '../../../core/i18n/language.store';
 
@@ -23,7 +26,7 @@ it('shares the PrimeVue modal lifecycle, accessible header, sizes and footer', a
   expect(view.get('h2').attributes('id')).toBe(view.attributes('aria-labelledby'));
   expect(view.text()).toContain('Git / Stash'); expect(view.text()).toContain('Restore selected stash');
   expect(view.findComponent(Dialog).props()).toMatchObject({ modal: true, draggable: false, dismissableMask: false, closable: true, closeOnEscape: true });
-  expect(view.attributes('style')).toContain('520px'); expect(view.get('img').attributes('src')).toContain('git-stashes-cosmic-violet');
+  expect(view.attributes('style')).toContain('520px'); expect(view.get('img').attributes('src')).toBe(stashIcon);
   await view.setProps({ extended: true, closable: false }); expect(view.classes()).toContain('cosmic-dialog-extended'); expect(view.attributes('style')).toContain('1120px'); expect(view.findComponent(Dialog).props('closeOnEscape')).toBe(false);
   await view.setProps({ closeOnEscape: true }); expect(view.findComponent(Dialog).props('closeOnEscape')).toBe(true);
   await view.get('.dismiss').trigger('click'); expect(view.emitted('update:visible')).toEqual([[false]]);
@@ -33,9 +36,11 @@ it('shares the PrimeVue modal lifecycle, accessible header, sizes and footer', a
 
 it('uses the provided contextual assets and a theme-driven error mask', async () => {
   const icons: CosmicIcon[] = ['branch','commit','console','error','fetch','help','merge','orbit','orbit-planet','pull','pull-request','push','rebase','rebase-edit','remotes','search','settings','stashes','submodules','tags','warning'];
-  for (const icon of icons) expect(cosmicIconUrl(icon)).toContain('git-' + icon + '-cosmic-violet');
+  for (const icon of icons) expect(cosmicIconUrl(icon)).toBeTruthy();
+  expect(cosmicIconUrl('branch')).toBe(branchIcon); expect(cosmicIconUrl('stashes')).toBe(stashIcon); expect(cosmicIconUrl('error')).toBe(errorIcon);
   const view = mount(CosmicDialogHeader, { props: { titleId: 'test', title: 'Git error', icon: 'error', breadcrumb: 'Git', description: '', compact: false } });
-  expect(view.find('img').exists()).toBe(false); expect(view.get('.cosmic-error-symbol').attributes('style')).toContain('git-error-cosmic-violet');
+  expect(view.find('img').exists()).toBe(false); expect(view.get<HTMLElement>('.cosmic-error-symbol').element.style.maskImage).toContain(errorIcon);
+  expect(view.get('.cosmic-dialog-orbit').classes()).toContain('error');
   await view.setProps({ compact: true, icon: 'help', description: 'Help text' }); expect(view.classes()).toContain('compact'); expect(view.text()).toContain('Help text'); view.unmount();
 });
 

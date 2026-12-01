@@ -12,7 +12,7 @@ let page:VueWrapper|undefined;beforeEach(()=>{localStorage.clear();setActivePini
 const dialog={props:{visible:Boolean,closable:Boolean},emits:['update:visible'],template:'<div v-if="visible"><slot/></div>'};
 import AuthenticationRecovery from './AuthenticationRecovery.vue';
 import ProfileEditor from '../profile-editor/ProfileEditor.vue';
-import Dialog from 'primevue/dialog';
+import Dialog from '../../../shared/components/cosmic-dialog/CosmicDialog.vue';
 import {authenticationEvent,profileHeaders,clearAlternative} from '../../../core/profiles/profile-transport';
 const scope={repositoryId:4,workspaceId:2};const body=JSON.stringify({...scope,operation:'push'});
 const notice={...scope,profileName:'Work',message:'Permission denied',partial:false,operations:['RepositoryBranch:push']};

@@ -14,9 +14,10 @@ public class GitOperationValidationTests
         Assert.True(validator.Validate(request).IsValid);
         Assert.False(validator.Validate(new RepositoryBranchRequest(1, 0, "fetch", "feature", CheckoutAfterCreate: true, DeleteRemoteCounterpart: true, AutoStash: true, UpdateRefs: true, BackupBranch: true)).IsValid);
         Assert.True(validator.Validate(new RepositoryBranchRequest(1, 0, "checkout", "feature", LocalChangesAction: "stash")).IsValid);
-        Assert.True(validator.Validate(new RepositoryBranchRequest(1, 0, "checkoutRemote", "origin/feature", IsRemote: true, LocalChangesAction: "discard")).IsValid);
+        Assert.True(validator.Validate(new RepositoryBranchRequest(1, 0, "checkoutRemote", "origin/feature", NewName: "feature", IsRemote: true, LocalChangesAction: "discard")).IsValid);
         Assert.False(validator.Validate(new RepositoryBranchRequest(1, 0, "fetch", "feature", LocalChangesAction: "discard")).IsValid);
-        Assert.False(validator.Validate(new RepositoryBranchRequest(1, 0, "checkoutRemote", "origin/feature", IsRemote: true, LocalChangesAction: "overwrite")).IsValid);
+        Assert.False(validator.Validate(new RepositoryBranchRequest(1, 0, "checkoutRemote", "origin/feature", NewName: "feature", IsRemote: true, LocalChangesAction: "overwrite")).IsValid);
+        Assert.False(validator.Validate(new RepositoryBranchRequest(1, 0, "checkoutRemote", "origin/feature", IsRemote: true, LocalChangesAction: "discard")).IsValid);
         Assert.True(validator.Validate(new RepositoryBranchRequest(1, 0, "stashApply", "commit", DropStashAfterApply: true)).IsValid);
         Assert.False(validator.Validate(new RepositoryBranchRequest(1, 0, "stashDelete", "commit", DropStashAfterApply: true)).IsValid);
     }
@@ -81,10 +82,20 @@ public class GitOperationValidationTests
     [Theory]
     [InlineData("pick", 40)][InlineData("drop", 64)][InlineData("squash", 40)]
     [InlineData("fixup", 64)][InlineData("edit", 40)][InlineData("reword", 64)]
+    [InlineData("pick", 64)][InlineData("drop", 40)][InlineData("squash", 64)]
+    [InlineData("fixup", 40)][InlineData("edit", 64)][InlineData("reword", 40)]
     public void AcceptsSupportedRebaseStepsWithBothObjectIdLengths(string action, int length)
     {
-        var request = new RepositoryBranchRequest(1, 0, "interactiveRebase", "main", Steps: [new(new string('a', length), action)]);
+        var request = new RepositoryBranchRequest(1, 0, "interactiveRebase", "main", Steps: [new(new string('a', length), action, action == "reword" ? "Updated commit message" : null)]);
         Assert.True(new RepositoryBranchRequestValidator().Validate(request).IsValid);
+    }
+
+    [Theory]
+    [InlineData(null)][InlineData("")][InlineData(" ")][InlineData("bad\0message")]
+    public void RejectsRewordWithoutAValidMessage(string? message)
+    {
+        var request = new RepositoryBranchRequest(1, 0, "interactiveRebase", "main", Steps: [new(new string('a', 40), "reword", message)]);
+        Assert.Contains(new RepositoryBranchRequestValidator().Validate(request).Errors, error => error.PropertyName == "Steps");
     }
 
     [Fact]

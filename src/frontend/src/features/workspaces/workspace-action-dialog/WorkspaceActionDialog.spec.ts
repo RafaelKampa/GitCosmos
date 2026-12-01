@@ -2,7 +2,7 @@ import { beforeEach, expect, it } from 'vitest';
 import { mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import PrimeVue from 'primevue/config';
-import Dialog from 'primevue/dialog';
+import Dialog from '../../../shared/components/cosmic-dialog/CosmicDialog.vue';
 import WorkspaceActionDialog from './WorkspaceActionDialog.vue';
 import { useLanguageStore } from '../../../core/i18n/language.store';
 

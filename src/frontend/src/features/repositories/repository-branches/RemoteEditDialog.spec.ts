@@ -1,7 +1,7 @@
 import { beforeEach, afterEach, expect, it, vi } from 'vitest';
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
-import Dialog from 'primevue/dialog';
+import Dialog from '../../../shared/components/cosmic-dialog/CosmicDialog.vue';
 import RemoteEditDialog from './RemoteEditDialog.vue';
 import ProfileScopePanel from '../../profiles/profile-scope-panel/ProfileScopePanel.vue';
 import { RepositoryBranchApiService } from '../../../core/repositories/repository-branch-api.service';

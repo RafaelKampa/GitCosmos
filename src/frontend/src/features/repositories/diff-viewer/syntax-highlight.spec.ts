@@ -42,7 +42,7 @@ it('highlights markup tags, attributes, strings and multi-line comments', () => 
   expect(lines[1]!.some(token => token.kind === 'tag' && token.text === '<button')).toBe(true);
   expect(lines[1]!.some(token => token.kind === 'attribute' && token.text === 'disabled')).toBe(true);
   expect(lines[1]!.some(token => token.kind === 'string' && token.text === '"true"')).toBe(true);
-  expect(highlightCodeLine('< 3', 'markup').tokens[0]).toEqual({ text: '<', kind: 'plain' });
+  expect(highlightCodeLine('< 3', 'markup').tokens).toEqual([{ text: '< ', kind: 'plain' }, { text: '3', kind: 'number' }]);
 });
 
 it('highlights JSON values and keys and recognizes comments in supported languages', () => {

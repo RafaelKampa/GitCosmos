@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import PrimeVue from 'primevue/config';
-import Dialog from 'primevue/dialog';
+import Dialog from '../../../shared/components/cosmic-dialog/CosmicDialog.vue';
 import Button from 'primevue/button';
 import WorkspaceRepositoriesDialog from './WorkspaceRepositoriesDialog.vue';
 import FolderPathField from '../../../shared/components/folder-path-field/FolderPathField.vue';

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { createMemoryHistory, createRouter } from 'vue-router';
-import Dialog from 'primevue/dialog';
+import Dialog from '../../../shared/components/cosmic-dialog/CosmicDialog.vue';
 import RepositoryResourceMenu from './RepositoryResourceMenu.vue';
 import BranchActionDialog from '../repository-branches/BranchActionDialog.vue';
 import RepositoryConsoleDialog from '../repository-console/RepositoryConsoleDialog.vue';
@@ -98,4 +98,26 @@ it.each(['resources', 'context', 'tools', 'execute', 'add', 'open', 'reveal'] as
 });
 it('does not continue navigation after a cancelled catalog refresh', async () => {
   mock(); let resolve!: () => void; vi.mocked(useExplorerStore().refresh).mockReturnValueOnce(new Promise<void>(done => { resolve = done; })); const view = render('submodules'); await flushPromises(); await choose('resourceOpen'); view.unmount(); page = undefined; resolve(); await flushPromises(); expect(view.emitted('close')).toBeUndefined();
+});
+
+it('publishes a tag only to the explicitly selected remote', async () => {
+  const api = mock(); api.resources.mockResolvedValueOnce(ok({ ...resources, remotes: ['origin', 'backup'] }));
+  const view = render(); await flushPromises(); await choose('resourceTagPush');
+  await view.get('.resource-remote').setValue('backup'); await view.get('form').trigger('submit'); await flushPromises();
+  expect(api.prepare).toHaveBeenLastCalledWith(expect.objectContaining({ operation: 'tagPush', remote: 'backup' }), expect.any(AbortSignal));
+  expect(api.execute).toHaveBeenCalledWith(expect.objectContaining({ operation: 'tagPush', remote: 'backup' }), 'token', expect.any(AbortSignal));
+});
+it('sends the chosen initialization, remote and recursion options for submodule updates', async () => {
+  const api = mock(); const view = render('submodules'); await flushPromises(); await choose('resourceUpdate');
+  const boxes = view.findAll('input[type=checkbox]'); expect(boxes).toHaveLength(3);
+  await boxes[0]!.setValue(true); await boxes[1]!.setValue(false); await boxes[2]!.setValue(true);
+  await view.get('form').trigger('submit'); await flushPromises();
+  expect(api.execute).toHaveBeenCalledWith(expect.objectContaining({ operation: 'submoduleUpdate', fetchNested: true, initializeSubmodules: false, submoduleRemote: true }), 'token', expect.any(AbortSignal));
+});
+it('does not navigate or refresh after registration finishes following unmount', async () => {
+  const api = mock(); let resolve!: (value: never) => void;
+  api.add.mockReturnValueOnce(new Promise<never>(done => { resolve = done; }));
+  const view = render('submodules'); await flushPromises(); await choose('resourceOpen'); view.unmount(); page = undefined;
+  resolve(ok({ items: [] }) as never); await flushPromises();
+  expect(useExplorerStore().refresh).not.toHaveBeenCalled(); expect(view.emitted('close')).toBeUndefined();
 });

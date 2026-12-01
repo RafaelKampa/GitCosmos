@@ -1,4 +1,5 @@
 using GitCosmos.Application.Common.Exceptions;
+using GitCosmos.Application.Common.Localization;
 using GitCosmos.Application.DTOs.Requests.Repository;
 using GitCosmos.Application.Interfaces.Git;
 using GitCosmos.Application.Services;
@@ -18,6 +19,21 @@ public class CosmicDialogOperationTests
 {
     private const string Sha = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
     private static readonly RepositoryBranchPlan Plan = new(new string('b', 64), "create", "main", "new", Sha) { Head = Sha, Target = "origin", TargetSha = Sha, CurrentBranch = "main", StashReference = "stash@{2}", OperationState = "rebase" };
+
+    [Theory]
+    [InlineData("pt-BR", "O repositório selecionado não foi encontrado ou está inativo. Atualize a lista.")]
+    [InlineData("es", "El repositorio seleccionado no se encontró o está inactivo. Actualice la lista.")]
+    [InlineData("en", "The selected repository was not found or is inactive. Refresh the list.")]
+    public async Task MissingSelectedRepositoryReturnsLocalizedNotFoundWithoutCreatingAWorkspace(string language, string expected)
+    {
+        RequestLanguage.Current = language;
+        var repository = new Mock<IWorkspaceRepository>(MockBehavior.Strict);
+        repository.Setup(item => item.NameExistsAsync("TEAM", default)).ReturnsAsync(false);
+        repository.Setup(item => item.CreateWithRepositoriesAsync(It.IsAny<Workspace>(), It.Is<IReadOnlyList<int>>(ids => ids.Count == 1 && ids[0] == 404), default)).ReturnsAsync(0);
+        var error = await Assert.ThrowsAsync<NotFoundAppException>(() => new WorkspaceService(repository.Object).CreateAsync(new("Team", [404])));
+        Assert.Equal(expected, error.Message);
+        repository.Verify(item => item.CreateAsync(It.IsAny<Workspace>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
 
     [Theory]
     [InlineData("create")][InlineData("rename")][InlineData("delete")][InlineData("fetch")]

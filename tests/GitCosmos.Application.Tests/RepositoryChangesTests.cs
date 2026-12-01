@@ -135,16 +135,25 @@ public class RepositoryChangesTests
     [InlineData("numbers")]
     [InlineData("patch")]
     [InlineData("root")]
-    public async Task ReadFailuresRemainLocalizedAndReleaseTheReadSlot(string stage)
+    public async Task ReadFailuresPreserveSanitizedGitDiagnosticsAndReleaseTheReadSlot(string stage)
     {
         await using var fixture = await GitTestDirectory.CreateAsync(); var root = fixture.RepositoryPath;
         var (reader, runner, inspector) = Fake(root, Headers + Entry(".M", "file"));
         if (stage == "root") inspector.Setup(x => x.InspectAsync(root, It.IsAny<CancellationToken>())).ReturnsAsync(new LocalGitRepository("parent", fixture.Root, fixture.Root));
         if (stage is "status" or "limit") runner.Setup(x => x.RunLimitedAsync(root, It.IsAny<IReadOnlyList<string>>(), 1_000_000, It.IsAny<CancellationToken>())).ReturnsAsync(new LimitedGitOutput(stage == "status" ? 1 : 0, Headers, stage == "limit"));
         runner.Setup(x => x.RunLimitedAsync(root, It.Is<IReadOnlyList<string>>(a => a.Contains("--numstat")), RepositoryChangesReader.MaximumDiffCharacters, It.IsAny<CancellationToken>())).ReturnsAsync(new LimitedGitOutput(stage == "numbers" ? 1 : 0, "", false));
-        runner.Setup(x => x.RunLimitedAsync(root, It.Is<IReadOnlyList<string>>(a => a.Contains("--patch")), RepositoryChangesReader.MaximumDiffCharacters, It.IsAny<CancellationToken>())).ReturnsAsync(new LimitedGitOutput(1, "private error", false));
+        runner.Setup(x => x.RunLimitedAsync(root, It.Is<IReadOnlyList<string>>(a => a.Contains("--patch")), RepositoryChangesReader.MaximumDiffCharacters, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new LimitedGitOutput(1, "patch diagnostic", false) { Error = "fatal: https://user:secret@host/repo token=hidden" });
         var exception = await Record.ExceptionAsync(() => reader.ReadDiffAsync(root, "file", "working"));
-        Assert.IsAssignableFrom<AppException>(exception); Assert.DoesNotContain("private error", exception!.Message);
+        var error = Assert.IsAssignableFrom<AppException>(exception);
+        if (stage == "patch")
+        {
+            Assert.Equal("git_operation_failed", error.ErrorCode);
+            Assert.Contains("patch diagnostic", error.Message); Assert.Contains("fatal:", error.Message);
+            Assert.Contains("[redacted]", error.Message);
+        }
+        else Assert.DoesNotContain("patch diagnostic", error.Message);
+        Assert.DoesNotContain("user:secret", error.Message); Assert.DoesNotContain("hidden", error.Message);
     }
 
     [Theory]

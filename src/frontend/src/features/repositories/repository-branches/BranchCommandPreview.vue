@@ -16,7 +16,7 @@ async function load() {
   catch (cause) { if (!signal.aborted) error.value = cause instanceof ApiError ? cause.message : i18n.t('branchError'); }
   finally { if (!signal.aborted) loading.value = false; }
 }
-function toggle(value: boolean) { open.value = value; void load(); }
+function toggle(value: boolean) { if (open.value === value) return; open.value = value; void load(); }
 watch(() => [JSON.stringify(props.request), props.disabled, i18n.language], load);
 onUnmounted(() => controller?.abort());
 </script>

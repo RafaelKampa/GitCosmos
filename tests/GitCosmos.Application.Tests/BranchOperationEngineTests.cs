@@ -1,4 +1,5 @@
 using GitCosmos.Application.Common.Exceptions;
+using GitCosmos.Application.Common.Localization;
 using GitCosmos.Application.DTOs.Requests.Repository;
 using GitCosmos.Application.Interfaces.Git;
 using GitCosmos.Infrastructure.Git;
@@ -71,6 +72,51 @@ public class BranchOperationEngineTests
         else await f.Engine.ExecuteAsync(f.Root, request, plan, default);
         Assert.Equal(2, f.Writer.Invocations.Count); var tag = (IReadOnlyList<string>)f.Writer.Invocations[0].Arguments[1]; Assert.Contains("-a", tag); Assert.Contains("-m", tag); Assert.Contains("new", tag);
         var push = (IReadOnlyList<string>)f.Writer.Invocations[1].Arguments[1]; Assert.Contains(Source + ":refs/tags/new", push); Assert.DoesNotContain("--tags", push);
+    }
+
+    [Theory]
+    [InlineData("authentication", "git_authentication_partial", 403)]
+    [InlineData("rejected", "git_operation_failed", 500)]
+    [InlineData("remoteChanged", "operation_failed", 500)]
+    [InlineData("remoteRemoved", "operation_failed", 500)]
+    [InlineData("invalidTag", "operation_failed", 500)]
+    public async Task PublicationFailureKeepsTheCreatedTagAndReportsTheCorrectRecoveryKind(string failure, string expectedCode, int expectedStatus)
+    {
+        using var f = new Fixture();
+        f.Reader.Setup(item => item.RunLimitedAsync(f.Root, It.Is<IReadOnlyList<string>>(args => args[0] == "rev-parse" && args.Contains("refs/tags/new")), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new LimitedGitOutput(0, Source, false));
+        var request = Request("tag") with { AnnotatedTag = true, PublishTag = true };
+        var plan = await f.Engine.PrepareAsync(f.Root, f.Local, request, default);
+        f.Writer.Setup(item => item.RunAsync(f.Root, It.IsAny<IReadOnlyList<string>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((string _, IReadOnlyList<string> args, CancellationToken _) =>
+            {
+                if (args[0] == "tag")
+                {
+                    if (failure == "remoteChanged") f.Read("get-url", "https://host/different.git\n");
+                    if (failure == "remoteRemoved") f.Read("remote", "");
+                    if (failure == "invalidTag")
+                        f.Reader.Setup(item => item.RunLimitedAsync(f.Root, It.Is<IReadOnlyList<string>>(values => values[0] == "rev-parse" && values.Contains("refs/tags/new")), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+                            .ReturnsAsync(new LimitedGitOutput(0, "invalid", false));
+                    return new LimitedGitOutput(0, "", false);
+                }
+                return new LimitedGitOutput(1, "", false)
+                {
+                    Error = failure == "authentication"
+                        ? "remote: authentication failed https://user:secret@host/repo token=hidden"
+                        : "remote: hook declined https://user:secret@host/repo token=hidden"
+                };
+            });
+
+        var error = await Assert.ThrowsAsync<OperationFailedAppException>(() => f.Engine.ExecuteAsync(f.Root, request, plan, default));
+        Assert.Equal(expectedCode, error.ErrorCode); Assert.Equal(expectedStatus, error.StatusCode);
+        Assert.DoesNotContain("user:secret", error.Message); Assert.DoesNotContain("hidden", error.Message);
+        if (failure is "authentication" or "rejected") Assert.Contains("[redacted]", error.Message);
+        else Assert.Equal(LocalizedText.Get("tag.created_push_failed"), error.Message);
+        var commands = f.Writer.Invocations.Select(call => (IReadOnlyList<string>)call.Arguments[1]).ToArray();
+        Assert.Equal(failure is "authentication" or "rejected" ? 2 : 1, commands.Length);
+        Assert.Equal("tag", commands[0][0]);
+        Assert.All(commands, args => Assert.True(args[0] is "tag" or "push"));
+        Assert.DoesNotContain(commands, args => args.Contains("-d") || args.Contains("--delete"));
     }
     [Theory]
     [InlineData("default", "--ff")][InlineData("noFastForward", "--no-ff")]

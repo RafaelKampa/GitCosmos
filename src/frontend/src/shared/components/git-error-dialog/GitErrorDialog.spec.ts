@@ -4,6 +4,7 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { gitOperationErrorEvent } from '../../../core/api/git-operation-error';
 import { useLanguageStore } from '../../../core/i18n/language.store';
 import GitErrorDialog from './GitErrorDialog.vue';
+import errorIcon from '../../assets/icons/dialogs/git-error-cosmic-violet.svg?url';
 
 vi.mock('primevue/dialog', async () => {
   const { defineComponent, h } = await import('vue');
@@ -34,7 +35,7 @@ it('shows the exact Git output in the standard dialog and closes it', async () =
   expect(dialog?.getAttribute('aria-label')).toBe('Erro do Git');
   expect(dialog?.querySelector('h2')?.textContent).toBe('Erro do Git');
   expect((dialog?.querySelector('textarea') as HTMLTextAreaElement).value).toBe(message);
-  expect(dialog?.querySelector('.cosmic-error-symbol')?.getAttribute('style')).toContain('git-error-cosmic-violet.svg');
+  expect(dialog?.querySelector<HTMLElement>('.cosmic-error-symbol')?.style.maskImage).toContain(errorIcon);
   (dialog?.querySelector('.git-error-close') as HTMLButtonElement).click(); await flushPromises();
   expect(document.querySelector('[role="dialog"]')).toBeNull();
   view.unmount(); page = undefined;

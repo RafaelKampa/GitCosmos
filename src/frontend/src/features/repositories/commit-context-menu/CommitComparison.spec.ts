@@ -5,7 +5,7 @@ import CommitComparison from './CommitComparison.vue';
 import DiffViewer from '../diff-viewer/DiffViewer.vue';
 import { RepositoryBranchApiService } from '../../../core/repositories/repository-branch-api.service';
 import { ApiError } from '../../../core/api/api-error';
-import Dialog from 'primevue/dialog';
+import Dialog from '../../../shared/components/cosmic-dialog/CosmicDialog.vue';
 import { useLanguageStore } from '../../../core/i18n/language.store';
 const sha = 'a'.repeat(40); const files = [{ path: 'src/file.cs', originalPath: null, status: 'M' }]; const ok = <T,>(result: T | null) => ({ success: true, result, errors: [], messages: [] }); let view: VueWrapper | undefined;
 beforeEach(() => { localStorage.clear(); setActivePinia(createPinia()); }); afterEach(() => { view?.unmount(); view = undefined; vi.unstubAllGlobals(); });

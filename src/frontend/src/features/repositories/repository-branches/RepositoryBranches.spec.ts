@@ -25,7 +25,7 @@ const ok = <T,>(result: T | null): CustomResponse<T> => ({ success: true, result
 function deferred<T>() { let resolve!: (value: T) => void; let reject!: (error: Error) => void; const promise = new Promise<T>((ok, fail) => { resolve = ok; reject = fail; }); return { promise, resolve, reject }; }
 let view: VueWrapper | undefined;
 beforeEach(() => { localStorage.clear(); setActivePinia(createPinia()); useGitGroups().sorts['2:branches'] = 'recent'; useGitGroups().used['2:refs/heads/main'] = 1; });
-afterEach(() => { view?.unmount(); view = undefined; vi.unstubAllGlobals(); });
+afterEach(() => { view?.unmount(); view = undefined; vi.useRealTimers(); vi.unstubAllGlobals(); });
 function mock() { return { list: vi.spyOn(RepositoryBranchApiService.prototype, 'getBranches').mockResolvedValue(ok(data)), resources: vi.spyOn(RepositoryBranchApiService.prototype, 'getResources').mockResolvedValue(ok(resources)) }; }
 it.each([false, true])('checks branches silently without unmounting rows or an open context menu (remote=%s)', async remote => {
   const api = mock(); const page = render(remote); await flushPromises(); const row = page.get('.branch-row').element; await page.get('.branch-select').trigger('contextmenu'); await flushPromises(); expect(page.find('[role=menu]').exists()).toBe(true); let resolve!: (value: never) => void; const read = remote ? api.resources : api.list; read.mockReturnValueOnce(new Promise<never>(done => { resolve = done; })); useExplorerStore().localVersions[2] = 1; await flushPromises(); expect(page.get('.branch-row').element).toBe(row); expect(page.text()).not.toContain('Consultando branches'); expect(page.find('[role=menu]').exists()).toBe(true); resolve(ok(remote ? resources : data) as never); await flushPromises(); expect(page.get('.branch-row').element).toBe(row);
@@ -49,7 +49,7 @@ it.each([0, 1])('opens history after checkout only when the resulting working tr
 it('checks out a branch on double-click and opens history after a clean checkout', async () => {
   const api = mock(); const read = vi.spyOn(RepositoryChangesApiService.prototype, 'getChanges').mockResolvedValue(ok({ id: 2, name: 'Repo', localPath: 'C:/repo', status: { changedFiles: 0 } as RepositoryChanges['status'], files: [] }));
   const page = render(); await flushPromises(); await page.findAll('.branch-select').find(button => button.text().includes('feature/other'))!.trigger('dblclick'); await flushPromises();
-  expect(api.resources).toHaveBeenCalled(); expect(read).toHaveBeenCalled(); expect(useExplorerPreferences().repositoryTabs[2]).toBe('history'); expect(useExplorerPreferences().historyNavigation[2]).toMatchObject({ branch: 'feature/other', sha: 'b'.repeat(40) });
+  expect(api.resources).toHaveBeenCalled(); expect(read).toHaveBeenCalled(); expect(useExplorerPreferences().repositoryTabs[2]).toBeUndefined(); page.getComponent(BranchActionDialog).vm.$emit('changed', 'Completed'); await flushPromises(); expect(useExplorerPreferences().repositoryTabs[2]).toBe('history'); expect(useExplorerPreferences().historyNavigation[2]).toMatchObject({ branch: 'feature/other', sha: 'b'.repeat(40) });
 });
 it('opens one checkout dialog with explicit choices when double-clicking with local changes', async () => {
   mock(); vi.spyOn(RepositoryChangesApiService.prototype, 'getChanges').mockResolvedValue(ok({ id: 2, name: 'Repo', localPath: 'C:/repo', status: { changedFiles: 2 } as RepositoryChanges['status'], files: [] }));
@@ -84,14 +84,14 @@ it('searches names and navigates to a branch SHA without changing filters or che
   useExplorerPreferences().historyFilters[2] = { branch: 'main', search: 'saved' };
   expect(page.find('input[type="search"]').exists()).toBe(false);
   await page.setProps({ search: ' OTHER ' }); expect(page.findAll('.branch-select')).toHaveLength(1);
-  await page.get('.branch-select').trigger('click'); await flushPromises();
+  vi.useFakeTimers(); await page.get('.branch-select').trigger('click'); await vi.advanceTimersByTimeAsync(250); vi.useRealTimers(); await flushPromises();
   expect(page.vm.$router.currentRoute.value.path).toBe('/workspaces/1/repositories/2');
   expect(useExplorerPreferences().historyNavigation[2]).toEqual({ branch: 'feature/other', sha: 'b'.repeat(40), revision: 1 });
   expect(useExplorerPreferences().historyFilters[2]).toEqual({ branch: 'main', search: 'saved' });
-  await page.get('.branch-select').trigger('click'); expect(useExplorerPreferences().historyNavigation[2]!.revision).toBe(2);
+  vi.useFakeTimers(); await page.get('.branch-select').trigger('click'); await vi.advanceTimersByTimeAsync(250); vi.useRealTimers(); await flushPromises(); expect(useExplorerPreferences().historyNavigation[2]!.revision).toBe(2);
   await page.setProps({ search: 'missing' }); expect(page.text()).toContain('Nenhuma branch');
   await page.setProps({ search: '' }); expect(page.findAll('.branch-select')).toHaveLength(2);
-  await page.setProps({ workspaceId: 0 }); await flushPromises(); await page.get('.branch-select').trigger('click'); await flushPromises(); expect(page.vm.$router.currentRoute.value.path).toBe('/repositories/2');
+  await page.setProps({ workspaceId: 0 }); await flushPromises(); vi.useFakeTimers(); await page.get('.branch-select').trigger('click'); await vi.advanceTimersByTimeAsync(250); vi.useRealTimers(); await flushPromises(); expect(page.vm.$router.currentRoute.value.path).toBe('/repositories/2');
   expect(api.resources).not.toHaveBeenCalled();
 });
 it('opens the contextual action for its own branch, handles busy/close and refreshes after changes or uncertain results', async () => {
@@ -211,3 +211,51 @@ it('supports remote menu keyboard access and closes it on scope change',async()=
 it('routes the remote branch edit action to its parent remote configuration',async()=>{mock();const page=render(true);await flushPromises();page.getComponent(BranchContextMenu).vm.$emit('select','remoteEdit');await flushPromises();expect(page.getComponent(RemoteEditDialog).props('remote')).toBe('origin');});
 
 it('opens a single remote-removal form for the configured remote rather than a remote branch',async()=>{mock();const page=render(true);await flushPromises();await page.get('.remote-branch-group h4').trigger('contextmenu');await flushPromises();await page.findAll('[role=menuitem]').find(b=>b.text()===useLanguageStore().t('remoteDelete'))!.trigger('click');await flushPromises();expect(page.getComponent(BranchActionDialog).props()).toMatchObject({operation:'remoteDelete',repositoryId:2,workspaceId:1,branch:{name:'origin',isRemote:false}});});
+
+it('keeps only the last scheduled history navigation and cancels it on unmount', async () => {
+  mock(); const page = render(); await flushPromises(); vi.useFakeTimers();
+  await page.findAll('.branch-select')[0]!.trigger('click'); await page.findAll('.branch-select')[1]!.trigger('click');
+  await vi.advanceTimersByTimeAsync(250); expect(useExplorerPreferences().historyNavigation[2]).toMatchObject({ branch: 'feature/other', revision: 1 });
+  await page.findAll('.branch-select')[0]!.trigger('click'); page.unmount(); view = undefined;
+  await vi.advanceTimersByTimeAsync(250); expect(useExplorerPreferences().historyNavigation[2]).toMatchObject({ branch: 'feature/other', revision: 1 });
+});
+it('cancels single-click navigation when double-click starts a checkout', async () => {
+  mock(); const read = vi.spyOn(RepositoryChangesApiService.prototype, 'getChanges').mockResolvedValue(ok({ status: { changedFiles: 1 } } as RepositoryChanges));
+  const page = render(); await flushPromises(); vi.useFakeTimers();
+  const target = page.findAll('.branch-select')[1]!; await target.trigger('click'); await target.trigger('dblclick'); await flushPromises();
+  await vi.advanceTimersByTimeAsync(250); expect(useExplorerPreferences().historyNavigation[2]).toBeUndefined();
+  expect(read).toHaveBeenCalledTimes(1); expect(page.getComponent(BranchActionDialog).props('checkoutPrompt')).toBe(true);
+});
+it.each(['current', 'worktree', 'busy'] as const)('does not start checkout for an unavailable branch (%s)', async reason => {
+  const api = mock(); api.list.mockResolvedValueOnce(ok({ ...data, branches: [{ ...data.branches[1]!, isCurrent: reason === 'current', isCheckedOut: reason === 'worktree' }] }));
+  const read = vi.spyOn(RepositoryChangesApiService.prototype, 'getChanges'); const page = render(); await flushPromises();
+  if (reason === 'busy') { page.getComponent(BranchContextMenu).vm.$emit('select', 'create'); await flushPromises(); page.getComponent(BranchActionDialog).vm.$emit('busy', true); }
+  page.get('.branch-select').element.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })); await flushPromises(); expect(read).not.toHaveBeenCalled();
+});
+it.each(['incomplete', 'localized', 'unexpected'] as const)('handles status discovery failure before opening checkout (%s)', async failure => {
+  mock(); const read = vi.spyOn(RepositoryChangesApiService.prototype, 'getChanges');
+  if (failure === 'incomplete') read.mockResolvedValueOnce(ok<RepositoryChanges>(null));
+  else read.mockRejectedValueOnce(failure === 'localized' ? new ApiError('Status unavailable') : new Error('private'));
+  const page = render(); await flushPromises(); await page.findAll('.branch-select')[1]!.trigger('dblclick'); await flushPromises();
+  expect(page.findComponent(BranchActionDialog).exists()).toBe(false); expect(page.get('[role=alert]').text()).toBeTruthy(); expect(page.text()).not.toContain('private');
+  expect(useExplorerPreferences().historyNavigation[2]).toBeUndefined();
+});
+it.each([false, true])('ignores initial checkout status after a scope change (failed=%s)', async failed => {
+  mock(); const pending = deferred<CustomResponse<RepositoryChanges>>(); const read = vi.spyOn(RepositoryChangesApiService.prototype, 'getChanges').mockReturnValueOnce(pending.promise);
+  const page = render(); await flushPromises(); await page.findAll('.branch-select')[1]!.trigger('dblclick'); await page.setProps({ repositoryId: 3 }); await flushPromises();
+  expect(read.mock.calls[0]![2]!.aborted).toBe(true);
+  if (failed) pending.reject(new Error('late private')); else pending.resolve(ok({ status: { changedFiles: 0 } } as RepositoryChanges));
+  await flushPromises(); expect(page.findComponent(BranchActionDialog).exists()).toBe(false); expect(page.find('[role=alert]').exists()).toBe(false);
+});
+it('filters remote groups by remote names and matching branches without unrelated groups', async () => {
+  const api = mock(); api.resources.mockResolvedValue(ok({ ...resources, remotes: ['origin', 'backup'], branches: [...resources.branches, { name: 'backup/main', remote: 'backup', branch: 'main', sha: 'c'.repeat(40) }] }));
+  const page = render(true); await flushPromises(); await page.setProps({ search: 'origin' });
+  expect(page.findAll('.remote-branch-group h4').map(item => item.text())).toEqual(['origin']);
+  await page.setProps({ search: 'feature' }); expect(page.findAll('.remote-branch-group h4').map(item => item.text())).toEqual(['origin']);
+  await page.setProps({ search: 'missing' }); expect(page.findAll('.remote-branch-group')).toHaveLength(0);
+});
+it.each(['detached', 'unborn'] as const)('can recover a pending operation without branch items (%s)', async state => {
+  const api = mock(); api.resources.mockResolvedValue(ok({ ...resources, currentBranch: state === 'unborn' ? 'new' : '', operationState: 'rebase', branches: [], remotes: [] }));
+  const page = render(true); await flushPromises(); await page.get('.branch-recovery button').trigger('click'); await flushPromises();
+  expect(page.getComponent(BranchActionDialog).props()).toMatchObject({ operation: 'continue', branch: { name: state === 'unborn' ? 'new' : 'repository', remote: '' } });
+});

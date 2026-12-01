@@ -70,7 +70,21 @@ it('shows the complete file path and status next to its checkbox and selects a l
   expect(page.emitted('saved')).toHaveLength(1);
 });
 it.each(['noHead', 'conflict', 'empty', 'limit', 'message', 'longMessage'] as const)('blocks invalid stash state %s', async state => {
-  const api = mock(); api.changes.mockResolvedValue(ok({ ...snapshot, status: { ...snapshot.status, hasCommits: state !== 'noHead', conflicted: state === 'conflict' ? 1 : 0 }, files: state === 'empty' ? [] : state === 'limit' ? Array.from({ length: 501 }, (_, i) => file(`${i}.vue`)) : snapshot.files })); const page = render(); await flushPromises(); if (state === 'limit') await page.get('.stash-select-all').trigger('click'); if (state === 'message' || state === 'longMessage') await page.get('.stash-message').setValue(state === 'message' ? 'invalid\u007fmessage' : 'x'.repeat(201)); expect(page.get('.stash-save').attributes('disabled')).toBeDefined(); await save(page); expect(api.prepare).not.toHaveBeenCalled(); expect(page.text()).toMatch(/commit|conflitos|limpa|500|mensagem/i);
+  const api = mock();
+  api.changes.mockResolvedValue(ok({ ...snapshot, status: { ...snapshot.status, hasCommits: state !== 'noHead', conflicted: state === 'conflict' ? 1 : 0 }, files: state === 'empty' ? [] : state === 'limit' ? Array.from({ length: 501 }, (_, i) => file(`${i}.vue`, true)) : snapshot.files }));
+  // Snapshot shares the save limit and includes tracked paths without rendering 501 checkbox rows.
+  const page = render(undefined, state === 'limit'); await flushPromises();
+  if (state === 'message' || state === 'longMessage') await page.get('.stash-message').setValue(state === 'message' ? 'invalid\u007fmessage' : 'x'.repeat(201));
+  expect(page.get('.stash-save').attributes('disabled')).toBeDefined(); await save(page);
+  expect(api.prepare).not.toHaveBeenCalled(); expect(api.execute).not.toHaveBeenCalled(); expect(page.emitted('saved')).toBeUndefined();
+  expect(page.text()).toMatch(/commit|conflitos|limpa|500|mensagem/i);
+});
+it('accepts exactly 500 tracked paths at the shared save limit', async () => {
+  const api = mock(); const files = Array.from({ length: 500 }, (_, i) => file(`${i}.vue`, true));
+  api.changes.mockResolvedValueOnce(ok({ ...snapshot, files })); const page = render(undefined, true); await flushPromises();
+  expect(page.get('.stash-save').attributes('disabled')).toBeUndefined(); await save(page);
+  expect(api.prepare).toHaveBeenCalledWith(expect.objectContaining({ action: 'snapshot', paths: files.map(item => item.path) }), expect.any(AbortSignal));
+  expect(api.execute).toHaveBeenCalledTimes(1); expect(page.emitted('saved')).toHaveLength(1);
 });
 it('preserves edited selection and message on refresh and resets for a different scope', async () => {
   const api = mock(); const page = render(); await flushPromises(); await page.get('[aria-label="new.vue"]').setValue(true); await page.get('.stash-message').setValue('draft'); await page.get('.stash-refresh').trigger('click'); await flushPromises(); expect((page.get('[aria-label="new.vue"]').element as HTMLInputElement).checked).toBe(true); expect((page.get('.stash-message').element as HTMLInputElement).value).toBe('draft'); await page.setProps({ repositoryId: 3, workspaceId: 0, initialPaths: ['new.vue'] }); await flushPromises(); expect(api.changes).toHaveBeenLastCalledWith(0, 3, expect.any(AbortSignal)); expect((page.get('.stash-message').element as HTMLInputElement).value).toBe(''); useLanguageStore().setLanguage('en'); await flushPromises(); expect(page.text()).toContain('Save stash');

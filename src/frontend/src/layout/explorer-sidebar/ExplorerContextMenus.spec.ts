@@ -13,7 +13,7 @@ import { WorkspaceRepositoryApiService } from '../../core/workspaces/workspace-r
 import { WorkspaceApiService } from '../../core/workspaces/workspace-api.service';
 import { RepositoryConsoleApiService } from '../../core/repositories/repository-console-api.service';
 import { ApiError } from '../../core/api/api-error';
-import Dialog from 'primevue/dialog';
+import Dialog from '../../shared/components/cosmic-dialog/CosmicDialog.vue';
 import ContextPopup from '../../shared/components/context-popup/ContextPopup.vue';
 import { useLanguageStore } from '../../core/i18n/language.store';
 const ok = <T,>(result: T | null) => ({ success: true, result, errors: [], messages: [] });

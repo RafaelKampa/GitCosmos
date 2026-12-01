@@ -19,7 +19,8 @@ it('prepares only when expanded and refreshes the preview when selected options 
 });
 it('shows localized errors and absence of direct Git commands without inventing a preview', async () => {
   const fetch = vi.fn().mockResolvedValueOnce(new Response(JSON.stringify({ success: false, errors: ['Plano indisponível'] }), { status: 409 })).mockImplementation(() => response()); vi.stubGlobal('fetch', fetch);
-  view = mount(BranchCommandPreview, { props: { request } }); await open(); expect(view.get('[role=alert]').text()).toBe('Plano indisponível');
+  view = mount(BranchCommandPreview, { props: { request } }); await open(); expect(fetch).toHaveBeenCalledTimes(1); expect(view.get('[role=alert]').text()).toBe('Plano indisponível');
+  await view.get('details').trigger('toggle'); await flushPromises(); expect(fetch).toHaveBeenCalledTimes(1); expect(view.get('[role=alert]').text()).toBe('Plano indisponível');
   await view.setProps({ request: { ...request, newName: 'changed' } }); await flushPromises(); expect(view.text()).toContain('comando Git direto');
   fetch.mockResolvedValueOnce(new Response(JSON.stringify({ success: true, result: null }))); await view.setProps({ request: { ...request, newName: 'missing' } }); await flushPromises(); expect(view.find('[role=alert]').exists()).toBe(true);
 });

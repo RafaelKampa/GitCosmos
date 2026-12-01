@@ -156,11 +156,18 @@ public class RepositoryBranchesTests
     [InlineData("check-ref-format", 0, true)]
     [InlineData("merge-base", 2, false)]
     [InlineData("merge-base", 0, true)]
-    public async Task CommandErrorsAndTruncationAreLocalizedAndNeverExecuteMutations(string flag, int exit, bool truncated)
+    public async Task CommandErrorsPreserveSanitizedDiagnosticsAndTruncationNeverExecutesMutations(string flag, int exit, bool truncated)
     {
-        var fixture = new Fixture(); fixture.Read(flag, "private details", exit, truncated);
+        var fixture = new Fixture(); fixture.Read(flag, "fatal: https://user:secret@host/repo token=hidden", exit, truncated);
         var error = await Assert.ThrowsAsync<OperationFailedAppException>(() => fixture.Branches.PrepareAsync(Root, Request(flag == "merge-base" ? "delete" : "create")));
-        Assert.DoesNotContain("private", error.Message); fixture.Writer.VerifyNoOtherCalls();
+        if (flag == "for-each-ref" && exit != 0)
+        {
+            Assert.Equal("git_operation_failed", error.ErrorCode);
+            Assert.Contains("fatal:", error.Message); Assert.Contains("[redacted]", error.Message);
+        }
+        else Assert.DoesNotContain("fatal:", error.Message);
+        Assert.DoesNotContain("user:secret", error.Message); Assert.DoesNotContain("hidden", error.Message);
+        fixture.Writer.VerifyNoOtherCalls();
     }
     [Theory]
     [InlineData("invalid")]

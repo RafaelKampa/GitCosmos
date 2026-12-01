@@ -12,7 +12,7 @@ const dialog={props:['visible','closable'],emits:['update:visible'],template:'<d
 import ProfileSettings from './ProfileSettings.vue';
 import ProfileEditor from '../profile-editor/ProfileEditor.vue';
 import ProfileScopePanel from '../profile-scope-panel/ProfileScopePanel.vue';
-import Dialog from 'primevue/dialog';
+import Dialog from '../../../shared/components/cosmic-dialog/CosmicDialog.vue';
 import {useExplorerStore} from '../../../core/catalog/explorer.store';
 import {useLanguageStore} from '../../../core/i18n/language.store';
 function mock(){return {all:vi.spyOn(GitProfileApiService.prototype,'getAll').mockResolvedValue(ok([profile])),remove:vi.spyOn(GitProfileApiService.prototype,'remove').mockResolvedValue(ok(7))};}

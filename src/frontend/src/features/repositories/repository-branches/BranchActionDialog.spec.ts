@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
-import Dialog from 'primevue/dialog';
+import Dialog from '../../../shared/components/cosmic-dialog/CosmicDialog.vue';
 import BranchActionDialog from './BranchActionDialog.vue';
 import PushMergeDialog from './PushMergeDialog.vue';
 import RebaseCommitPreview from './RebaseCommitPreview.vue';
@@ -21,7 +21,7 @@ let view: VueWrapper | undefined;
 beforeEach(() => { localStorage.clear(); setActivePinia(createPinia()); });
 afterEach(() => { view?.unmount(); view = undefined; vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 function render(operation: BranchOperation = 'create', item = branch, options = resources, context?: CommitActionContext, checkoutPrompt = false) { view = mount(BranchActionDialog, { props: { repositoryId: 2, workspaceId: 1, branch: item, operation, resources: options, context, checkoutPrompt }, global: { stubs: { RebaseCommitPreview: true, PushMergeDialog: true, Dialog: { props: ['visible', 'closable'], emits: ['update:visible'], template: '<div class="actions-dialog"><slot /></div>' } } } }); return view; }
-function mock() { return { prepare: vi.spyOn(RepositoryBranchApiService.prototype, 'prepare').mockImplementation(async request => ok({ ...plan, operation: request.operation, name: request.name, newName: request.newName })), execute: vi.spyOn(RepositoryBranchApiService.prototype, 'execute').mockResolvedValue(ok('done')), branches: vi.spyOn(RepositoryBranchApiService.prototype, 'getBranches').mockResolvedValue(ok({ currentBranch: 'main', hasCommits: true, isDetached: false, branches: [branch, { ...branch, name: 'main' }] })) }; }
+function mock() { vi.spyOn(RepositoryBranchApiService.prototype, 'getCommitContext').mockResolvedValue(ok<CommitActionContext>(null)); return { prepare: vi.spyOn(RepositoryBranchApiService.prototype, 'prepare').mockImplementation(async request => ok({ ...plan, operation: request.operation, name: request.name, newName: request.newName })), execute: vi.spyOn(RepositoryBranchApiService.prototype, 'execute').mockResolvedValue(ok('done')), branches: vi.spyOn(RepositoryBranchApiService.prototype, 'getBranches').mockResolvedValue(ok({ currentBranch: 'main', hasCommits: true, isDetached: false, branches: [branch, { ...branch, name: 'main' }] })) }; }
 async function submit(page: VueWrapper) { await page.get('form').trigger('submit'); await flushPromises(); }
 it.each(['remoteDelete', 'create', 'commitCreate', 'rename', 'delete', 'deleteRemote', 'worktree', 'tag', 'commitTag', 'setUpstream', 'unsetUpstream', 'rebase', 'commitRebase', 'commitCheckout', 'commitCherryPick', 'commitRevert', 'commitReset', 'commitReword', 'commitEdit', 'commitSquash', 'commitFixup', 'commitDrop', 'addSubmodule', 'stashApply', 'stashRename', 'stashDelete'] as const)('executes %s from a single form without another confirmation', async operation => {
  const api = mock(); const page = render(operation); await flushPromises();
@@ -110,14 +110,14 @@ it('deletes a stash after one explicit confirmation without requiring its name t
 });
 it('can delete the selected stash from the apply dialog while preserving it by default', async () => {
   const api = mock(); const context: CommitActionContext = { sha: branch.sha, head: branch.sha, currentBranch: 'main', isAncestor: false, parents: [], stashReference: 'stash@{1}', subject: 'Snapshot' };
-  const page = render('stashApply', branch, resources, context); expect(page.text()).toContain('stash@{1} · Snapshot');
-  await page.get('.stash-drop-after-apply').setValue(true); await submit(page);
+  const page = render('stashApply', branch, resources, context); expect(page.text()).toContain('stash@{1}'); expect(page.text()).toContain('Snapshot'); expect(page.get<HTMLInputElement>('.stash-drop-after-apply').element.checked).toBe(false);
+  await flushPromises(); await page.get('.stash-drop-after-apply').setValue(true); await submit(page);
   expect(api.execute.mock.calls[0]![0]).toMatchObject({ operation: 'stashApply', dropStashAfterApply: true }); expect(page.find('.branch-confirm').exists()).toBe(false); expect(page.emitted('close')).toHaveLength(1);
 });
 it('closes the stash apply dialog after Git reports an error', async () => {
   const api = mock(); const context: CommitActionContext = { sha: branch.sha, head: branch.sha, currentBranch: 'main', isAncestor: false, parents: [], stashReference: 'stash@{1}', subject: 'Snapshot' };
   api.execute.mockRejectedValueOnce(new ApiError('could not restore untracked files from stash'));
-  const page = render('stashApply', branch, resources, context); await submit(page);
+  const page = render('stashApply', branch, resources, context); await flushPromises(); await submit(page);
   expect(page.get('[role="alert"]').text()).toContain('could not restore untracked files from stash');
   expect(page.emitted('changed')).toBeUndefined(); expect(page.emitted('close')).toHaveLength(1);
 });

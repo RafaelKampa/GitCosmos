@@ -2,6 +2,7 @@ import { beforeEach, afterEach, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils';
 import CommitContextMenu from './CommitContextMenu.vue';
+import Dialog from '../../../shared/components/cosmic-dialog/CosmicDialog.vue';
 import CommitComparison from './CommitComparison.vue';
 import BranchActionDialog from '../repository-branches/BranchActionDialog.vue';
 import { RepositoryBranchApiService } from '../../../core/repositories/repository-branch-api.service';
@@ -30,3 +31,39 @@ it.each([false, true])('downloads a bounded UTF-8 patch and revokes its URL (sta
 it.each([new ApiError('Localized'), new Error('private'), null])('supports retry after a context read error %s', async cause => { const api = mock(); if (cause) api.context.mockRejectedValueOnce(cause); else api.context.mockResolvedValueOnce(ok(null)); const page = render(); await flushPromises(); expect(page.get('[role=alert]').text()).not.toContain('private'); await page.get('[role=alert] button').trigger('click'); await flushPromises(); expect(page.find('[role=alert]').exists()).toBe(false); });
 it.each([new ApiError('Patch failed'), new Error('private'), null])('reports patch errors %s', async cause => { const api = mock(); if (cause) api.patch.mockRejectedValueOnce(cause); else api.patch.mockResolvedValueOnce(ok(null)); const page = render(); await flushPromises(); await choose('Save as Patch…'); expect(page.get('[role=alert]').text()).not.toContain('private'); });
 it.each([true, false])('ignores a late context read after cancellation (failure=%s)', async failed => { const api = mock(); let resolve!: (value: never) => void; let reject!: (error: Error) => void; api.context.mockReturnValueOnce(new Promise<never>((done, fail) => { resolve = done; reject = fail; })); const page = render(); page.get('button').element.dispatchEvent(new MouseEvent('click', { bubbles: true })); page.unmount(); view = undefined; if (failed) reject(new Error('late')); else resolve(ok(context) as never); await flushPromises(); expect(page.emitted('close')).toBeUndefined(); });
+
+it('uses the active language through the real context HTTP service', async () => {
+  mock().context.mockRestore(); useLanguageStore().setLanguage('es');
+  const fetch = vi.fn().mockResolvedValue(new Response(JSON.stringify(ok(context)))); vi.stubGlobal('fetch', fetch);
+  render(); await flushPromises();
+  expect(fetch).toHaveBeenCalledWith(expect.stringContaining('GetCommitContext'), expect.objectContaining({ headers: { 'Accept-Language': 'es' } }));
+});
+it.each([false, true])('shows and closes the apply fallback while context is unavailable (viaDialog=%s)', async viaDialog => {
+  const api = mock(); let resolve!: (value: never) => void;
+  api.context.mockReturnValueOnce(new Promise<never>(done => { resolve = done; }));
+  const page = render(false, true); expect(page.get('[role=dialog]').text()).toContain(useLanguageStore().t('branchLoading'));
+  resolve(ok(null) as never); await flushPromises();
+  expect(page.get('[role=alert]').text()).toContain(useLanguageStore().t('historyError'));
+  if (viaDialog) page.getComponent(Dialog).vm.$emit('update:visible', false);
+  else await page.get('[role=dialog] button').trigger('click');
+  expect(page.emitted('close')).toHaveLength(1); expect(api.patch).not.toHaveBeenCalled();
+});
+it('blocks duplicate patch downloads and other operations before disabled controls render', async () => {
+  const api = mock(); let resolve!: (value: never) => void; api.patch.mockReturnValueOnce(new Promise<never>(done => { resolve = done; }));
+  vi.stubGlobal('URL', class extends URL { static createObjectURL = vi.fn(() => 'blob:patch'); static revokeObjectURL = vi.fn(); });
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+  const page = render(); await flushPromises();
+  const patch = page.findAll('button').find(button => button.text() === 'Save as Patch…')!.element;
+  const create = page.findAll('button').find(button => button.text() === 'Create branch')!.element;
+  patch.dispatchEvent(new MouseEvent('click', { bubbles: true })); patch.dispatchEvent(new MouseEvent('click', { bubbles: true })); create.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  await flushPromises(); expect(api.patch).toHaveBeenCalledTimes(1); expect(page.findComponent(BranchActionDialog).exists()).toBe(false);
+  resolve(ok('patch') as never); await flushPromises(); expect(page.emitted('close')).toHaveLength(1); expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:patch');
+});
+it.each([false, true])('ignores a patch response after unmount without starting a download (failed=%s)', async failed => {
+  const api = mock(); let resolve!: (value: never) => void; let reject!: (cause: Error) => void;
+  api.patch.mockReturnValueOnce(new Promise<never>((done, fail) => { resolve = done; reject = fail; }));
+  const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+  const page = render(); await flushPromises(); await choose('Save as Patch…'); page.unmount(); view = undefined;
+  if (failed) reject(new ApiError('late failure')); else resolve(ok('patch') as never);
+  await flushPromises(); expect(click).not.toHaveBeenCalled(); expect(page.emitted('close')).toBeUndefined();
+});

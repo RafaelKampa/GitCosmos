@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
-import Dialog from 'primevue/dialog';
+import Dialog from '../../../shared/components/cosmic-dialog/CosmicDialog.vue';
 import RepositoryCommitForm from './RepositoryCommitForm.vue';
 import { RepositoryEditApiService } from '../../../core/repositories/repository-edit-api.service';
 import { useLanguageStore } from '../../../core/i18n/language.store';
