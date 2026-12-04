@@ -3,6 +3,7 @@ import MaterialIcon from '../../../shared/components/material-icon/MaterialIcon.
 import { computed, onUnmounted, ref, watch } from 'vue';
 import Dialog from '../../../shared/components/cosmic-dialog/CosmicDialog.vue';
 import CosmicDialogCommand from '../../../shared/components/cosmic-dialog/CosmicDialogCommand.vue';
+import CosmicDialogFooter from '../../../shared/components/cosmic-dialog/CosmicDialogFooter.vue';
 import OperationIdentity from '../../../shared/components/operation-identity/OperationIdentity.vue';
 import { useLanguageStore } from '../../../core/i18n/language.store';
 import { ApiError } from '../../../core/api/api-error';
@@ -78,7 +79,7 @@ onUnmounted(() => controller?.abort());
       <p v-if="plan.pushDestination">{{ i18n.t('editPushDestination') }}: <strong>{{ plan.pushDestination }}</strong></p>
       <ul class="review-files"><li v-for="path in plan.paths" :key="path"><code>{{ path }}</code></li></ul>
       <CosmicDialogCommand :command="(plan.commands ?? []).join('\n')" />
-      <div class="review-controls"><button type="button" :disabled="busy" @click="close">{{ i18n.t('editCancel') }}</button><button class="commit-confirm" type="button" :disabled="busy" @click="confirm">{{ i18n.t(plan.pushDestination ? 'editCommitPush' : 'editConfirm') }}</button></div>
+      <CosmicDialogFooter class="review-controls"><button type="button" :disabled="busy" @click="close">{{ i18n.t('editCancel') }}</button><button class="primary commit-confirm" type="button" :disabled="busy" @click="confirm">{{ i18n.t(plan.pushDestination ? 'editCommitPush' : 'editConfirm') }}</button></CosmicDialogFooter>
     </template>
   </Dialog>
 </template>
@@ -88,7 +89,7 @@ label { display: grid; gap: .25rem; color: var(--gc-text-muted); font-size: .8re
 input:not([type='checkbox']), textarea { width: 100%; min-width: 0; }
 textarea { resize: vertical; }
 button { padding: .4rem .6rem; color: var(--gc-text); border: 1px solid var(--gc-border); background: var(--gc-surface-raised); border-radius: .3rem; cursor: pointer; }
-.commit-controls, .review-controls { display: flex; align-items: center; justify-content: space-between; gap: .5rem; flex-wrap: wrap; }
+.commit-controls { display: flex; align-items: center; justify-content: space-between; gap: .5rem; flex-wrap: wrap; }
 .amend-option { display: flex; align-items: center; gap: .4rem; }
 .amend-warning { color: var(--gc-warning); font-size: .8rem; }
 .commit-split { display: flex; position: relative; margin-left: auto; }

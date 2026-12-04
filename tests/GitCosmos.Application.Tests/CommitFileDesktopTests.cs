@@ -54,4 +54,17 @@ public class CommitFileDesktopTests
     {
         Assert.All(new CommitFileDesktop().Tools(), tool => Assert.Contains(tool.Id, new[] { "vscode", "visualstudio" }));
     }
+    [Theory]
+    [InlineData("vscode", "--merge")][InlineData("visualstudio", "/merge")]
+    public void LaunchesInstalledThreeWayMergeWithSeparateInputsAndWorkingFileAsOutput(string tool, string argument)
+    {
+        using var desktop = new Desktop(); var output = Path.Combine(desktop.Root, "result.cs"); File.WriteAllText(output, "unresolved");
+        desktop.Merge(tool, output, [1], [2], [3]); var args = desktop.Calls.Single().ArgumentList.ToArray();
+        var start = Array.IndexOf(args, argument); Assert.True(start >= 0); Assert.Equal(new byte[] { 3 }, File.ReadAllBytes(args[start + 1]));
+        Assert.Equal(new byte[] { 2 }, File.ReadAllBytes(args[start + 2])); Assert.Equal(new byte[] { 1 }, File.ReadAllBytes(args[start + 3]));
+        Assert.Equal(output, args[start + 4]); Assert.Equal("unresolved", File.ReadAllText(output));
+        Assert.Throws<OperationFailedAppException>(() => desktop.Merge("arbitrary.exe", output, [], [], []));
+        Assert.Throws<OperationFailedAppException>(() => desktop.Merge(tool, output + ".missing", [], [], []));
+        desktop.Supported = false; Assert.Throws<OperationFailedAppException>(() => desktop.Merge(tool, output, [], [], []));
+    }
 }

@@ -65,7 +65,7 @@ watch(() => props.files, () => { active.value = null; chosen.value = []; anchor.
             <button v-if="!row.node.file" class="folder-toggle" :disabled="disabled" :aria-label="i18n.t('localToggleFolder') + ': ' + row.node.path" :aria-expanded="!collapsed[group.area].includes(row.node.path)" @click.stop="toggle(row.node.path, group.area)"><MaterialIcon :name="collapsed[group.area].includes(row.node.path) ? 'chevron_right' : 'expand_more'" /></button>
             <span v-else class="tree-spacer" />
             <button :class="row.node.file ? 'file-change' : 'folder-select'" :disabled="disabled" :title="row.node.path" :aria-pressed="keys(group.area).includes(row.key)" @click="choose(row, group.area, $event)" @contextmenu.prevent="context(row, group.area, $event)" @keydown="keyboard(row, group.area, $event)">
-              <template v-if="row.node.file"><FileStatusBadge :status="group.area === 'staged' ? row.node.file.indexStatus : row.node.file.workTreeStatus" /><MaterialIcon class="file-icon" name="description" /></template>
+              <template v-if="row.node.file"><FileStatusBadge :status="row.node.file.isConflicted ? 'U' : group.area === 'staged' ? row.node.file.indexStatus : row.node.file.workTreeStatus" /><MaterialIcon class="file-icon" name="description" /></template>
               <MaterialIcon v-else class="folder-icon" :name="collapsed[group.area].includes(row.node.path) ? 'folder' : 'folder_open'" />
               <span class="file-name">{{ row.node.name }}<small v-if="row.node.file?.originalPath">← {{ row.node.file.originalPath }}</small></span>
             </button>

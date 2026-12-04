@@ -2,7 +2,7 @@ using GitCosmos.Application.DTOs.Requests.Repository;
 
 namespace GitCosmos.Application.Interfaces.Git;
 
-public record LocalGitBranch(string Name, string Sha, string? Upstream, bool IsCurrent, bool IsCheckedOut);
+public record LocalGitBranch(string Name, string Sha, string? Upstream, bool IsCurrent, bool IsCheckedOut, int Ahead = 0, int Behind = 0);
 public record LocalGitBranches(string CurrentBranch, bool IsDetached, bool HasCommits, IReadOnlyList<LocalGitBranch> Branches);
 public record RemoteGitBranch(string Name, string Sha, string Remote, string Branch);
 public record BranchResources(string CurrentBranch, string OperationState, IReadOnlyList<string> Remotes, IReadOnlyList<RemoteGitBranch> Branches);

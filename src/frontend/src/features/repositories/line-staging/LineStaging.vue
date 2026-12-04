@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref, watch } from 'vue';
 import Dialog from '../../../shared/components/cosmic-dialog/CosmicDialog.vue';
+import CosmicDialogFooter from '../../../shared/components/cosmic-dialog/CosmicDialogFooter.vue';
 import DiffViewer from '../diff-viewer/DiffViewer.vue';
 import LocalFileMenu from '../local-file-menu/LocalFileMenu.vue';
 import type { FileDiff } from '../../../core/repositories/models/repository-changes.model';
@@ -67,7 +68,7 @@ onUnmounted(() => { controller?.abort(); emit('busy', false); });
   <Dialog :breadcrumb="'GitCosmos / ' + i18n.t('repositoryActions')" icon="warning" :size="640" v-if="plan" visible modal :closable="!busy" :close-on-escape="!busy" :header="i18n.t('localDiscard')" class="workspace-action-dialog" @update:visible="close">
     <p><code>{{ plan.path }}</code> · {{ plan.lineCount }} {{ i18n.t('linesCount') }}</p><p>{{ i18n.t('localDiscardLinesWarning') }}</p>
     <p v-if="plan.removesEntry">{{ i18n.t('localDeleteFileWarning') }}</p><template v-else><h3>{{ i18n.t('localWorkingResult') }}</h3><pre class="lines-preview">{{ plan.result }}</pre></template>
-    <button class="lines-cancel" :disabled="busy" @click="close">{{ i18n.t('editCancel') }}</button><button class="lines-confirm" :disabled="busy" @click="confirm">{{ i18n.t('localDiscard') }}</button>
+    <CosmicDialogFooter><button class="lines-cancel" :disabled="busy" @click="close">{{ i18n.t('editCancel') }}</button><button class="lines-confirm primary" :disabled="busy" @click="confirm">{{ i18n.t('localDiscard') }}</button></CosmicDialogFooter>
   </Dialog>
 </template>
 <style scoped>

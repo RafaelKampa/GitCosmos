@@ -28,4 +28,5 @@ public interface ICommitFileDesktop
     void Diff(string tool, string name, byte[] before, byte[] after);
     void Reveal(string fullPath);
     void Edit(string fullPath);
+    void Merge(string tool, string fullPath, byte[] basis, byte[] ours, byte[] theirs);
 }

@@ -8,6 +8,19 @@ namespace GitCosmos.Application.Tests;
 
 public class RepositoryConflictsTests
 {
+    [Theory]
+    [InlineData("vscode")][InlineData("visualstudio")]
+    public async Task ExposesInstalledMergeToolsAndPassesAllThreeSnapshotsWithoutStaging(string tool)
+    {
+        using var f = new Fixture(); f.Desktop.Setup(x => x.Tools()).Returns([new(tool, "Installed tool")]);
+        var view = await f.Conflicts.ReadAsync(f.Root, "file.txt", default); Assert.Equal(tool, Assert.Single(view.Tools).Id);
+        await f.Conflicts.ExternalAsync(f.Root, f.File with { Tool = tool }, default);
+        f.Desktop.Verify(x => x.Merge(tool, f.Full, It.Is<byte[]>(b => Encoding.UTF8.GetString(b) == "base\n"), It.Is<byte[]>(b => Encoding.UTF8.GetString(b) == "ours\n"), It.Is<byte[]>(b => Encoding.UTF8.GetString(b) == "theirs\n")), Times.Once);
+        f.Writer.VerifyNoOtherCalls(); Assert.Equal("local result\r\n", await System.IO.File.ReadAllTextAsync(f.Full));
+        f.Stages = $"100644 {Sha} 2\tfile.txt\0";
+        await f.Conflicts.ExternalAsync(f.Root, f.File with { Tool = tool }, default);
+        f.Desktop.Verify(x => x.Merge(tool, f.Full, It.Is<byte[]>(b => b.Length == 0), It.IsAny<byte[]>(), It.Is<byte[]>(b => b.Length == 0)), Times.Once);
+    }
     private const string Sha = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
     private sealed class Fixture : IDisposable
     {

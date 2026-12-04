@@ -1,4 +1,4 @@
-export interface LocalGitBranch { name: string; sha: string; upstream: string | null; isCurrent: boolean; isCheckedOut: boolean; }
+export interface LocalGitBranch { name: string; sha: string; upstream: string | null; isCurrent: boolean; isCheckedOut: boolean; ahead?: number; behind?: number; }
 export interface LocalGitBranches { currentBranch: string; isDetached: boolean; hasCommits: boolean; branches: LocalGitBranch[]; }
 export interface RemoteGitBranch { name: string; sha: string; remote: string; branch: string; }
 export interface BranchResources { currentBranch: string; operationState: string; remotes: string[]; branches: RemoteGitBranch[]; }

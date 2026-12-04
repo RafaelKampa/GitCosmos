@@ -8,6 +8,7 @@ public class RepositoryConflictRequestValidator : AbstractValidator<RepositoryCo
     {
         RuleFor(x => x.RepositoryId).GreaterThan(0).WithMessage(_ => LocalizedText.Get("conflict.invalid"));
         RuleFor(x => x.WorkspaceId).GreaterThanOrEqualTo(0).WithMessage(_ => LocalizedText.Get("conflict.invalid"));
+        RuleFor(x => x.Tool).Must(value => value is "" or "vscode" or "visualstudio").WithMessage(_ => LocalizedText.Get("conflict.invalid"));
         RuleFor(x => x.Path).Must(value => !string.IsNullOrEmpty(value) && value.Length <= 2000 && !value.Contains('\0')).WithMessage(_ => LocalizedText.Get("conflict.invalid"));
     }
 }

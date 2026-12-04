@@ -24,7 +24,7 @@ it('loads canonical selection automatically and stages exact line IDs without a 
 });
 it('reviews discard separately and captures the reviewed request before confirmation', async () => {
   const api = mock(); const page = render(); await flushPromises(); await action(page, 'discard'); expect(api.execute).not.toHaveBeenCalled(); expect(page.get('.dialog').text()).toContain('índice será preservado');
-  expect(page.get('.lines-preview').text()).toBe('old'); await page.get('.lines-confirm').trigger('click'); await flushPromises(); expect(api.execute).toHaveBeenCalledWith(expect.objectContaining({ operation: 'discard' }), 'reviewed', expect.any(AbortSignal));
+  expect(page.get('.lines-preview').text()).toBe('old'); expect(page.get('.cosmic-dialog-footer').findAll('button').map(button => button.classes().includes('primary'))).toEqual([false, true]); await page.get('.lines-confirm').trigger('click'); await flushPromises(); expect(api.execute).toHaveBeenCalledWith(expect.objectContaining({ operation: 'discard' }), 'reviewed', expect.any(AbortSignal));
 });
 it('supports file deletion review and closes discard without executing a stale confirmation', async () => {
   const api = mock(); api.prepare.mockResolvedValue(ok({ ...plan, removesEntry: true })); const page = render(); await flushPromises(); await action(page, 'discard'); expect(page.get('.dialog').text()).toContain('removido do disco');

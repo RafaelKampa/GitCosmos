@@ -33,6 +33,8 @@ it.each(['Abrir', 'Explorador', 'VS Code'])('dispatches native file action %s wi
 it.each(['Descartar', 'Este arquivo', 'Arquivos com a mesma extensão', 'Esta pasta'])('reviews %s and only executes after confirming', async label => {
   const api = mock(); const action = label === 'Descartar' ? 'discard' : label === 'Stash' ? 'stash' : 'ignore'; api.prepare.mockResolvedValue(ok({ token: 'review', action, paths: context.paths, preview: 'reviewed paths' }));
   const page = render(); await flushPromises(); await pick(page, label); expect(api.execute).not.toHaveBeenCalled(); expect(page.get('.dialog').text()).toContain('reviewed paths');
+  expect(page.get('.cosmic-dialog-footer').findAll('button').map(button => button.text())).toEqual(['Cancelar', action === 'discard' ? 'Descartar' : 'Ignorar']);
+  expect(page.get('.cosmic-dialog-footer .local-confirm').classes()).toContain('primary');
   expect(page.get('.local-confirm').text()).toBe(action === 'discard' ? 'Descartar' : 'Ignorar'); await page.get('.local-confirm').trigger('click'); await flushPromises(); expect(api.execute).toHaveBeenCalledWith(expect.objectContaining({ action, paths: context.paths, token: 'review' }), expect.any(AbortSignal)); expect(page.emitted('changed')).toHaveLength(1);
 });
 it.each(['saved', 'close', 'uncertain'] as const)('opens a scoped stash picker and handles %s without a generic confirmation', async event => {

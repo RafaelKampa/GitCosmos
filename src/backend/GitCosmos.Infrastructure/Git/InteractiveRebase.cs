@@ -115,12 +115,27 @@ public static class InteractiveRebase
         if (OperatingSystem.IsWindows())
         {
             var payload = Convert.ToBase64String(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(messages)));
-            var script = "$ErrorActionPreference='Stop'\n$map=([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('" + payload + "')) | ConvertFrom-Json)\n$sha=(& git rev-parse --verify REBASE_HEAD)\nif ($LASTEXITCODE -ne 0) { exit 1 }\n$entry=$map.PSObject.Properties[$sha.Trim()]\nif ($null -ne $entry) { [IO.File]::WriteAllText($args[0], [string]$entry.Value, [Text.UTF8Encoding]::new($false)) }\n";
+            var script = $$"""
+                $ErrorActionPreference='Stop'
+                $map=([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('{{payload}}')) | ConvertFrom-Json)
+                $done=(& git rev-parse --git-path rebase-merge/done)
+                if ($LASTEXITCODE -ne 0) { exit 1 }
+                if (Test-Path -LiteralPath $done) {
+                    $last=Get-Content -LiteralPath $done | Where-Object { $_ -match '\S' } | Select-Object -Last 1
+                    if ($last -notmatch '^(?:reword|r) ([0-9a-fA-F]{4,64})(?:\s|$)') { exit 0 }
+                    $revision=$Matches[1]
+                } else { $revision='REBASE_HEAD' }
+                $sha=(& git rev-parse --verify --quiet --end-of-options "$revision^{commit}")
+                if ($LASTEXITCODE -ne 0) { exit 1 }
+                $entry=$map.PSObject.Properties[$sha.Trim()]
+                if ($null -ne $entry) { [IO.File]::WriteAllText($args[0], [string]$entry.Value, [Text.UTF8Encoding]::new($false)) }
+                """;
             await File.WriteAllTextAsync(file, script, token);
             return Quote(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "WindowsPowerShell", "v1.0", "powershell.exe")) + " -NoProfile -NonInteractive -ExecutionPolicy Bypass -File " + Quote(file);
         }
         var cases = string.Join('\n', messages.Select(item => item.Key + ") printf '%s' '" + Convert.ToBase64String(Encoding.UTF8.GetBytes(item.Value)) + "' | base64 -d > \"$1\" ;;"));
-        await File.WriteAllTextAsync(file, "#!/bin/sh\nsha=$(git rev-parse --verify REBASE_HEAD) || exit 1\ncase \"$sha\" in\n" + cases + "\nesac\n", token);
+        var shell = "#!/bin/sh\ntarget=$1\ndone_file=$(git rev-parse --git-path rebase-merge/done) || exit 1\nif [ -f \"$done_file\" ]; then\n  last=$(sed '/^[[:space:]]*$/d' \"$done_file\" | tail -n 1)\n  case \"$last\" in\n    reword\\ *|r\\ *) set -- $last; revision=$2 ;;\n    *) exit 0 ;;\n  esac\nelse\n  revision=REBASE_HEAD\nfi\nsha=$(git rev-parse --verify --quiet --end-of-options \"$revision^{commit}\") || exit 1\nset -- \"$target\"\ncase \"$sha\" in\n" + cases + "\nesac\n";
+        await File.WriteAllTextAsync(file, shell, token);
         return "sh " + Quote(file);
     }
     private static string Quote(string value) => "'" + value.Replace('\\', '/').Replace("'", "'\\''") + "'";

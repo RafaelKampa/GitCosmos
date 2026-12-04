@@ -80,7 +80,7 @@ public class RepositoryConflicts(IBoundedGitProcessRunner reader, IGitBlobReader
         }
         var token = Hash(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new { Profile = GitCosmos.Application.Common.Profiles.GitProfileExecution.Fingerprint,  root, path, index, unmerged, head, operation, operationFiles, Working = working is null ? "absent" : Hash(working) })));
         ConflictVersion Version(int stage) => stages.TryGetValue(stage, out var value) ? value.Item1 : Describe(null);
-        return new(new(path, operation, token, Version(1), Version(2), Version(3), Describe(working)), full, working, stages);
+        return new(new(path, operation, token, Version(1), Version(2), Version(3), Describe(working)) { Tools = desktop.Tools() }, full, working, stages);
     }
     public Task<RepositoryConflict> ReadAsync(string root, string path, CancellationToken ct) => LockedAsync(root, async () => (await ReadCoreAsync(root, path, ct)).View, ct);
     private static Prepared Prepare(State state, ResolveConflictRequest request)
@@ -137,7 +137,9 @@ public class RepositoryConflicts(IBoundedGitProcessRunner reader, IGitBlobReader
     {
         var state = await ReadCoreAsync(root, request.Path, ct);
         if (state.Working is null) throw Invalid();
-        desktop.Edit(state.FullPath); return true;
+        if (request.Tool.Length == 0) desktop.Edit(state.FullPath);
+        else desktop.Merge(request.Tool, state.FullPath, state.Stages.GetValueOrDefault(1).Bytes ?? [], state.Stages.GetValueOrDefault(2).Bytes ?? [], state.Stages.GetValueOrDefault(3).Bytes ?? []);
+        return true;
     }, ct);
     private static ValidationAppException Invalid() => new(LocalizedText.Get("conflict.invalid"));
     private static ConflictAppException Stale() => new(LocalizedText.Get("conflict.stale"));

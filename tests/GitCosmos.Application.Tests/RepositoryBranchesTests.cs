@@ -12,7 +12,7 @@ public class RepositoryBranchesTests
     private const string OtherSha = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
     private static readonly string Root = Path.Combine(Path.GetTempPath(), "GitCosmos-branches-fake");
     private static RepositoryBranchRequest Request(string operation = "create", string name = "feature/existing") => new(1, 0, operation, name, operation is "create" or "rename" ? "feature/new" : "");
-    private static string Refs(string otherPath = "", string sha = Sha) => $"refs/heads/main\0{Sha}\0refs/remotes/origin/main\0{Root}\nrefs/heads/feature/existing\0{sha}\0\0{otherPath}\n";
+    private static string Refs(string otherPath = "", string sha = Sha) => $"refs/heads/main\0{Sha}\0refs/remotes/origin/main\0{Root}\0\nrefs/heads/feature/existing\0{sha}\0\0{otherPath}\0\n";
     private sealed class Fixture
     {
         public Mock<IBoundedGitProcessRunner> Reader { get; } = new();
@@ -30,6 +30,17 @@ public class RepositoryBranchesTests
         }
         public void Read(string flag, string output, int exit = 0, bool truncated = false) => Reader.Setup(x => x.RunLimitedAsync(Root, It.Is<IReadOnlyList<string>>(args => args.Contains(flag)), It.IsAny<int>(), It.IsAny<CancellationToken>())).ReturnsAsync(new LimitedGitOutput(exit, output, truncated));
         public void Status(string branch = "main", bool detached = false, bool commits = true) => Changes.Setup(x => x.ReadAsync(Root, It.IsAny<CancellationToken>())).ReturnsAsync(new GitChangesSnapshot(new(branch, detached, commits, 0, 0, 0, 0, 0, 0, 0, 0, 0), []));
+    }
+    [Theory]
+    [InlineData("[ahead 3, behind 2]", 3, 2)]
+    [InlineData("[behind 8]", 0, 8)]
+    [InlineData("[gone]", 0, 0)]
+    [InlineData("[ahead 999999999999999]", 0, 0)]
+    public async Task ReadsDivergenceForEachTrackedBranchWithoutFetching(string track, int ahead, int behind)
+    {
+        var f = new Fixture(); f.Read("for-each-ref", $"refs/heads/main\0{Sha}\0refs/remotes/origin/main\0{Root}\0{track}\n");
+        var result = await f.Branches.ReadAsync(Root); var branch = Assert.Single(result.Branches);
+        Assert.Equal(ahead, branch.Ahead); Assert.Equal(behind, branch.Behind); f.Writer.VerifyNoOtherCalls();
     }
     [Theory]
     [InlineData(false)][InlineData(true)]

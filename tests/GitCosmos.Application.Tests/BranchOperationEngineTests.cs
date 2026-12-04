@@ -176,7 +176,7 @@ public class BranchOperationEngineTests
             Read("--format=%(refname)%00%(objectname)%00%(symref)", $"refs/remotes/origin/main\0{Head}\0\nrefs/remotes/origin/feature\0{Source}\0\nrefs/remotes/origin/HEAD\0{Head}\0refs/remotes/origin/main\n");
             Read("HEAD^{commit}", Head); Read("FETCH_HEAD^{commit}", Source); Read("show-ref", "", 1); Read("ls-files", "index");
             Read("--contains=" + Head, "refs/remotes/origin/main\n"); Read("log", Commit(Middle, Source) + Commit(Head, Middle));
-            Read("--format=%(refname)%00%(objectname)%00%(upstream)%00%(worktreepath)", $"refs/heads/main\0{Head}\0refs/remotes/origin/main\0{Root}\nrefs/heads/feature\0{Source}\0refs/remotes/origin/feature\0\n");
+            Read("--format=%(refname)%00%(objectname)%00%(upstream)%00%(worktreepath)%00%(upstream:track)", $"refs/heads/main\0{Head}\0refs/remotes/origin/main\0{Root}\0\nrefs/heads/feature\0{Source}\0refs/remotes/origin/feature\0\0\n");
             Writer.Setup(x => x.RunAsync(Root, It.IsAny<IReadOnlyList<string>>(), It.IsAny<CancellationToken>())).ReturnsAsync(new LimitedGitOutput(0, "", false));
             Local = new("main", false, true, [new("main", Head, "refs/remotes/origin/main", true, true), new("feature", Source, "refs/remotes/origin/feature", false, false)]);
             Engine = new(Reader.Object, Writer.Object);

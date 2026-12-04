@@ -74,6 +74,18 @@ public class CommitFileDesktop : ICommitFileDesktop
             Launch(explorer, parent);
         }
     }
+    public void Merge(string tool, string fullPath, byte[] basis, byte[] ours, byte[] theirs)
+    {
+        if (!SupportsDesktop || !File.Exists(fullPath) || !Discover().TryGetValue(tool, out var installed)) throw Failed();
+        var directory = CreateExportDirectory();
+        var name = Path.GetFileName(fullPath);
+        var basePath = Export(Path.Combine(directory, "base"), name, basis);
+        var oursPath = Export(Path.Combine(directory, "ours"), name, ours);
+        var theirsPath = Export(Path.Combine(directory, "theirs"), name, theirs);
+        // The installed tool writes the working file only. Staging remains an explicit, revalidated action.
+        if (tool == "vscode") Launch(installed.Path, "--new-window", "--disable-extensions", "--merge", theirsPath, oursPath, basePath, fullPath);
+        else Launch(installed.Path, "/merge", theirsPath, oursPath, basePath, fullPath);
+    }
     public void Edit(string fullPath)
     {
         if (!SupportsDesktop || !File.Exists(fullPath)) throw Failed();

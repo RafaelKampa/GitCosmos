@@ -44,6 +44,8 @@ it('reviews published amend and Commit and Push with its explicit destination an
   await view.get('.commit-options-toggle').trigger('click'); expect(view.get('.commit-options-toggle').attributes('aria-expanded')).toBe('true');
   await view.get('.commit-options button').trigger('click'); await flushPromises();
   expect(api.prepare.mock.calls[0]![0]).toMatchObject({ amend: true, push: true }); expect(view.text()).toContain('origin/main'); expect(view.text()).toContain('referência remota');
+  expect(view.findAll('.cosmic-dialog-footer button').map(button => button.text())).toEqual(['Cancelar', 'Commit and Push']);
+  expect(view.get('.commit-confirm').classes()).toContain('primary');
   await view.get('.commit-confirm').trigger('click'); await flushPromises();
   expect(view.emitted('changed')![0]![0]).toMatchObject({ committed: true, warning: 'Commit saved, push failed' });
   expect(view.get<HTMLInputElement>('input[type="checkbox"]').element.checked).toBe(false);

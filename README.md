@@ -4,11 +4,11 @@ Um cliente Git local para gerenciar repositórios independentes em um workspace 
 
 Na página do repositório, **Stash** (entre **Push** e **Console**) abre os stashes recentes e a opção **Salvar Snapshot**. Selecionar um stash abre sua posição no histórico. O Snapshot salva as alterações em um stash nativo sem remover os arquivos locais nem alterar seu Stage atual. A mensagem é opcional; **Incluir arquivos novos no Snapshot** prepara arquivos não rastreados somente no índice temporário usado para essa cópia. Sem essa opção, arquivos não rastreados são ignorados. Conflitos e alterações em submódulos devem ser resolvidos antes da criação. O fluxo existente de **Salvar stash** nos menus de arquivos continua retirando as alterações selecionadas da pasta de trabalho.
 
-As Milestones 1, 2 e 3 foram concluídas e validadas. A Milestone 4 está implementada, aguardando validação manual dos testes e da cobertura deste incremento. Há funcionalidades da Milestone 5 antecipadas. O [roadmap abaixo](#roadmap) consolida as implementações e pendências.
+As Milestones 1, 2, 3 e 4 foram concluídas e validadas. Há funcionalidades da Milestone 5 antecipadas. O [roadmap abaixo](#roadmap) consolida as implementações e pendências.
 
 ## Roadmap
 
-Estado consolidado em **29/11/2026**. Itens marcados representam funcionalidades implementadas; a aprovação dos testes de cada incremento é registrada separadamente. As milestones mantêm a ordem do planejamento, mesmo quando uma funcionalidade foi antecipada. Não há prazo de entrega fixado.
+Estado consolidado em **01/12/2026**. Itens marcados representam funcionalidades implementadas; a aprovação dos testes de cada incremento é registrada separadamente. As milestones mantêm a ordem do planejamento, mesmo quando uma funcionalidade foi antecipada. Não há prazo de entrega fixado.
 
 ### Milestone 1 — Fundação (validada)
 
@@ -57,7 +57,7 @@ Estado consolidado em **29/11/2026**. Itens marcados representam funcionalidades
 - [x] Validação mais recente do backend: 883 testes aprovados, 98,94% de linhas e 95,16% de branches.
 - [x] Validação do frontend: 1.117 testes aprovados, 99,95% de linhas e 98,18% de branches, com todos os arquivos atendendo aos limites configurados.
 
-### Milestone 4 — Fluxo básico de um repositório (implementada; validação pendente)
+### Milestone 4 — Fluxo básico de um repositório (validada)
 
 - [x] Abrir/adicionar repositório existente e clonar repositório remoto.
 - [x] Inicializar um novo repositório Git pela interface.
@@ -81,7 +81,7 @@ Estado consolidado em **29/11/2026**. Itens marcados representam funcionalidades
 - [x] Gerenciamento de perfis com identidade Git e autenticação via Credential Manager/SSH da máquina.
 - [x] Perfis de publicação por contexto: workspace tem prioridade sobre repositório; configuração global é o fallback sem perfil específico.
 - [x] Ao receber falha de autenticação/permissão, oferecer outro perfil cadastrado ou acesso ao cadastro de novo perfil, sem repetição automática da operação.
-- [ ] Consolidar e validar o fluxo individual completo, com os testes e a cobertura exigidos.
+- [x] Consolidar e validar o fluxo individual completo, com os testes e a cobertura exigidos (validação confirmada pelo usuário em 01/12/2026).
 
 ### Milestone 5 — Integração e recuperação (parcialmente antecipada)
 
@@ -405,11 +405,13 @@ Este incremento foi antecipado do fluxo individual da Milestone 4 por solicitaç
 
 ### Resolução de conflitos
 
-Em **Alterações locais**, selecione um arquivo em conflito para abrir o resolvedor no lugar do diff comum. São exibidas as versões **Base (índice 1)**, **Local/ours (índice 2)** e **Recebida/theirs (índice 3)**, com indicação quando uma versão estiver ausente, binária ou grande demais para a prévia. Durante rebase, ours representa a base de destino e theirs o commit reaplicado; a interface exibe esse aviso.
+Em **Alterações locais**, selecione um arquivo em conflito para abrir o resolvedor no lugar do diff comum. Os cards identificam as versões **Local/ours (índice 2)** e **Recebida/theirs (índice 3)**, inclusive quando ausentes, binárias ou grandes demais para a prévia. Durante rebase, ours representa a base de destino e theirs o commit reaplicado; a interface exibe esse aviso.
 
-Escolha editar o resultado, usar uma versão inteira, remover o arquivo ou preparar o conteúdo atual já resolvido no disco. **Revisar resolução** apresenta o resultado e avisa que a confirmação salva e prepara somente esse caminho. O índice e a árvore de trabalho dos demais arquivos não são alterados pelo comando de preparação. Marcadores de conflito em resultados textuais impedem a confirmação. Uma versão ausente implica remoção do arquivo, informada na revisão. Binários podem ser resolvidos escolhendo um lado inteiro ou preparando uma resolução externa, sem conversão dos bytes.
+Selecione um único card para usar aquela versão inteira e confirme a resolução. **Merge** abre o editor com as duas versões acima e o resultado completo, editável, abaixo. Selecione cada conflito à esquerda, à direita ou em ambos os lados; ao combinar os dois, a ordem de seleção determina a ordem do código. Os checkboxes superiores selecionam todos os conflitos daquele lado. As setas navegam entre conflitos e posicionam os três painéis; o contador informa resolvidos/total, com estado vermelho ou verde e texto. O resultado não exibe marcadores Git e só pode ser confirmado quando todos os conflitos tiverem uma escolha ou edição manual. Edições nos trechos comuns não resolvem conflitos pendentes. CRLF é preservado ao salvar arquivos nesse padrão.
 
-**Editar em ferramenta externa** abre o arquivo real da árvore de trabalho no VS Code, com extensões desabilitadas, ou no Bloco de Notas. Após salvar, use **Atualizar estado** no resolvedor para ler a versão atual antes de revisar/preparar. Atualizar substitui o rascunho local do resolvedor. Links/junctions, submódulos e conflitos que envolvam diretórios exigem tratamento externo; o resolvedor não os segue. A leitura de cada blob/arquivo tem limite de 2 MB e a prévia/edição textual, 200 mil bytes/caracteres (o resultado editado deve caber em 200 mil bytes UTF-8).
+Nas opções de resolução também é possível remover o arquivo ou preparar o conteúdo já resolvido externamente; a revisão desses caminhos usa o mesmo rodapé Cosmic dos demais dialogs. O índice e a árvore de trabalho dos demais arquivos não são alterados. Marcadores Git remanescentes bloqueiam a gravação. Uma versão ausente implica remoção do arquivo. Binários podem ser resolvidos escolhendo um lado inteiro ou preparando uma resolução externa, sem conversão dos bytes.
+
+**Editar em ferramenta externa** oferece VS Code e Visual Studio quando detectados na máquina. O merge externo recebe cópias separadas da base e dos dois lados e grava somente o arquivo de trabalho; não prepara nem continua a operação automaticamente. Sem ferramenta detectada, mantém-se a abertura no editor de texto disponível. Após salvar, use **Atualizar estado** no resolvedor antes de revisar/preparar. Atualizar substitui o rascunho local do resolvedor. Links/junctions, submódulos e conflitos que envolvam diretórios exigem tratamento externo; o resolvedor não os segue. A leitura de cada blob/arquivo tem limite de 2 MB e a prévia/edição textual, 200 mil bytes/caracteres (o resultado editado deve caber em 200 mil bytes UTF-8).
 
 Ao confirmar, a API revalida arquivo, índice, HEAD e metadados de merge/rebase com token sob o mesmo bloqueio de mutações das branches e commits. Se algo mudar, uma nova leitura/revisão é exigida. A escrita usa temporário no mesmo diretório antes da substituição, seguida de git add --all apenas no caminho literal. Se preparar falhar ou for cancelado após a escrita, o arquivo pode já conter a resolução: atualize antes de repetir. Não existe rollback ou retry automático. Ferramentas externas não participam do bloqueio do aplicativo.
 
@@ -581,6 +583,8 @@ Criar branch oferece **trocar após criar**, marcada por padrão; desligada, cri
 Rebase normal oferece autostash opt-in, realizado pelo Git; arquivos não rastreados não são guardados por essa opção. Conflitos continuam exigindo resolução manual. O rebase interativo carrega os commits ao abrir, permite reordenar/escolher ações e consultar Commit, Changes e File Tree na mesma janela. Antes de executar, revalida a lista e bloqueia execução se o estado mudou. Oferece `--update-refs` opt-in e criação de backup, inicialmente marcada, em `gitcosmos/backup-<token>`, preservado mesmo se o rebase falhar. A prévia de cherry-pick só informa ausência de conflitos quando a verificação nativa fornece resultado válido. Os dialogs usam ícones contextuais Cosmic Violet e cores dos temas Cosmic.
 
 Ainda têm duas etapas: fast-forward, adicionar remoto, atualizar todos os submódulos pelo grupo, continuar/abortar operações pendentes, Amend, Commit and Push, clonagem e resolução de conflitos. A configuração e as confirmações internas da API não acrescentam telas aos demais formulários.
+
+O editor interno de conflitos oferece duas versões de origem e um resultado editável, seleção por região ou arquivo inteiro, combinação na ordem escolhida e navegação entre conflitos. O contador indica as resoluções concluídas; confirmar prepara somente o arquivo escolhido, sem continuar merge/rebase automaticamente. Conflitos add/add e delete/delete também são identificados como conflitos na árvore de alterações locais. O rebase interativo preserva as mensagens de Reword ao continuar após pausa Edit ou conflito. A validação manual desses cenários não substitui os testes unitários e o gate de cobertura.
 
 ### Editar remoto
 

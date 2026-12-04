@@ -26,7 +26,7 @@ public class RepositoryBranches(IBoundedGitProcessRunner reader, IGitMutationRun
         await ValidateRootAsync(localPath, cancellationToken);
         return await _operations.ResourcesAsync(localPath, cancellationToken);
     }
-    private const string Format = "--format=%(refname)%00%(objectname)%00%(upstream)%00%(worktreepath)";
+    private const string Format = "--format=%(refname)%00%(objectname)%00%(upstream)%00%(worktreepath)%00%(upstream:track)";
     private async Task<string> ReadGitAsync(string path, IReadOnlyList<string> arguments, CancellationToken cancellationToken)
     {
         var output = await reader.RunLimitedAsync(path, arguments, 1_000_000, cancellationToken);
@@ -49,11 +49,16 @@ public class RepositoryBranches(IBoundedGitProcessRunner reader, IGitMutationRun
         foreach (var line in output.Split('\n', StringSplitOptions.RemoveEmptyEntries))
         {
             var fields = line.TrimEnd('\r').Split('\0');
-            if (fields.Length != 4 || !fields[0].StartsWith("refs/heads/", StringComparison.Ordinal) || !GitHistoryParser.IsSha(fields[1])) throw Failed();
+            if (fields.Length != 5 || !fields[0].StartsWith("refs/heads/", StringComparison.Ordinal) || !GitHistoryParser.IsSha(fields[1])) throw Failed();
             var name = fields[0][11..];
-            branches.Add(new(name, fields[1], fields[2].Length == 0 ? null : fields[2], !status.IsDetached && name == status.Branch, fields[3].Length > 0));
+            branches.Add(new(name, fields[1], fields[2].Length == 0 ? null : fields[2], !status.IsDetached && name == status.Branch, fields[3].Length > 0, TrackCount(fields[4], "ahead"), TrackCount(fields[4], "behind")));
         }
         return new(status.Branch, status.IsDetached, status.HasCommits, branches);
+    }
+    private static int TrackCount(string tracking, string direction)
+    {
+        var match = System.Text.RegularExpressions.Regex.Match(tracking, @"\b" + direction + @" (\d+)", System.Text.RegularExpressions.RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
+        return match.Success && int.TryParse(match.Groups[1].Value, out var count) ? count : 0;
     }
     private async Task<T> LockedAsync<T>(string path, Func<Task<T>> action, CancellationToken cancellationToken)
     {

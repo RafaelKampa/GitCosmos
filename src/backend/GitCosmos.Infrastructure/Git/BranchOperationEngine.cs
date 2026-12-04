@@ -106,7 +106,7 @@ public class BranchOperationEngine(IBoundedGitProcessRunner reader, IGitMutation
             await ValidateRefAsync(path, "refs/tags/" + request.NewName, token);
             var exists = await reader.RunLimitedAsync(path, ["show-ref", "--verify", "--quiet", "refs/tags/" + request.NewName], 256, token);
             if (exists.Truncated || exists.ExitCode is not (0 or 1)) throw Failed();
-            if (exists.ExitCode == 0) throw new ConflictAppException(LocalizedText.Get("branch.exists"));
+            if (exists.ExitCode == 0) throw new ConflictAppException(LocalizedText.Get("tag.exists"));
         }
         if (request.Operation is "fastForward" or "setUpstream")
         {

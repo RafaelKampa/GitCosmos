@@ -21,7 +21,7 @@ public class RepositoryConflictServiceTests
     {
         RequestLanguage.Current = language; var catalog = new Mock<IRepositoryCatalogRepository>(); var workspaces = new Mock<IWorkspaceRepository>(); var links = new Mock<IRepositoryLinkRepository>(); var conflicts = new Mock<IRepositoryConflicts>();
         var service = new RepositoryConflictService(catalog.Object, workspaces.Object, links.Object, conflicts.Object); var file = new RepositoryConflictRequest(1, "file.txt"); var token = new string('A', 64);
-        foreach (var invalid in new[] { file with { RepositoryId = 0 }, file with { WorkspaceId = -1 }, file with { Path = "" }, file with { Path = null! }, file with { Path = "\0" }, file with { Path = new string('x', 2001) } }) await Assert.ThrowsAsync<ValidationAppException>(() => service.ReadAsync(invalid, default));
+        foreach (var invalid in new[] { file with { Tool = "arbitrary.exe" }, file with { Tool = null! }, file with { RepositoryId = 0 }, file with { WorkspaceId = -1 }, file with { Path = "" }, file with { Path = null! }, file with { Path = "\0" }, file with { Path = new string('x', 2001) } }) await Assert.ThrowsAsync<ValidationAppException>(() => service.ReadAsync(invalid, default));
         await Assert.ThrowsAsync<NotFoundAppException>(() => service.ReadAsync(file, default)); await Assert.ThrowsAsync<NotFoundAppException>(() => service.ReadAsync(file with { WorkspaceId = 2 }, default));
         workspaces.Setup(x => x.ExistsAsync(2, It.IsAny<CancellationToken>())).ReturnsAsync(true); links.Setup(x => x.GetAllAsync(2, It.IsAny<CancellationToken>())).ReturnsAsync([]);
         await Assert.ThrowsAsync<NotFoundAppException>(() => service.ReadAsync(file with { WorkspaceId = 2 }, default));
@@ -31,6 +31,7 @@ public class RepositoryConflictServiceTests
         conflicts.Setup(x => x.ResolveAsync("catalog-path", It.IsAny<ResolveConflictRequest>(), It.IsAny<CancellationToken>())).Returns(Task.CompletedTask); conflicts.Setup(x => x.ExternalAsync("catalog-path", file, It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
         Assert.Same(snapshot, (await service.ReadAsync(file with { WorkspaceId = 2 }, default)).Result); Assert.Same(plan, (await service.PrepareAsync(request, default)).Result); Assert.True((await service.ResolveAsync(request, default)).Result); Assert.True((await service.ExternalAsync(file, default)).Result);
         foreach (var invalid in new[] { request with { File = null! }, request with { Action = "shell" }, request with { Content = null! }, request with { Content = new string('x', 200001) }, request with { Content = "\0" }, request with { Token = null! }, request with { Token = "bad" }, request with { Token = new string('z', 64) } }) await Assert.ThrowsAsync<ValidationAppException>(() => service.PrepareAsync(invalid, default));
+        foreach (var tool in new[] { "vscode", "visualstudio" }) Assert.True((await service.ExternalAsync(file with { Tool = tool }, default)).Success);
         foreach (var action in new[] { "ours", "theirs", "delete", "stage" }) Assert.True((await service.ResolveAsync(request with { Action = action }, default)).Success);
         foreach (var key in new[] { "conflict.invalid", "conflict.stale", "conflict.failed", "conflict.markers", "conflict.operation", "conflict.limit" }) Assert.NotEqual(key, LocalizedText.Get(key));
     }

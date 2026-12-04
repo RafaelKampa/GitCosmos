@@ -30,7 +30,7 @@ const action = ref<{ branch: BranchItem; operation: BranchOperation; checkoutPro
 let branchClickTimer: ReturnType<typeof setTimeout> | undefined;
 let readController: AbortController | undefined; let resourceController: AbortController | undefined;
 let navigationController: AbortController | undefined;
-const currentBranch = computed(() => resources.value.currentBranch || snapshot.value?.currentBranch || '');
+const currentBranch = computed(() => snapshot.value && !snapshot.value.isDetached ? snapshot.value.currentBranch : resources.value.currentBranch || snapshot.value?.currentBranch || '');
 const items = computed<BranchItem[]>(() => props.remoteMode ? resources.value.branches.map(branch => ({ name: branch.name, sha: branch.sha, upstream: null, isCurrent: false, isCheckedOut: false, isRemote: true, remote: branch.remote, sourceBranch: branch.branch }))
   : (snapshot.value?.branches || []).map(branch => {
     const tracking = [...resources.value.remotes].sort((a, b) => b.length - a.length).find(name => branch.upstream?.startsWith('refs/remotes/' + name + '/'));
@@ -116,8 +116,8 @@ function reset() { navigationController?.abort(); resourceController?.abort(); a
 onMounted(() => load());
 watch([() => props.repositoryId, () => props.workspaceId, () => props.remoteMode, () => i18n.language], reset);
 watch([() => props.repositoryId, () => props.workspaceId, () => props.remoteMode], () => { remoteContext.value = null; editingRemote.value = ''; });
-watch(() => preferences.repositoryVersions[props.repositoryId], () => load());
-watch(() => preferences.resourceVersions[props.repositoryId], () => load());
+watch(() => preferences.repositoryVersions[props.repositoryId], () => { void load(); if (!props.remoteMode) void loadResources(); });
+watch(() => preferences.resourceVersions[props.repositoryId], () => { void load(); if (!props.remoteMode) void loadResources(); });
 watch(() => useExplorerStore().localVersions[props.repositoryId], () => load(true));
 onUnmounted(() => { readController?.abort(); resourceController?.abort(); navigationController?.abort(); if (branchClickTimer) clearTimeout(branchClickTimer); });
 </script>
@@ -130,7 +130,7 @@ onUnmounted(() => { readController?.abort(); resourceController?.abort(); naviga
       <div v-for="group in groups" :key="group" class="remote-branch-group"><h4 v-if="group" tabindex="0" aria-haspopup="menu" @contextmenu="remoteMenu($event, group)" @keydown="remoteMenu($event, group)">{{ group }}</h4><ul class="local-branch-list">
         <li v-for="branch in visible.filter(item => !remoteMode || item.remote === group)" :key="branch.name" :class="{ 'stale-branch-selected': !remoteMode && groupPreferences.stale[repositoryId]?.includes(branch.name) }">
           <BranchContextMenu v-slot="{ opened, menuId }" :branch="branch" :current-branch="currentBranch" :disabled="busy" @open="loadResources" @select="choose(branch, $event)">
-            <div class="branch-row"><button class="branch-select" :class="{ current: branch.isCurrent }" :title="branch.name + '\n' + branch.sha" :disabled="busy" :aria-pressed="selected === branch.name || !!(!remoteMode && groupPreferences.stale[repositoryId]?.includes(branch.name))" aria-haspopup="menu" :aria-expanded="opened" :aria-controls="opened ? menuId : undefined" aria-keyshortcuts="Shift+F10" @click="scheduleHistory(branch)" @dblclick.prevent="checkoutBranch(branch)"><BranchIcon /><span class="branch-name"><MaterialIcon v-if="branch.isCurrent" class="current-mark" name="check" />{{ branch.isRemote ? branch.sourceBranch : branch.name }}</span><span v-if="branch.isCurrent" class="branch-meta">({{ i18n.t('branchCurrent') }})</span></button></div>
+            <div class="branch-row"><button class="branch-select" :class="{ current: branch.isCurrent }" :title="branch.name + '\n' + branch.sha" :disabled="busy" :aria-pressed="selected === branch.name || !!(!remoteMode && groupPreferences.stale[repositoryId]?.includes(branch.name))" aria-haspopup="menu" :aria-expanded="opened" :aria-controls="opened ? menuId : undefined" aria-keyshortcuts="Shift+F10" @click="scheduleHistory(branch)" @dblclick.prevent="checkoutBranch(branch)"><BranchIcon /><span class="branch-name"><MaterialIcon v-if="branch.isCurrent" class="current-mark" name="check" />{{ branch.isRemote ? branch.sourceBranch : branch.name }}</span><span v-if="branch.ahead || branch.behind" class="branch-tracking"><span v-if="branch.ahead" :title="i18n.t('aheadMetric')"><MaterialIcon name="arrow_upward" />{{ branch.ahead }}</span><span v-if="branch.behind" :title="i18n.t('behindMetric')"><MaterialIcon name="arrow_downward" />{{ branch.behind }}</span></span><span v-if="branch.isCurrent" class="branch-meta">({{ i18n.t('branchCurrent') }})</span></button></div>
             <small v-if="branch.upstream" class="branch-meta" :title="branch.upstream"><MaterialIcon name="subdirectory_arrow_right" /> {{ branch.upstream.replace(/^refs\/remotes\//, '') }}</small><small v-if="branch.isCheckedOut && !branch.isCurrent" class="branch-meta">{{ i18n.t('branchOtherWorktree') }}</small>
           </BranchContextMenu>
         </li>
@@ -149,7 +149,8 @@ onUnmounted(() => { readController?.abort(); resourceController?.abort(); naviga
 .local-branch-list li { margin-bottom: .3rem; }
 .branch-row { display: flex; min-width: 0; align-items: center; }
 button { background: var(--gc-surface); color: var(--gc-text); border: 1px solid var(--gc-border); border-radius: .3rem; padding: .3rem .4rem; text-align: left; }
-.branch-select { flex: 1; min-width: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: .3rem; border-color: transparent; background: transparent; }
+.branch-select { flex: 1; min-width: 0; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: .3rem; border-color: transparent; background: transparent; }
+.branch-tracking { display: inline-flex; align-items: center; gap: .3rem; white-space: nowrap; color: var(--gc-text-muted); }.branch-tracking > span { display: inline-flex; align-items: center; gap: .1rem; }
 .branch-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .current-mark { color: var(--gc-primary); margin-right: .2rem; }
 .branch-select > .branch-meta { grid-column: 2; padding-left: 0; }

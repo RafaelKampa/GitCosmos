@@ -74,22 +74,23 @@ public class CommitOperations(IBoundedGitProcessRunner reader, IGitMutationRunne
         var gitDir = (await Read(root, ["rev-parse", "--absolute-git-dir"], token)).Trim();
         if (new[] { "MERGE_HEAD", "rebase-merge", "rebase-apply", "CHERRY_PICK_HEAD", "REVERT_HEAD", "BISECT_LOG" }.Any(name => Path.Exists(Path.Combine(gitDir, name)))) throw new ConflictAppException(LocalizedText.Get("edit.in_progress"));
         var rewrites = request.Operation is "commitReset" or "commitRebase" or "commitInteractiveRebase" or "commitReword" or "commitEdit" or "commitSquash" or "commitFixup" or "commitDrop";
-        if (request.Operation is not ("commitCreate" or "commitTag" or "stashRename" or "stashDelete") && state.Length > 0 && !(request.Operation == "commitRebase" && request.AutoStash)) throw new ConflictAppException(LocalizedText.Get("branch.checkout_blocked"));
+        // Stash apply can preserve unrelated local changes; Git diagnoses overlapping files itself.
+        if (request.Operation is not ("commitCreate" or "commitTag" or "stashApply" or "stashRename" or "stashDelete") && state.Length > 0 && !(request.Operation == "commitRebase" && request.AutoStash)) throw new ConflictAppException(LocalizedText.Get("branch.checkout_blocked"));
         if (rewrites && context.CurrentBranch.Length == 0) throw Invalid();
         if (request.Operation.StartsWith("stash", StringComparison.Ordinal) && context.StashReference is null) throw new NotFoundAppException(LocalizedText.Get("stash.not_found"));
         var target = context.Sha; IReadOnlyList<RebaseCommit> commits = [];
         bool? canApply = null;
-        if (request.Operation == "commitCherryPick" && context.Head.Length > 0 && context.Parents.Count > 0)
+        if (request.Operation is "commitCherryPick" or "commitRevert" && context.Head.Length > 0 && context.Parents.Count > 0)
         {
             var pickParentIndex = context.Parents.Count == 1 ? 0 : int.TryParse(request.Destination, out var number) && number >= 1 && number <= context.Parents.Count ? number - 1 : -1;
-            if (pickParentIndex >= 0) { var preview = await reader.RunLimitedAsync(root, ["merge-tree", "--write-tree", "--no-messages", "--merge-base=" + context.Parents[pickParentIndex], context.Head, context.Sha], 200_000, token); if (!preview.Truncated && preview.ExitCode is 0 or 1) canApply = preview.ExitCode == 0; }
+            if (pickParentIndex >= 0) { var reverting = request.Operation == "commitRevert"; var preview = await reader.RunLimitedAsync(root, ["merge-tree", "--write-tree", "--no-messages", "--merge-base=" + (reverting ? context.Sha : context.Parents[pickParentIndex]), context.Head, reverting ? context.Parents[pickParentIndex] : context.Sha], 200_000, token); if (!preview.Truncated && preview.ExitCode is 0 or 1) canApply = preview.ExitCode == 0; }
         }
         var publishHash = request.Operation == "commitTag" && request.PublishTag ? await TagPublication.Validate(reader, root, request.Remote, token) : "";
         if (request.Operation is "commitCreate" or "commitTag")
         {
             var prefix = request.Operation == "commitCreate" ? "refs/heads/" : "refs/tags/";
             var valid = await reader.RunLimitedAsync(root, ["check-ref-format", prefix + request.NewName], 256, token); if (valid.Truncated || valid.ExitCode != 0) throw Invalid();
-            if ((await Read(root, ["for-each-ref", "--format=%(refname)", prefix + request.NewName], token)).Split('\n').Any(item => item.TrimEnd('\r') == prefix + request.NewName)) throw new ConflictAppException(LocalizedText.Get("branch.exists"));
+            if ((await Read(root, ["for-each-ref", "--format=%(refname)", prefix + request.NewName], token)).Split('\n').Any(item => item.TrimEnd('\r') == prefix + request.NewName)) throw new ConflictAppException(LocalizedText.Get(request.Operation == "commitTag" ? "tag.exists" : "branch.exists"));
         }
         if (request.Operation == "commitReset" && (request.Destination is not ("soft" or "mixed" or "hard") || request.Confirmation != context.Sha)) throw Invalid();
         if (request.Operation is "commitCherryPick" or "commitRevert" && context.Parents.Count > 1 && (!int.TryParse(request.Destination, out var parent) || parent < 1 || parent > context.Parents.Count)) throw Invalid();

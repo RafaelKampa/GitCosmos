@@ -74,3 +74,10 @@ it('defaults to the current local branch and its tracked remote, while allowing 
   const view=render(); await flushPromises(); expect(view.get<HTMLSelectElement>('.push-source').element.value).toBe('main'); expect(view.get<HTMLSelectElement>('.push-target').element.value).toBe(JSON.stringify(['origin','server-main']));
   await view.get('.push-source').setValue('feature'); expect(view.get<HTMLSelectElement>('.push-target').element.value).toBe(JSON.stringify(['origin','feature']));
 });
+
+it('shows conflict status before merge and closes its form after a Git conflict diagnostic', async () => {
+ const api = mock(); api.prepare.mockResolvedValue(ok({ ...plan, canMerge: false })); const view = render('merge'); await flushPromises();
+ expect(view.get('.merge-status').classes()).toContain('conflicts'); expect(view.get('.merge-status [data-icon]').attributes('data-icon')).toBe('warning');
+ expect(view.find('.cosmic-dialog-footer .primary').exists()).toBe(true); api.execute.mockRejectedValueOnce(new ApiError('CONFLICT: content', 500, undefined, 'git_operation_failed')); await submit(view);
+ expect(view.emitted('close')).toHaveLength(1); expect(view.emitted('uncertain')).toHaveLength(1); expect(view.emitted('changed')).toBeUndefined();
+});

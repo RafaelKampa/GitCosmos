@@ -12,7 +12,7 @@ internal static class TagPublication
         catch (Exception cause) when (cause is OperationFailedAppException or ConflictAppException or ValidationAppException)
         {
             var authenticationFailure = cause is AppException { ErrorCode: "git_authentication" };
-            var message = cause is OperationFailedAppException { ErrorCode: "git_operation_failed" or "git_authentication" } ? cause.Message : LocalizedText.Get("tag.created_push_failed");
+            var message = cause is OperationFailedAppException { ErrorCode: "git_operation_failed" or "git_authentication" } ? LocalizedText.Get("tag.created_push_failed") + "\n\n" + cause.Message : LocalizedText.Get("tag.created_push_failed");
             var gitFailure = cause is AppException { ErrorCode: "git_operation_failed" or "git_authentication" };
             throw new OperationFailedAppException(message, authenticationFailure ? "git_authentication_partial" : gitFailure ? "git_operation_failed" : "operation_failed", authenticationFailure ? 403 : 500);
         }

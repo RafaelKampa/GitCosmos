@@ -41,6 +41,21 @@ it('explains empty groups', () => {
   expect(wrapper.findAll('.move-files').every(button => button.attributes('disabled') !== undefined)).toBe(true);
 });
 
+it.each(['AA', 'DD', 'AU', 'UA', 'DU', 'UD', 'UU'])('prioritizes the conflict badge for unmerged status %s', async status => {
+  wrapper = mount(FileChangesList, { props: { selected: null, files: [
+    { ...file, indexStatus: status[0]!, workTreeStatus: status[1]!, isConflicted: true },
+  ] } });
+  const groups = wrapper.findAll('section');
+  const badge = groups[0]!.get('.file-status');
+  expect(badge.text()).toBe('U');
+  expect(badge.attributes('aria-label')).toBe('Com conflitos');
+  expect(badge.classes()).toContain('deleted');
+  expect(groups[1]!.find('.file-change').exists()).toBe(false);
+  expect(groups[0]!.get('.move-files').attributes('disabled')).toBeDefined();
+  await groups[0]!.get('.file-change').trigger('click');
+  expect(wrapper.emitted('select')![0]).toEqual([{ path: file.path, area: 'working' }]);
+});
+
 it('moves the selected file or the eligible group and allows collapsing folders', async () => {
   wrapper = mount(FileChangesList, { props: { selected: null, files: [file, { ...file, path: 'folder/new.txt', indexStatus: '.', workTreeStatus: '?' }] } });
   const groups = wrapper.findAll('section');

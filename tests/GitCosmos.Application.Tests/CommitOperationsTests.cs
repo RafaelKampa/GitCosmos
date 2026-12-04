@@ -16,6 +16,16 @@ namespace GitCosmos.Application.Tests;
 
 public class CommitOperationsTests
 {
+    [Fact]
+    public async Task StashApplyLetsGitDiagnoseOverlappingLocalFilesAndPreservesTheStashOnFailure()
+    {
+        using var f = new Fixture { Status = "? file.cs\0", Stashes = Selected + "\0Saved\0" };
+        var request = f.Request("stashApply") with { DropStashAfterApply = true }; var plan = await f.Engine.PrepareAsync(f.Root, request, default);
+        f.Writer.Setup(x => x.RunAsync(f.Root, It.IsAny<IReadOnlyList<string>>(), default)).ReturnsAsync(new LimitedGitOutput(1, "file.cs already exists, no checkout\nerror: could not restore untracked files from stash", false));
+        var error = await Assert.ThrowsAsync<OperationFailedAppException>(() => f.Engine.ExecuteAsync(f.Root, request, plan, default));
+        Assert.Contains("could not restore untracked files", error.Message); Assert.Equal("git_operation_failed", error.ErrorCode);
+        var args = (IReadOnlyList<string>)Assert.Single(f.Writer.Invocations).Arguments[1]; Assert.Contains("apply", args); Assert.Contains("--index", args); Assert.DoesNotContain("drop", args);
+    }
     [Theory]
     [InlineData(false)][InlineData(true)]
     public async Task CreatesBranchAtCommitWithOptionalCheckout(bool checkout)
@@ -39,6 +49,15 @@ public class CommitOperationsTests
         using var f = new Fixture { Merge = true };
         f.Reader.Setup(x => x.RunLimitedAsync(f.Root, It.Is<IReadOnlyList<string>>(args => args[0] == "merge-tree" && args.Contains("--merge-base=" + Grandparent)), It.IsAny<int>(), It.IsAny<CancellationToken>())).ReturnsAsync(new LimitedGitOutput(exit, "tree", truncated));
         var request = f.Request("commitCherryPick") with { Destination = "2" }; var plan = await f.Engine.PrepareAsync(f.Root, request, default); Assert.Equal(clean, plan.CanMerge); f.Writer.VerifyNoOtherCalls();
+    }
+    [Theory]
+    [InlineData(0, false, true)][InlineData(1, false, false)][InlineData(128, false, null)][InlineData(0, true, null)]
+    public async Task RevertPreviewsTheInverseDeltaAgainstTheSelectedMainline(int exit, bool truncated, bool? clean)
+    {
+        using var f = new Fixture { Merge = true };
+        f.Reader.Setup(x => x.RunLimitedAsync(f.Root, It.Is<IReadOnlyList<string>>(args => args[0] == "merge-tree" && args.Contains("--merge-base=" + Selected) && args.Last() == Grandparent), It.IsAny<int>(), It.IsAny<CancellationToken>())).ReturnsAsync(new LimitedGitOutput(exit, "tree", truncated));
+        var plan = await f.Engine.PrepareAsync(f.Root, f.Request("commitRevert") with { Destination = "2" }, default);
+        Assert.Equal(clean, plan.CanMerge); f.Writer.VerifyNoOtherCalls();
     }
     [Fact]
     public async Task CreatesAnnotatedTagsAtTheExactCommitEvenWhenTheOptionalMessageIsEmpty()

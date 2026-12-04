@@ -259,3 +259,22 @@ it.each(['detached', 'unborn'] as const)('can recover a pending operation withou
   const page = render(true); await flushPromises(); await page.get('.branch-recovery button').trigger('click'); await flushPromises();
   expect(page.getComponent(BranchActionDialog).props()).toMatchObject({ operation: 'continue', branch: { name: state === 'unborn' ? 'new' : 'repository', remote: '' } });
 });
+
+it('shows per-branch push and pull counts aligned separately from truncated names', async () => {
+ const api = mock(); api.list.mockResolvedValueOnce(ok({ ...data, branches: [{ ...data.branches[0]!, ahead: 3, behind: 2 }, { ...data.branches[1]!, ahead: 0, behind: 0 }] }));
+ const page = render(); await flushPromises(); const tracking = page.get('.branch-tracking'); expect(tracking.text()).toContain('3'); expect(tracking.text()).toContain('2');
+ expect(tracking.find('[data-icon="arrow_upward"]').exists()).toBe(true); expect(tracking.find('[data-icon="arrow_downward"]').exists()).toBe(true); expect(page.findAll('.branch-tracking')).toHaveLength(1);
+});
+it('refreshes recovery state after an uncertain commit operation even when branch tips did not change', async () => {
+ const api = mock(); const page = render(); await flushPromises(); expect(page.find('.branch-recovery').exists()).toBe(false);
+ api.resources.mockResolvedValueOnce(ok({ ...resources, operationState: 'rebase' })); await refreshResources();
+ expect(page.find('.branch-recovery').exists()).toBe(true); expect(api.list).toHaveBeenCalledTimes(2);
+});
+
+it('uses the fresh local branch in menus after an external checkout even when resource metadata still has the old branch', async () => {
+ const api = mock(); const page = render(); await flushPromises();
+ page.getComponent(BranchContextMenu).vm.$emit('open'); await flushPromises();
+ api.list.mockResolvedValueOnce(ok({ ...data, currentBranch: 'feature/other', branches: data.branches.map(branch => ({ ...branch, isCurrent: branch.name === 'feature/other' })) }));
+ useExplorerStore().localVersions[2] = 1; await flushPromises();
+ expect(page.findAllComponents(BranchContextMenu).every(menu => menu.props('currentBranch') === 'feature/other')).toBe(true);
+});

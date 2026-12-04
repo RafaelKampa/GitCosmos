@@ -8,6 +8,7 @@ import RebaseCommitPreview from './RebaseCommitPreview.vue';
 import { RepositoryBranchApiService } from '../../../core/repositories/repository-branch-api.service';
 import { LocalFolderApiService } from '../../../core/file-system/local-folder-api.service';
 import { useLanguageStore } from '../../../core/i18n/language.store';
+import { gitOperationErrorEvent } from '../../../core/api/git-operation-error';
 import { ApiError } from '../../../core/api/api-error';
 import type { BranchItem, BranchOperation, BranchResources, RepositoryBranchPlan, CommitActionContext } from '../../../core/repositories/models/repository-branch.model';
 import type { CustomResponse } from '../../../shared/models/custom-response.model';
@@ -92,6 +93,12 @@ it.each([false, true])('captures the source, destination and remote of a pull re
 });
 it.each(['tag', 'commitTag', 'commitReword', 'stashRename'] as const)('sends the entered message for %s without an additional review', async operation => {
   const api = mock(); const page = render(operation);
+  if (operation === 'stashRename') {
+    expect(page.text()).not.toContain('Branch:');
+    expect(page.get('.stash-rename-description').text()).toBe('Configure a operação e execute pelo botão abaixo.');
+    expect(page.get('.commit-action-message').attributes('rows')).toBe('1');
+    expect(page.get('.commit-action-message').element.parentElement?.textContent).toBe('Mensagem:');
+  }
   if (page.find('.branch-new-name').exists()) await page.get('.branch-new-name').setValue('v2');
   await page.get('.commit-action-message').setValue('A specific message'); await submit(page);
   expect(api.execute.mock.calls[0]![0]).toMatchObject({ operation, message: 'A specific message' });
@@ -99,7 +106,8 @@ it.each(['tag', 'commitTag', 'commitReword', 'stashRename'] as const)('sends the
 });
 it.each(['soft', 'mixed', 'hard'])('sends the explicitly selected reset mode %s and the confirmation SHA', async mode => {
   const api = mock(); const page = render('commitReset');
-  await page.get('.commit-reset-mode').setValue(mode); await page.get('.commit-target-confirmation').setValue(branch.sha);
+  expect(page.find('.commit-target-confirmation').exists()).toBe(false); expect(page.get('.reset-branch').text()).toContain('main'); expect(page.get('.reset-target').text()).toContain(branch.sha.slice(0, 7));
+  await page.get('.commit-reset-mode').setValue(mode);
   await submit(page); expect(api.execute.mock.calls[0]![0]).toMatchObject({ destination: mode, confirmation: branch.sha });
 });
 it('deletes a stash after one explicit confirmation without requiring its name to be typed', async () => {
@@ -156,7 +164,7 @@ it('requires the explicit remote branch name in the remote deletion request', as
 it('sends the mainline selected when reverting a merge commit', async () => {
   const api = mock(); const context: CommitActionContext = { sha: branch.sha, head: branch.sha, currentBranch: 'main', isAncestor: true, parents: [branch.sha, 'b'.repeat(40)], stashReference: null };
   const page = render('commitRevert', branch, resources, context);
-  await page.get('.commit-mainline').setValue('2'); await submit(page);
+  await flushPromises(); await page.get('.commit-mainline').setValue('2'); await flushPromises(); await submit(page);
   expect(api.execute.mock.calls[0]![0]).toMatchObject({ operation: 'commitRevert', destination: '2' });
 });
 it('warns about published commits in the interactive editor before any mutation', async () => {
@@ -222,7 +230,14 @@ it('shows stash origin and the active destination without inferring a missing or
   page.unmount(); vi.spyOn(RepositoryBranchApiService.prototype,'getCommitContext').mockResolvedValue(ok({...context,sourceBranch:null,currentBranch:''})); const detached=render('stashApply',branch,{...resources,currentBranch:''},{...context,sourceBranch:null,currentBranch:''}); await flushPromises(); expect(detached.get('.cosmic-branch-flow').text()).toContain('Desconhecida'); expect(detached.get('.cosmic-branch-flow').text()).toContain('HEAD destacado');
 });
 it('offers revert without committing and sends the explicit selection', async () => {
-  const api=mock(); const page=render('commitRevert'); expect(page.get<HTMLInputElement>('.revert-no-commit').element.checked).toBe(false); await page.get('.revert-no-commit').setValue(true); await submit(page); expect(api.execute.mock.calls[0]![0]).toMatchObject({operation:'commitRevert',noCommit:true});
+  const api=mock(); const page=render('commitRevert'); await flushPromises(); expect(page.get<HTMLInputElement>('.revert-commit').element.checked).toBe(true); await page.get('.revert-commit').setValue(false); await submit(page); expect(api.execute.mock.calls[0]![0]).toMatchObject({operation:'commitRevert',noCommit:true});
+});
+it.each([true, false, null] as const)('shows the revert target and honest conflict preview %s', async canMerge => {
+  const api = mock(); api.prepare.mockResolvedValueOnce(ok({ ...plan, canMerge }));
+  const page = render('commitRevert', branch, resources, { sha: branch.sha, head: branch.sha, currentBranch: 'main', isAncestor: true, parents: [], stashReference: null, subject: 'Selected change' }); await flushPromises();
+  expect(page.text()).not.toContain('Branch:'); expect(page.text()).toContain('Reverter mudanças de commit individual'); expect(page.get('.revert-target').text()).toContain('Selected change');
+  expect(page.get('.revert-status').classes('cherry-clean')).toBe(canMerge === true); expect(page.find('.revert-status [data-icon="check_circle_outline"]').exists()).toBe(canMerge === true);
+  expect(api.execute).not.toHaveBeenCalled(); await submit(page); expect(api.execute.mock.calls[0]![0]).toMatchObject({ operation: 'commitRevert', noCommit: false });
 });
 it('reviews all selected submodule update options and supports isolated initialization', async () => {
   const api=mock(); const page=render('updateSubmodules'); await page.get('.submodule-init').setValue(false); await page.get('.submodule-remote').setValue(true); await page.get('.submodule-recursive').setValue(true); await submit(page); expect(api.execute).not.toHaveBeenCalled(); await page.get('.branch-confirm').trigger('click'); await flushPromises(); expect(api.execute.mock.calls[0]![0]).toMatchObject({initializeSubmodules:false,submoduleRemote:true,fetchNested:true});
@@ -230,4 +245,18 @@ it('reviews all selected submodule update options and supports isolated initiali
 });
 it('defaults interactive backup on and requires confirmation of published history', async () => {
   const api=mock(); api.prepare.mockResolvedValue(ok({...plan,published:true})); const page=render('interactiveRebase'); await flushPromises(); expect(page.get<HTMLInputElement>('.rebase-backup').element.checked).toBe(true); expect(page.get('.branch-review').attributes('disabled')).toBeDefined(); const confirmation=page.findAll('input[type=checkbox]').find(input=>input.element.parentElement?.textContent?.includes('Confirmo')); await confirmation!.setValue(true); await submit(page); expect(api.execute).toHaveBeenCalledTimes(1);
+});
+
+it.each(['prepare', 'execute'] as const)('reports a stash %s failure globally before closing its form', async stage => {
+  const api = mock(); const listener = vi.fn(); window.addEventListener(gitOperationErrorEvent, listener);
+  api[stage].mockRejectedValueOnce(new ApiError('Local paths overlap', 409));
+  try { const page = render('stashApply'); await flushPromises(); await submit(page);
+    expect(listener).toHaveBeenCalledTimes(1); expect((listener.mock.calls[0]![0] as CustomEvent).detail.message).toBe('Local paths overlap'); expect(page.emitted('close')).toHaveLength(1);
+    if (stage === 'prepare') expect(api.execute).not.toHaveBeenCalled();
+  } finally { window.removeEventListener(gitOperationErrorEvent, listener); }
+});
+it.each(['git_operation_failed', 'git_authentication', 'git_authentication_partial'])('does not duplicate the HTTP error flow for stash %s', async code => {
+  const api = mock(); const listener = vi.fn(); window.addEventListener(gitOperationErrorEvent, listener); api.execute.mockRejectedValueOnce(new ApiError('Known failure', 500, undefined, code));
+  try { const page = render('stashApply'); await flushPromises(); await submit(page); expect(listener).not.toHaveBeenCalled(); expect(page.emitted('close')).toHaveLength(1); }
+  finally { window.removeEventListener(gitOperationErrorEvent, listener); }
 });
