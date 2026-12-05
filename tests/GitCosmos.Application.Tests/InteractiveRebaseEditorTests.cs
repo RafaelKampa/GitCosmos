@@ -26,7 +26,28 @@ public class InteractiveRebaseEditorTests
             await Git("config", "user.email", "author@example.invalid"); await Git("config", "commit.gpgsign", "false");
             await Git("config", "core.autocrlf", "false"); await Git("config", "core.hooksPath", Path.Combine(Root, "no-hooks"));
         }
-        public void Dispose() => Directory.Delete(Root, true);
+        public void Dispose()
+        {
+            foreach (var file in Directory.EnumerateFiles(Root, "*", SearchOption.AllDirectories))
+                File.SetAttributes(file, FileAttributes.Normal);
+            Directory.Delete(Root, true);
+        }
+    }
+
+    [Fact]
+    public void RemovesReadOnlyGitObjectsWhenDisposingTheTemporaryRepository()
+    {
+        string root;
+        using (var repo = new Repository())
+        {
+            root = repo.Root;
+            var objects = Directory.CreateDirectory(Path.Combine(root, ".git", "objects", "ab")).FullName;
+            var gitObject = Path.Combine(objects, "readonly-object");
+            File.WriteAllText(gitObject, "temporary Git object");
+            File.SetAttributes(gitObject, FileAttributes.ReadOnly);
+            Assert.True(File.GetAttributes(gitObject).HasFlag(FileAttributes.ReadOnly));
+        }
+        Assert.False(Directory.Exists(root));
     }
 
     [Theory]

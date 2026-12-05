@@ -9,10 +9,11 @@ public class CommitFileDesktopTests
     {
         public string Root { get; } = Directory.CreateTempSubdirectory("GitCosmos-desktop-tests-").FullName;
         public bool Supported = true, Code = true, Studio = true, NullProcess;
+        public bool MergeEngine = true, LegacyMergeEngine;
         public Exception? Error;
         public List<ProcessStartInfo> Calls { get; } = [];
         protected override bool SupportsDesktop => Supported;
-        protected override bool Exists(string path) => path.EndsWith("Code.exe") ? Code : Studio;
+        protected override bool Exists(string path) => path.EndsWith("Code.exe") ? Code : path.EndsWith("vsDiffMerge.exe") ? Studio && (path.Contains("CommonExtensions") ? MergeEngine : LegacyMergeEngine) : Studio;
         protected override string CreateExportDirectory() => Directory.CreateDirectory(Path.Combine(Root, Guid.NewGuid().ToString("N"))).FullName;
         protected override Process? Start(ProcessStartInfo info) { Calls.Add(info); if (Error is not null) throw Error; return NullProcess ? null : new Process(); }
         public void Dispose() => Directory.Delete(Root, true);
@@ -55,16 +56,32 @@ public class CommitFileDesktopTests
         Assert.All(new CommitFileDesktop().Tools(), tool => Assert.Contains(tool.Id, new[] { "vscode", "visualstudio" }));
     }
     [Theory]
-    [InlineData("vscode", "--merge")][InlineData("visualstudio", "/merge")]
+    [InlineData("vscode", "--merge")][InlineData("visualstudio", "/m")]
     public void LaunchesInstalledThreeWayMergeWithSeparateInputsAndWorkingFileAsOutput(string tool, string argument)
     {
         using var desktop = new Desktop(); var output = Path.Combine(desktop.Root, "result.cs"); File.WriteAllText(output, "unresolved");
         desktop.Merge(tool, output, [1], [2], [3]); var args = desktop.Calls.Single().ArgumentList.ToArray();
-        var start = Array.IndexOf(args, argument); Assert.True(start >= 0); Assert.Equal(new byte[] { 3 }, File.ReadAllBytes(args[start + 1]));
-        Assert.Equal(new byte[] { 2 }, File.ReadAllBytes(args[start + 2])); Assert.Equal(new byte[] { 1 }, File.ReadAllBytes(args[start + 3]));
-        Assert.Equal(output, args[start + 4]); Assert.Equal("unresolved", File.ReadAllText(output));
+        var flag = Array.IndexOf(args, argument); Assert.True(flag >= 0);
+        var start = tool == "vscode" ? flag + 1 : 0;
+        Assert.Equal(new byte[] { 3 }, File.ReadAllBytes(args[start]));
+        Assert.Equal(new byte[] { 2 }, File.ReadAllBytes(args[start + 1])); Assert.Equal(new byte[] { 1 }, File.ReadAllBytes(args[start + 2]));
+        Assert.Equal(output, args[start + 3]); Assert.Equal("unresolved", File.ReadAllText(output));
+        if (tool == "visualstudio") { Assert.EndsWith("vsDiffMerge.exe", desktop.Calls.Single().FileName); Assert.Equal("/m", args[^1]); }
         Assert.Throws<OperationFailedAppException>(() => desktop.Merge("arbitrary.exe", output, [], [], []));
         Assert.Throws<OperationFailedAppException>(() => desktop.Merge(tool, output + ".missing", [], [], []));
         desktop.Supported = false; Assert.Throws<OperationFailedAppException>(() => desktop.Merge(tool, output, [], [], []));
+    }
+
+    [Fact]
+    public void ResolvesVisualStudioMergeEngineAndFailsWithoutLaunchingWhenAbsent()
+    {
+        using var desktop = new Desktop { MergeEngine = false };
+        var output = Path.Combine(desktop.Root, "result.cs"); File.WriteAllText(output, "unresolved");
+        Assert.Throws<OperationFailedAppException>(() => desktop.Merge("visualstudio", output, [1], [2], [3]));
+        Assert.Empty(desktop.Calls); Assert.Equal("unresolved", File.ReadAllText(output));
+        desktop.LegacyMergeEngine = true;
+        desktop.Merge("visualstudio", output, [1], [2], [3]);
+        Assert.EndsWith(Path.Combine("IDE", "vsDiffMerge.exe"), desktop.Calls.Single().FileName);
+        Assert.DoesNotContain("CommonExtensions", desktop.Calls.Single().FileName);
     }
 }

@@ -77,6 +77,15 @@ public class CommitFileDesktop : ICommitFileDesktop
     public void Merge(string tool, string fullPath, byte[] basis, byte[] ours, byte[] theirs)
     {
         if (!SupportsDesktop || !File.Exists(fullPath) || !Discover().TryGetValue(tool, out var installed)) throw Failed();
+        var executable = installed.Path;
+        if (tool == "visualstudio")
+        {
+            var ide = Path.GetDirectoryName(installed.Path)!;
+            executable = new[] {
+                Path.Combine(ide, "CommonExtensions", "Microsoft", "TeamFoundation", "Team Explorer", "vsDiffMerge.exe"),
+                Path.Combine(ide, "vsDiffMerge.exe"),
+            }.FirstOrDefault(Exists) ?? throw Failed();
+        }
         var directory = CreateExportDirectory();
         var name = Path.GetFileName(fullPath);
         var basePath = Export(Path.Combine(directory, "base"), name, basis);
@@ -84,7 +93,7 @@ public class CommitFileDesktop : ICommitFileDesktop
         var theirsPath = Export(Path.Combine(directory, "theirs"), name, theirs);
         // The installed tool writes the working file only. Staging remains an explicit, revalidated action.
         if (tool == "vscode") Launch(installed.Path, "--new-window", "--disable-extensions", "--merge", theirsPath, oursPath, basePath, fullPath);
-        else Launch(installed.Path, "/merge", theirsPath, oursPath, basePath, fullPath);
+        else Launch(executable, theirsPath, oursPath, basePath, fullPath, "/m");
     }
     public void Edit(string fullPath)
     {

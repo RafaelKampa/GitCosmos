@@ -4,11 +4,11 @@ Um cliente Git local para gerenciar repositórios independentes em um workspace 
 
 Na página do repositório, **Stash** (entre **Push** e **Console**) abre os stashes recentes e a opção **Salvar Snapshot**. Selecionar um stash abre sua posição no histórico. O Snapshot salva as alterações em um stash nativo sem remover os arquivos locais nem alterar seu Stage atual. A mensagem é opcional; **Incluir arquivos novos no Snapshot** prepara arquivos não rastreados somente no índice temporário usado para essa cópia. Sem essa opção, arquivos não rastreados são ignorados. Conflitos e alterações em submódulos devem ser resolvidos antes da criação. O fluxo existente de **Salvar stash** nos menus de arquivos continua retirando as alterações selecionadas da pasta de trabalho.
 
-As Milestones 1, 2, 3 e 4 foram concluídas e validadas. Há funcionalidades da Milestone 5 antecipadas. O [roadmap abaixo](#roadmap) consolida as implementações e pendências.
+As Milestones 1, 2, 3, 4 e 5 foram concluídas e validadas. A próxima etapa é a Milestone 6 — Operações coletivas. O [roadmap abaixo](#roadmap) consolida as implementações e pendências.
 
 ## Roadmap
 
-Estado consolidado em **01/12/2026**. Itens marcados representam funcionalidades implementadas; a aprovação dos testes de cada incremento é registrada separadamente. As milestones mantêm a ordem do planejamento, mesmo quando uma funcionalidade foi antecipada. Não há prazo de entrega fixado.
+Estado consolidado em **04/12/2026**. Itens marcados representam funcionalidades implementadas; a aprovação dos testes de cada incremento é registrada separadamente. As milestones mantêm a ordem do planejamento, mesmo quando uma funcionalidade foi antecipada. Não há prazo de entrega fixado.
 
 ### Milestone 1 — Fundação (validada)
 
@@ -83,7 +83,7 @@ Estado consolidado em **01/12/2026**. Itens marcados representam funcionalidades
 - [x] Ao receber falha de autenticação/permissão, oferecer outro perfil cadastrado ou acesso ao cadastro de novo perfil, sem repetição automática da operação.
 - [x] Consolidar e validar o fluxo individual completo, com os testes e a cobertura exigidos (validação confirmada pelo usuário em 01/12/2026).
 
-### Milestone 5 — Integração e recuperação (parcialmente antecipada)
+### Milestone 5 — Integração e recuperação (validada)
 
 - [x] Salvar stash com nome e seleção de arquivos, listar, aplicar, renomear, exportar patch e excluir.
 - [x] Salvar Snapshot individual sem retirar as alterações locais nem alterar o Stage original.
@@ -94,7 +94,9 @@ Estado consolidado em **01/12/2026**. Itens marcados representam funcionalidades
 - [x] Reset soft/mixed/hard, reword, edit, squash/fixup e drop de commits.
 - [x] Resolução de conflitos e controles de continuar/abortar operações pendentes.
 - [x] Pré-validação, tokens de estado e mensagens localizadas para falhas e resultados parciais.
-- [ ] Consolidar a validação integrada dos cenários de recuperação, conflitos e falhas parciais.
+- [x] Consolidar a validação integrada dos cenários de recuperação, conflitos e falhas parciais.
+
+Milestone 5 concluída em **04/12/2026**, após validação manual dos cenários e aprovação da suíte executada pelo usuário: **1.118 testes de backend** e **1.322 testes de frontend**, sem falhas. Cobertura backend: **99,14% de linhas e 95,37% de branches**. Cobertura frontend: **99,85% de linhas, 98,41% de branches, 99,19% de funções e 99,54% de statements**, com os gates da execução aprovados.
 
 ### Milestone 6 — Operações coletivas
 
@@ -585,6 +587,8 @@ Rebase normal oferece autostash opt-in, realizado pelo Git; arquivos não rastre
 Ainda têm duas etapas: fast-forward, adicionar remoto, atualizar todos os submódulos pelo grupo, continuar/abortar operações pendentes, Amend, Commit and Push, clonagem e resolução de conflitos. A configuração e as confirmações internas da API não acrescentam telas aos demais formulários.
 
 O editor interno de conflitos oferece duas versões de origem e um resultado editável, seleção por região ou arquivo inteiro, combinação na ordem escolhida e navegação entre conflitos. O contador indica as resoluções concluídas; confirmar prepara somente o arquivo escolhido, sem continuar merge/rebase automaticamente. Conflitos add/add e delete/delete também são identificados como conflitos na árvore de alterações locais. O rebase interativo preserva as mensagens de Reword ao continuar após pausa Edit ou conflito. A validação manual desses cenários não substitui os testes unitários e o gate de cobertura.
+
+A resolução externa usa o modo Merge do VS Code ou o `vsDiffMerge.exe` instalado com o Visual Studio. Salvar no editor altera o arquivo de trabalho; ao retornar, atualize o resolvedor e escolha preparar o arquivo atual já resolvido. A preparação e a continuação do merge permanecem ações explícitas.
 
 ### Editar remoto
 
