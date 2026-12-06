@@ -1,4 +1,8 @@
 <script setup lang="ts">
+import CosmicActionIndicator from '../../../shared/components/cosmic-loading/CosmicActionIndicator.vue';
+import CosmicLoadingStatus from '../../../shared/components/cosmic-loading/CosmicLoadingStatus.vue';
+import { useLoadingScope } from '../../../shared/composables/use-loading-scope';
+import CosmicProgressSpinner from '../../../shared/components/cosmic-loading/CosmicProgressSpinner.vue';
 import { computed, onUnmounted, ref, watch } from 'vue';
 import Dialog from '../../../shared/components/cosmic-dialog/CosmicDialog.vue';
 import CosmicDialogFooter from '../../../shared/components/cosmic-dialog/CosmicDialogFooter.vue';
@@ -56,11 +60,13 @@ function context(value: DiffTextContext) { if (!blocked.value) { menu.value = va
 watch([() => props.repositoryId, () => props.workspaceId, () => props.diff, () => i18n.language], () => { reset(); void load(); }, { immediate: true });
 watch(() => props.disabled, value => { if (!value && !snapshot.value && !blocked.value) void load(); });
 onUnmounted(() => { controller?.abort(); emit('busy', false); });
+useLoadingScope(() => loading.value || busy.value, { label: 'loadingOperation', repositoryId: () => props.repositoryId });
 </script>
 <template>
   <section class="line-staging" :aria-busy="blocked">
+<CosmicLoadingStatus :active="busy" compact />
     <div v-if="error || uncertain || snapshot && !snapshot.canSelect" class="lines-toolbar"><button class="lines-start" :disabled="blocked || disabled" @click="load">{{ i18n.t('dashboardRefresh') }}</button></div>
-    <p v-if="loading" role="status">{{ i18n.t('diffLoading') }}</p><p v-if="error" role="alert">{{ error }}</p>
+    <p v-if="loading" role="status" class="cosmic-loading-section"><CosmicProgressSpinner variant="planet" size="lg" /> {{ i18n.t('diffLoading') }}</p><p v-if="error" role="alert">{{ error }}</p>
     <p v-if="snapshot && !snapshot.canSelect" role="status">{{ snapshot.reason }}</p><p v-if="uncertain" role="alert">{{ i18n.t('linesUncertain') }}</p>
     <DiffViewer :diff="snapshot?.canSelect ? snapshot.diff : diff" :selectable="snapshot?.canSelect" :selected="selected" :disabled="blocked || disabled || uncertain" @selection="selected = $event" @action="prepare" @context="context" />
     <LocalFileMenu v-if="menu" :key="menuRevision" :repository-id="repositoryId" :workspace-id="workspaceId" :selection="menu" :snapshot-token="snapshot?.token" :context="{ path: diff.path, area: diff.area, paths: [diff.path], all: [diff.path], x: menu.x, y: menu.y }" @close="menu = null" @busy="menuBusy = $event" />
@@ -68,7 +74,7 @@ onUnmounted(() => { controller?.abort(); emit('busy', false); });
   <Dialog :breadcrumb="'GitCosmos / ' + i18n.t('repositoryActions')" icon="warning" :size="640" v-if="plan" visible modal :closable="!busy" :close-on-escape="!busy" :header="i18n.t('localDiscard')" class="workspace-action-dialog" @update:visible="close">
     <p><code>{{ plan.path }}</code> · {{ plan.lineCount }} {{ i18n.t('linesCount') }}</p><p>{{ i18n.t('localDiscardLinesWarning') }}</p>
     <p v-if="plan.removesEntry">{{ i18n.t('localDeleteFileWarning') }}</p><template v-else><h3>{{ i18n.t('localWorkingResult') }}</h3><pre class="lines-preview">{{ plan.result }}</pre></template>
-    <CosmicDialogFooter><button class="lines-cancel" :disabled="busy" @click="close">{{ i18n.t('editCancel') }}</button><button class="lines-confirm primary" :disabled="busy" @click="confirm">{{ i18n.t('localDiscard') }}</button></CosmicDialogFooter>
+    <CosmicDialogFooter><button class="lines-cancel" :disabled="busy" @click="close">{{ i18n.t('editCancel') }}</button><button class="lines-confirm primary danger-action" :disabled="busy" @click="confirm" :aria-busy="busy"><CosmicActionIndicator :loading="busy" icon="discard" />{{ i18n.t('localDiscard') }}</button></CosmicDialogFooter>
   </Dialog>
 </template>
 <style scoped>

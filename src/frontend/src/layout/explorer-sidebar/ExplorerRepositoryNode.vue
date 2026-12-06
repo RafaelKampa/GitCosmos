@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import MaterialIcon from '../../shared/components/material-icon/MaterialIcon.vue';
+import CosmicProgressSpinner from '../../shared/components/cosmic-loading/CosmicProgressSpinner.vue';
+import { useLoadingStore } from '../../core/loading/loading.store';
 import GitIcon from '../../shared/components/git-icon/GitIcon.vue';
 import { computed, ref, useId } from 'vue';
 import { RouterLink } from 'vue-router';
@@ -18,6 +20,7 @@ const props = withDefaults(defineProps<{ repositoryId: number; workspaceId?: num
 const appearance = useExplorerAppearance(); const displayName = computed(() => appearance.name(props.repositoryId, props.name));
 function openRepository(event: MouseEvent | KeyboardEvent) { if (event instanceof KeyboardEvent && event.key !== 'ContextMenu' && !(event.key === 'F10' && event.shiftKey)) return; event.preventDefault(); event.stopPropagation(); const rect = (event.currentTarget as HTMLElement).getBoundingClientRect(); preferences.openRepositoryContext({ repositoryId: props.repositoryId, workspaceId: props.workspaceId, name: props.name, x: event instanceof MouseEvent ? event.clientX : rect.left, y: event instanceof MouseEvent ? event.clientY : rect.bottom }); }
 const resourceOpen = ref<Record<string, boolean>>({});
+const loadingState = useLoadingStore();
 const groupMenu = ref<{ group: GitGroup; x: number; y: number; key: number } | null>(null); let menuKey = 0;
 function openGroup(group: string, event: MouseEvent | KeyboardEvent) { if (group === 'stashes') return; if (event instanceof KeyboardEvent && event.key !== 'ContextMenu' && !(event.key === 'F10' && event.shiftKey)) return; event.preventDefault(); event.stopPropagation(); const rect = (event.currentTarget as HTMLElement).getBoundingClientRect(); groupMenu.value = { group: group as GitGroup, x: event instanceof MouseEvent ? event.clientX : rect.left, y: event instanceof MouseEvent ? event.clientY : rect.bottom, key: ++menuKey }; resourceOpen.value[group] = true; }
 const search = ref(''); const actions = useRepositoryActions();
@@ -38,7 +41,7 @@ const sections = [
     <div class="repository-tree-heading" :class="{ 'explorer-active': active }">
       <button type="button" class="tree-toggle repository-toggle" :aria-expanded="expanded" :aria-controls="id" :aria-label="i18n.t('toggleRepository') + ': ' + name" @click="preferences.expandedRepositories[to] = !expanded; resourceOpen = {}"><MaterialIcon :name="expanded ? 'expand_more' : 'chevron_right'" /></button>
       <RouterLink class="repository-tree-link" :class="{ 'has-local-changes': explorer.changedRepositoryIds.includes(repositoryId) }" :style="appearance.style('repository:' + repositoryId)" :to="to" :title="displayName" :aria-current="active ? 'page' : undefined" @contextmenu="openRepository" @keydown="openRepository" @click="preferences.repositoryTabs[repositoryId] = 'history'"><span v-if="explorer.changedRepositoryIds.includes(repositoryId)" class="local-changes-dot" aria-hidden="true" />{{ displayName }}</RouterLink>
-      <button type="button" class="repository-fetch" :disabled="actions.busy[repositoryId]" :title="i18n.t('fetchAndRefresh')" :aria-label="i18n.t('fetchAndRefresh') + ': ' + name" @click="actions.fetch(repositoryId, workspaceId)"><GitIcon kind="fetch" /></button>
+      <button type="button" class="repository-fetch" :disabled="actions.busy[repositoryId] || loadingState.repositoryBusy(repositoryId)" :title="i18n.t('fetchAndRefresh')" :aria-label="i18n.t('fetchAndRefresh') + ': ' + name" @click="actions.fetch(repositoryId, workspaceId)" :aria-busy="actions.busy[repositoryId] || loadingState.operations.some(item => item.repositoryId === repositoryId && !item.uncertain)"><CosmicProgressSpinner v-if="actions.busy[repositoryId] || loadingState.operations.some(item => item.repositoryId === repositoryId && !item.uncertain)" variant="ring" size="sm" /><GitIcon v-else kind="fetch" /></button>
     </div>
     <p v-if="actions.errors[repositoryId]" class="repository-fetch-error" role="alert">{{ actions.errors[repositoryId] }}</p>
     <ul v-if="expanded" :id="id" class="repository-tree-sections">

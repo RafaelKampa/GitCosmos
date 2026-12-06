@@ -73,7 +73,7 @@ it.each(['move', 'reveal'] as const)('propagates the current language and transl
   const page = render(); const revealButton = page.findAll('button').find(button => button.text().includes('Explorador'))!;
   if (operation === 'move') await choose('Mover'); useLanguageStore().setLanguage('es'); await flushPromises();
   if (operation === 'move') await page.get('form').trigger('submit'); else await revealButton.trigger('click');
-  await flushPromises(); expect(fetchMock).toHaveBeenCalledTimes(1); expect(fetchMock).toHaveBeenCalledWith(operation === 'move' ? '/api/WorkspaceRepository/AddRepository' : '/api/RepositoryConsole/Reveal', expect.objectContaining({ headers: { 'Accept-Language': 'es', 'Content-Type': 'application/json' } }));
+  await flushPromises(); expect(fetchMock).toHaveBeenCalledTimes(1); expect(fetchMock).toHaveBeenCalledWith(operation === 'move' ? '/api/WorkspaceRepository/AddRepository' : '/api/RepositoryConsole/Reveal', expect.objectContaining({ headers: { 'Accept-Language': 'es', 'Content-Type': 'application/json', 'X-GitCosmos-Execution-ID': expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i) } }));
   expect(page.get('[role=alert]').text()).toBe(useLanguageStore().t('networkError')); expect(page.emitted('close')).toBeUndefined();
 });
 
@@ -103,7 +103,7 @@ it('ignores workspace refresh completion after unmount', async () => {
 it('sends workspace renames with the selected language and displays a localized transport error', async () => {
   const fetchMock = vi.fn().mockRejectedValue(new TypeError('private transport details')); vi.stubGlobal('fetch', fetchMock);
   const page = render(true); await choose('Renomear'); useLanguageStore().setLanguage('es'); page.getComponent(WorkspaceActionDialog).vm.$emit('rename', 'New'); await flushPromises();
-  expect(fetchMock).toHaveBeenCalledWith('/api/Workspace/UpdateWorkspace', expect.objectContaining({ method: 'PUT', headers: { 'Accept-Language': 'es', 'Content-Type': 'application/json' }, body: JSON.stringify({ id: 1, name: 'New' }) }));
+  expect(fetchMock).toHaveBeenCalledWith('/api/Workspace/UpdateWorkspace', expect.objectContaining({ method: 'PUT', headers: { 'Accept-Language': 'es', 'Content-Type': 'application/json', 'X-GitCosmos-Execution-ID': expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i) }, body: JSON.stringify({ id: 1, name: 'New' }) }));
   expect(page.getComponent(WorkspaceActionDialog).props('error')).toBe(useLanguageStore().t('networkError')); expect(page.getComponent(WorkspaceActionDialog).props('busy')).toBe(false); expect(page.emitted('close')).toBeUndefined();
 });
 it.each(['Remover repositório', 'Remover todos', 'Remover os outros'])('requires confirmation before %s and removes only the reviewed links', async label => { const api = mock(); const page = render(); await choose(label); expect(api.remove).not.toHaveBeenCalled(); expect(page.text()).toContain('As pastas e o histórico Git serão preservados'); await page.get('form').trigger('submit'); await flushPromises(); expect(api.remove.mock.calls.map(call => call.slice(0, 2))).toEqual(label.includes('todos') ? [[1, 10], [1, 11]] : [[1, label.includes('outros') ? 11 : 10]]); expect(page.emitted('close')).toBeDefined(); });

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import CosmicActionIcon from '../cosmic-loading/CosmicActionIcon.vue';
+import CosmicActionIndicator from '../cosmic-loading/CosmicActionIndicator.vue';
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import Dialog from '../cosmic-dialog/CosmicDialog.vue';
 import { useLanguageStore } from '../../../core/i18n/language.store';
@@ -11,13 +13,20 @@ const visible = ref(false);
 const message = ref('');
 const detail = ref<GitOperationErrorDetail>();
 const copied = ref('');
+const copying = ref(false);
 const context = computed(() => [
   { label: i18n.t('repositoryActions'), value: detail.value?.operation },
   { label: i18n.t('cosmicRepository'), value: detail.value?.repository },
   { label: i18n.t('gitBranch'), value: detail.value?.branch },
   { label: i18n.t('cosmicExitCode'), value: detail.value?.exitCode === undefined ? undefined : String(detail.value.exitCode) },
 ].filter((item): item is { label: string; value: string } => item.value !== undefined && item.value !== ''));
-async function copy() { try { await navigator.clipboard.writeText(message.value); copied.value = i18n.t('cosmicCopied'); } catch { copied.value = i18n.t('cosmicCopyFailed'); } }
+async function copy() {
+  if (copying.value) return;
+  copying.value = true; const text = message.value;
+  try { await navigator.clipboard.writeText(text); if (message.value === text && visible.value) copied.value = i18n.t('cosmicCopied'); }
+  catch { if (message.value === text && visible.value) copied.value = i18n.t('cosmicCopyFailed'); }
+  finally { copying.value = false; }
+}
 
 function receive(event: Event) {
   const incoming = (event as CustomEvent<GitOperationErrorDetail>).detail;
@@ -44,18 +53,18 @@ onUnmounted(() => window.removeEventListener(gitOperationErrorEvent, receive));
 
 <template>
   <Dialog :breadcrumb="'GitCosmos / ' + i18n.t('gitErrorTitle')" icon="error" :size="720" v-model:visible="visible" modal closable :close-on-escape="true" :dismissable-mask="false"
-    :header="i18n.t('gitErrorTitle')" class="git-error-dialog"
+    :header="i18n.t('gitErrorTitle')" class="git-error-dialog" data-cosmic-loading-exempt
     @update:visible="updateVisible">
     <div class="git-error-content">
       <div class="git-error-details">
         <p>{{ i18n.t('gitErrorDescription') }}</p>
         <CosmicDialogInfo v-if="context.length" :items="context" />
         <textarea :value="message" readonly spellcheck="false" :aria-label="i18n.t('gitErrorDetails')" />
-        <button type="button" class="git-error-copy" @click="copy">{{ i18n.t('cosmicCopy') }}</button><span role="status">{{ copied }}</span>
+        <button type="button" class="git-error-copy" :disabled="copying" :aria-busy="copying" @click="copy"><CosmicActionIndicator :loading="copying" icon="copy" />{{ i18n.t('cosmicCopy') }}</button><span role="status">{{ copied }}</span>
       </div>
     </div>
     <template #footer>
-      <button type="button" class="git-error-close" @click="close">{{ i18n.t('gitErrorClose') }}</button>
+      <button type="button" class="git-error-close" @click="close"><CosmicActionIcon icon="close" tone="white" />{{ i18n.t('gitErrorClose') }}</button>
     </template>
   </Dialog>
 </template>

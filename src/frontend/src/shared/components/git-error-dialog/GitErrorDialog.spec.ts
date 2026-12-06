@@ -27,6 +27,21 @@ afterEach(() => { page?.unmount(); page = undefined; document.body.innerHTML = '
 function render() { page = mount(GitErrorDialog, { attachTo: document.body }); return page; }
 function report(message?: string) { window.dispatchEvent(new CustomEvent(gitOperationErrorEvent, { detail: message === undefined ? undefined : { message } })); }
 
+it.each([false, true])('shows copy feedback and ignores an obsolete diagnostic copy (failure=%s)', async failure => {
+  let finish!: () => void; let fail!: () => void;
+  const copy = vi.fn().mockReturnValue(new Promise<void>((resolve, reject) => { finish = resolve; fail = () => reject(new Error('denied')); }));
+  vi.stubGlobal('navigator', { clipboard: { writeText: copy } }); const view = render(); report('old diagnostic'); await flushPromises();
+  await view.get('.git-error-copy').trigger('click'); expect(view.find('.cosmic-spinner-ring').exists()).toBe(true);
+  view.get('.git-error-copy').element.dispatchEvent(new MouseEvent('click', { bubbles: true })); expect(copy).toHaveBeenCalledOnce();
+  report('new diagnostic'); await flushPromises(); if (failure) fail(); else finish(); await flushPromises();
+  expect(view.get('textarea').element.value).toBe('new diagnostic'); expect(view.get('[role="status"]').text()).toBe(''); expect(view.find('.cosmic-spinner-ring').exists()).toBe(false);
+});
+it('does not publish copied feedback after the error dialog closes', async () => {
+  let done!: () => void; vi.stubGlobal('navigator', { clipboard: { writeText: vi.fn().mockReturnValue(new Promise<void>(resolve => { done = resolve; })) } });
+  const view = render(); report('diagnostic'); await flushPromises(); await view.get('.git-error-copy').trigger('click'); await view.get('.git-error-close').trigger('click'); done(); await flushPromises();
+  expect(document.querySelector('[role="dialog"]')).toBeNull();
+});
+
 it('shows the exact Git output in the standard dialog and closes it', async () => {
   const view = render(); report(); await flushPromises(); expect(document.querySelector('[role="dialog"]')).toBeNull();
   const message = 'Already up to date.\nOn branch main\n\nerror: could not restore untracked files from stash';

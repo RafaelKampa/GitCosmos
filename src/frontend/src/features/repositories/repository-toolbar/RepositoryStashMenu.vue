@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useLoadingScope } from '../../../shared/composables/use-loading-scope';
+import CosmicProgressSpinner from '../../../shared/components/cosmic-loading/CosmicProgressSpinner.vue';
 import { computed, onUnmounted, ref, watch } from 'vue';
 import GitIcon from '../../../shared/components/git-icon/GitIcon.vue';
 import ContextPopup from '../../../shared/components/context-popup/ContextPopup.vue';
@@ -21,7 +23,7 @@ async function toggle() {
   catch (cause) { if (!current.signal.aborted) error.value = cause instanceof ApiError ? cause.message : i18n.t('stashReadError'); }
   finally { if (!current.signal.aborted) loading.value = false; }
 }
-function close() { controller?.abort(); open.value = false; }
+function close() { controller?.abort(); loading.value = false; open.value = false; }
 function saveSnapshot() { close(); snapshot.value = true; }
 function select(entry: GitStash) {
   preferences.historyNavigation[props.repositoryId] = { branch: '', sha: entry.sha, stash: true, revision: (preferences.historyNavigation[props.repositoryId]?.revision ?? 0) + 1 };
@@ -31,11 +33,12 @@ function saved() { snapshot.value = false; emit('changed'); }
 function reset() { close(); snapshot.value = false; error.value = ''; }
 watch([() => props.repositoryId, () => props.workspaceId], reset);
 onUnmounted(() => { controller?.abort(); emit('busy', false); });
+useLoadingScope(() => loading.value, { label: 'loadingOperation', repositoryId: () => props.repositoryId });
 </script>
 <template>
   <button ref="anchor" class="git-action stash-action" type="button" :disabled="disabled" aria-haspopup="menu" :aria-expanded="open" @click="toggle" @keydown.down.prevent="toggle"><GitIcon kind="stash" /><span>Stash</span></button>
   <ContextPopup v-if="open" :x="position.x" :y="position.y" label="Stash" @close="close">
-    <small class="recent-stashes">{{ i18n.t('stashRecent') }}</small><p v-if="loading" role="status">{{ i18n.t('stashLoading') }}</p><p v-else-if="error" role="alert">{{ error }}</p><p v-else-if="!entries.length">{{ i18n.t('stashEmpty') }}</p>
+    <small class="recent-stashes">{{ i18n.t('stashRecent') }}</small><p v-if="loading" role="status" class="cosmic-loading-section"><CosmicProgressSpinner variant="planet" size="md" /> {{ i18n.t('stashLoading') }}</p><p v-else-if="error" role="alert">{{ error }}</p><p v-else-if="!entries.length">{{ i18n.t('stashEmpty') }}</p>
     <button v-for="entry in entries" :key="entry.sha + entry.reference" class="recent-stash" role="menuitem" :title="entry.message + ' · ' + entry.reference" @click="select(entry)">{{ entry.reference }} · {{ entry.message }}</button>
     <hr /><button class="snapshot-action" role="menuitem" @click="saveSnapshot">{{ i18n.t('snapshotSave') }}…</button>
   </ContextPopup>

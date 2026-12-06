@@ -10,6 +10,7 @@ import { WorkspaceDashboardApiService } from '../../../core/workspaces/workspace
 import { useLanguageStore } from '../../../core/i18n/language.store';
 import { ApiError } from '../../../core/api/api-error';
 import { useExplorerStore } from '../../../core/catalog/explorer.store';
+import { useLoadingStore } from '../../../core/loading/loading.store';
 import type { CustomResponse } from '../../../shared/models/custom-response.model';
 import type { WorkspaceDashboardResponse } from '../../../core/workspaces/models/responses/workspace-dashboard-response.model';
 
@@ -99,6 +100,8 @@ describe('workspace dashboard', () => {
     expect(api).toHaveBeenCalledTimes(2);
     expect(page.emitted('catalogChanged')).toHaveLength(1);
     expect(page.findComponent(WorkspaceRepositoriesDialog).exists()).toBe(false);
+    expect(page.get('h1').text()).toBe('Team');
+    expect(useLoadingStore().blocking).toBe(true);
     expect(page.findAll('.workspace-git-action')[1]!.attributes('disabled')).toBeDefined();
     pending.resolve({ ...empty, result: { ...empty.result!, name: 'Updated team' } });
     await flushPromises();
@@ -107,6 +110,26 @@ describe('workspace dashboard', () => {
     dialog.vm.$emit('close'); await flushPromises();
     expect(page.findComponent(WorkspaceRepositoriesDialog).exists()).toBe(false);
     expect(page.get('h1').text()).toBe('Updated team');
+    expect(useLoadingStore().blocking).toBe(false);
+  });
+
+  it('keeps the previous dashboard after refresh failure, releases loading and reopens the manager only after a successful retry', async () => {
+    vi.spyOn(WorkspaceDashboardApiService.prototype, 'getDashboard').mockResolvedValueOnce(populated)
+      .mockRejectedValueOnce(new ApiError('Refresh failed')).mockResolvedValue(empty);
+    const page = render(); await flushPromises(); await page.findAll('.workspace-git-action')[1]!.trigger('click');
+    page.getComponent(WorkspaceRepositoriesDialog).vm.$emit('changed'); await flushPromises();
+    expect(page.findComponent(WorkspaceRepositoriesDialog).exists()).toBe(false); expect(page.get('[role="alert"]').text()).toBe('Refresh failed');
+    expect(page.get('h1').text()).toBe('Team'); expect(useLoadingStore().blocking).toBe(false);
+    await page.get('.refresh-local').trigger('click'); await flushPromises();
+    expect(page.find('[role="alert"]').exists()).toBe(false); expect(page.getComponent(WorkspaceRepositoriesDialog).props('workspace')).toEqual({ id: 1, name: 'Team' });
+  });
+
+  it('does not display a previous workspace while loading a different context', async () => {
+    const pending = deferred(); vi.spyOn(WorkspaceDashboardApiService.prototype, 'getDashboard').mockResolvedValueOnce(populated).mockReturnValueOnce(pending.promise);
+    const page = render(); await flushPromises(); expect(page.get('h1').text()).toBe('Team');
+    await page.setProps({ workspaceId: 2 }); expect(page.get('h1').text()).not.toBe('Team'); expect(useLoadingStore().blocking).toBe(true);
+    pending.resolve({ ...empty, result: { ...empty.result!, workspaceId: 2, name: 'Second team' } }); await flushPromises();
+    expect(page.get('h1').text()).toBe('Second team'); expect(useLoadingStore().blocking).toBe(false);
   });
 
   it('uses the selected language in real HTTP requests', async () => {

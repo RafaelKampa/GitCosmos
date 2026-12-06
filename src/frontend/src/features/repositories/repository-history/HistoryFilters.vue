@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import CosmicLoadingStatus from '../../../shared/components/cosmic-loading/CosmicLoadingStatus.vue';
+import { useLoadingScope } from '../../../shared/composables/use-loading-scope';
 import { onUnmounted, ref, watch } from 'vue';
 import { useLanguageStore } from '../../../core/i18n/language.store';
 import { RepositoryBranchApiService } from '../../../core/repositories/repository-branch-api.service';
@@ -23,9 +25,11 @@ async function loadBranches() {
 watch([() => props.branch, () => props.search], () => { branch.value = props.branch; search.value = props.search; });
 watch([() => props.repositoryId, () => props.workspaceId, () => i18n.language], () => { controller?.abort(); branches.value = []; loading.value = false; error.value = ''; });
 onUnmounted(() => controller?.abort());
+useLoadingScope(() => loading.value, { label: 'loadingOperation', repositoryId: () => props.repositoryId });
 </script>
 <template>
   <form class="history-filters" @submit.prevent="emit('apply', { branch, search: search.trim() })">
+<CosmicLoadingStatus :active="loading" compact />
     <label>{{ i18n.t('historyBranchFilter') }}<select v-model="branch" :aria-busy="loading" @focus="loadBranches"><option value="">{{ i18n.t('historyAllBranches') }}</option><option v-if="branch && !branches.includes(branch)" :value="branch">{{ branch }}</option><option v-for="name in branches" :key="name" :value="name">{{ name }}</option></select></label>
     <label class="history-search-field">{{ i18n.t('historySearch') }}<input v-model="search" type="search" maxlength="200" :placeholder="i18n.t('historySearchHint')" /></label>
     <button type="submit">{{ i18n.t('historyApply') }}</button>

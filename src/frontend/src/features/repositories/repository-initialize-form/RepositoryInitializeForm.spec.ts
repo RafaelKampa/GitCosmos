@@ -26,7 +26,7 @@ it.each(['pt-BR', 'es', 'en'] as const)('initializes using the current %s langua
   await flushPromises();
   expect(fetchMock).toHaveBeenCalledTimes(1);
   expect(fetchMock).toHaveBeenCalledWith('/api/RepositoryInitialization/Initialize', expect.objectContaining({
-    method: 'POST', headers: { 'Accept-Language': language, 'Content-Type': 'application/json' },
+    method: 'POST', headers: { 'Accept-Language': language, 'Content-Type': 'application/json', 'X-GitCosmos-Execution-ID': expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i) },
     body: JSON.stringify({ localPath: 'C:/new', branch: 'feature/start', workspaceId: 2 }),
     signal: expect.any(AbortSignal),
   }));

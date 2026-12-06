@@ -1,4 +1,13 @@
 export default {
+  loadingUncertainShort: "Unconfirmed status",
+  loadingConflict: "Wait for the current operation to finish before running another action on this repository.",
+  loadingOperation: "Processing operation…",
+  loadingStartup: "Starting GitCosmos…",
+  loadingUncertain: "The connection was interrupted. Checking execution status; no command will be repeated.",
+  loadingReconcile: "Check status",
+  loadingUnknown: "The execution result could not be confirmed. Review the refreshed state before trying again.",
+  loadingDismiss: "Dismiss notice",
+
   mergeResolved: "Resolved conflicts",
   mergePrevious: "Previous conflict",
   mergeNext: "Next conflict",

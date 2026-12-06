@@ -13,7 +13,7 @@ it('imports immediate repositories without a fixed timeout and propagates langua
   const request = { workspaceId: 3, localPath: 'C:/Repos/ReposTestes' };
   expect(await api.importRepositories(request, controller.signal)).toEqual(response);
   expect(fetchMock).toHaveBeenCalledWith('/api/RepositoryImport/ImportRepositories', expect.objectContaining({
-    method: 'POST', body: JSON.stringify(request), headers: { 'Accept-Language': 'es', 'Content-Type': 'application/json' },
+    method: 'POST', body: JSON.stringify(request), headers: { 'Accept-Language': 'es', 'Content-Type': 'application/json', 'X-GitCosmos-Execution-ID': expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i) },
   }));
   expect(timeout).not.toHaveBeenCalled();
   controller.abort();
@@ -35,11 +35,11 @@ it('uses the workspace id, JSON path, language and cancellation for repository r
   const request = { workspaceId: 3, localPath: "C:\\repo espaço ' sample" };
   await api.addRepository(request, controller.signal);
   expect(fetchMock).toHaveBeenLastCalledWith('/api/WorkspaceRepository/AddRepository', expect.objectContaining({
-    method: 'POST', body: JSON.stringify(request), headers: { 'Accept-Language': 'es', 'Content-Type': 'application/json' },
+    method: 'POST', body: JSON.stringify(request), headers: { 'Accept-Language': 'es', 'Content-Type': 'application/json', 'X-GitCosmos-Execution-ID': expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i) },
   }));
   await api.removeRepository(3, 8, controller.signal);
   expect(fetchMock).toHaveBeenLastCalledWith('/api/WorkspaceRepository/RemoveRepository?workspaceId=3&repositoryId=8',
-    expect.objectContaining({ method: 'DELETE', headers: { 'Accept-Language': 'es' } }));
+    expect.objectContaining({ method: 'DELETE', headers: { 'Accept-Language': 'es', 'X-GitCosmos-Execution-ID': expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i) } }));
   const signal = fetchMock.mock.calls[2]![1].signal as AbortSignal;
   controller.abort(); expect(signal.aborted).toBe(true);
 });

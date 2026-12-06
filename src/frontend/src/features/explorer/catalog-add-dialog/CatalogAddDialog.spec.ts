@@ -52,7 +52,7 @@ it('sends standalone registration with the current language through HTTP', async
     await page.get('input').setValue(' C:/Repo ');
     await page.get('form').trigger('submit'); await flushPromises();
     expect(fetchMock).toHaveBeenLastCalledWith('/api/RepositoryCatalog/AddRepository', expect.objectContaining({
-      headers: { 'Accept-Language': 'es', 'Content-Type': 'application/json' },
+      headers: { 'Accept-Language': 'es', 'Content-Type': 'application/json', 'X-GitCosmos-Execution-ID': expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i) },
       body: JSON.stringify({ localPath: 'C:/Repo' })
     }));
     expect(page.emitted('changed')).toHaveLength(1);
@@ -60,7 +60,7 @@ it('sends standalone registration with the current language through HTTP', async
     useLanguageStore().setLanguage('en');
     await page.get('form').trigger('submit'); await flushPromises();
     expect(fetchMock).toHaveBeenLastCalledWith('/api/RepositoryCatalog/AddRepository', expect.objectContaining({
-      headers: { 'Accept-Language': 'en', 'Content-Type': 'application/json' }
+      headers: { 'Accept-Language': 'en', 'Content-Type': 'application/json', 'X-GitCosmos-Execution-ID': expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i) }
     }));
     expect(page.emitted('changed')).toHaveLength(2);
   } finally { vi.unstubAllGlobals(); }

@@ -628,6 +628,12 @@ A migration **GitProfiles** adiciona tabelas de metadados e atribuições ao SQL
 
 ## Cosmic Dialog System
 
+Os botões primários preenchidos seguem o [Cosmic Button System](docs/cosmic-button-system.md): gradiente Cosmic Nebula idêntico nos dois temas, texto/SVG branco e Cosmic Ring branco no mesmo espaço do ícone. A biblioteca complementar integra 47 SVGs brancos e 25 novos coloridos, preservando as artes anteriores e as cores semânticas. O laranja normal `#EA580C` foi mantido por decisão explícita; seu contraste local com branco é 3,56:1, uma exceção à meta de 4,5:1 para texto pequeno. Hover/Pressed, foco e Disabled estão documentados no guia.
+
+O feedback de processamento segue o [Cosmic Loading System](docs/cosmic-loading-system.md): Triple Planet em páginas/dialogs e Cosmic Ring em ações/estados individuais. Cargas bloqueantes usam overlay fosco com bloqueio de teclado, foco e interação; operações independentes mantêm feedback por repositório. Toda nova funcionalidade assíncrona deve implementar o indicador apropriado até a conclusão e a atualização da interface.
+
+Mutações possuem recibos transitórios de execução consultáveis após perda de conexão, sem repetição automática do comando. Recibos desconhecidos são apresentados como resultado não confirmado. SignalR operacional, executor de lotes e histórico persistente continuam no roadmap. Os novos testes e a cobertura deste incremento aguardam execução manual de `scripts/Test.ps1`.
+
 Todos os dialogs existentes usam a base Vue compartilhada sobre PrimeVue, com variantes **Cosmic Dialog** e **Cosmic Dialog Extended**. Cabeçalhos com ícones contextuais, ações alinhadas à direita, foco visível, rolagem interna e dimensões responsivas seguem a biblioteca visual oficial v3. Tokens e preferências Cosmic Dark/Light permanecem centralizados e preservados.
 
 O rebase Extended apresenta tabela com seis ações por commit, autor/data/SHA, reordenação por arraste, botões e Alt+setas, seleção preservada por SHA, abas Commit/Changes/File Tree e divisória redimensionável. Reword permite mensagem completa por etapa e preserva os dados necessários para continuar após pausa/conflito; edit utiliza o fluxo existente de amend/continuar/abortar. Sequências inválidas são bloqueadas, há confirmação de histórico publicado e backup antes de iniciar.

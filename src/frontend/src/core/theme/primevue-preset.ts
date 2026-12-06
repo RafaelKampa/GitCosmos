@@ -29,7 +29,15 @@ const colorScheme = {
   },
 };
 
+const primaryButtonScheme = { root: { primary: {
+  background: 'var(--gc-button-primary-background)', hoverBackground: 'var(--gc-button-primary-hover-background)', activeBackground: 'var(--gc-button-primary-pressed-background)',
+  color: 'var(--gc-button-primary-text)', hoverColor: 'var(--gc-button-primary-text)', activeColor: 'var(--gc-button-primary-text)',
+  borderColor: 'var(--gc-button-primary-border)', hoverBorderColor: 'var(--gc-button-primary-border)', activeBorderColor: 'var(--gc-button-primary-border)',
+  focusRing: { color: 'var(--color-focus-ring)', shadow: 'none' },
+} } };
+
 export const gitCosmosPreset = definePreset(Aura, {
+  components: { button: { colorScheme: { light: primaryButtonScheme, dark: primaryButtonScheme } } },
   semantic: {
     primary: {
       50: 'var(--color-primary-50)', 100: 'var(--color-primary-100)',

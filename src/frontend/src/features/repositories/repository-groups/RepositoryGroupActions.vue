@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useLoadingScope } from '../../../shared/composables/use-loading-scope';
+import CosmicProgressSpinner from '../../../shared/components/cosmic-loading/CosmicProgressSpinner.vue';
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue';
 import Dialog from '../../../shared/components/cosmic-dialog/CosmicDialog.vue';
 import { useLanguageStore } from '../../../core/i18n/language.store';
@@ -53,6 +55,7 @@ function keydown(event: KeyboardEvent) {
 }
 onMounted(async () => { await nextTick(); if (!menu.value) return; menu.value.querySelector<HTMLButtonElement>('button')?.focus(); document.addEventListener('pointerdown', outside); document.addEventListener('keydown', keydown); window.addEventListener('scroll', outside, true); window.addEventListener('resize', outside); });
 onUnmounted(() => { controller.abort(); document.removeEventListener('pointerdown', outside); document.removeEventListener('keydown', keydown); window.removeEventListener('scroll', outside, true); window.removeEventListener('resize', outside); });
+useLoadingScope(() => loading.value, { label: 'loadingOperation', repositoryId: () => props.repositoryId });
 </script>
 <template>
   <Teleport to="body"><div v-if="shown" ref="menu" class="resource-context-menu" role="menu" :style="positions" :aria-label="i18n.t('repositoryActions')">
@@ -64,7 +67,7 @@ onUnmounted(() => { controller.abort(); document.removeEventListener('pointerdow
   </div></Teleport>
   <BranchActionDialog v-if="dialog" :repository-id="repositoryId" :workspace-id="workspaceId" :branch="dialog.branch" :operation="dialog.operation" :resources="resources" @busy="operationBusy = $event" @changed="changed" @uncertain="actions.invalidate(repositoryId)" @close="close" />
   <Dialog :breadcrumb="'GitCosmos / ' + i18n.t('repositoryActions')" :icon="group === 'branches' ? 'branch' : group === 'tags' ? 'tags' : group === 'remotes' ? 'remotes' : 'submodules'" v-else-if="!shown" visible modal :header="i18n.t(stale ? 'groupSelectStale' : 'repositoryActions')" class="workspace-action-dialog" @update:visible="close">
-    <p v-if="loading" role="status">{{ i18n.t('branchLoading') }}</p><p v-if="error" role="alert">{{ error }}</p>
+    <p v-if="loading" role="status" class="cosmic-loading-section"><CosmicProgressSpinner variant="planet" size="lg" /> {{ i18n.t('branchLoading') }}</p><p v-if="error" role="alert">{{ error }}</p>
     <template v-if="stale && !loading && !error"><label>{{ i18n.t('groupStaleDays') }}<input v-model.number="days" class="stale-days" type="number" min="1" max="36500" /></label><p>{{ i18n.t('groupStaleNotice') }}</p><ul><li v-for="item in candidates" :key="item.name">{{ item.name }}</li></ul><p v-if="!candidates.length">{{ i18n.t('groupEmpty') }}</p><button class="select-stale" :disabled="!candidates.length || !Number.isFinite(days) || days < 1" @click="selectStale">{{ i18n.t('groupSelect') }}</button></template>
     <button @click="close">{{ i18n.t('editCancel') }}</button>
   </Dialog>

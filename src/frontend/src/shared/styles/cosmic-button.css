@@ -1,0 +1,15 @@
+/* Common filled primaries only. Links, neutral controls and semantic actions retain their roles. */
+:is(.cosmic-button--primary, .cosmic-dialog button[type='submit']:not(.cosmic-button), .cosmic-dialog .branch-confirm, .cosmic-dialog .clone-confirm, .cosmic-dialog .git-error-close, .cosmic-dialog-footer .primary):not(.workspace-danger-action):not(.danger-action) {
+  color: var(--gc-button-primary-text);
+  background: var(--gc-button-primary-background);
+  border-color: var(--gc-button-primary-border);
+}
+:is(.cosmic-button--primary, .cosmic-dialog button[type='submit']:not(.cosmic-button), .cosmic-dialog .branch-confirm, .cosmic-dialog .clone-confirm, .cosmic-dialog .git-error-close, .cosmic-dialog-footer .primary):not(.workspace-danger-action):not(.danger-action):hover:not(:disabled) {
+  color: var(--gc-button-primary-text);
+  background: var(--gc-button-primary-hover-background);
+}
+:is(.cosmic-button--primary, .cosmic-dialog button[type='submit']:not(.cosmic-button), .cosmic-dialog .branch-confirm, .cosmic-dialog .clone-confirm, .cosmic-dialog .git-error-close, .cosmic-dialog-footer .primary):not(.workspace-danger-action):not(.danger-action):active:not(:disabled) {
+  color: var(--gc-button-primary-text);
+  background: var(--gc-button-primary-pressed-background);
+}
+/* Existing violet focus rings and theme-specific disabled rules remain authoritative. */

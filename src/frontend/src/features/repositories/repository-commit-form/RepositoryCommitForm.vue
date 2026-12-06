@@ -1,4 +1,8 @@
 <script setup lang="ts">
+import CosmicActionIndicator from '../../../shared/components/cosmic-loading/CosmicActionIndicator.vue';
+import { useLoadingScope } from '../../../shared/composables/use-loading-scope';
+import CosmicProgressSpinner from '../../../shared/components/cosmic-loading/CosmicProgressSpinner.vue';
+import CosmicActionIcon from '../../../shared/components/cosmic-loading/CosmicActionIcon.vue';
 import MaterialIcon from '../../../shared/components/material-icon/MaterialIcon.vue';
 import { computed, onUnmounted, ref, watch } from 'vue';
 import Dialog from '../../../shared/components/cosmic-dialog/CosmicDialog.vue';
@@ -55,19 +59,20 @@ function close() { if (!busy.value) { plan.value = null; error.value = ''; } }
 function move(value: MoveFilesRequest) { return prepare(make(value.operation, [...value.paths])); }
 defineExpose({ move });
 onUnmounted(() => controller?.abort());
+useLoadingScope(() => busy.value, { label: 'loadingOperation', repositoryId: () => props.repositoryId });
 </script>
 <template>
   <form class="repository-commit-form" :aria-busy="busy" @submit.prevent="prepare(make('commit'))" @keydown.esc="options = false">
     <label>{{ i18n.t('commitMessage') }}<input v-model="subject" required maxlength="200" :disabled="blocked || disabled" :placeholder="i18n.t('editSubject')" /></label>
     <label>{{ i18n.t('editDescription') }}<textarea v-model="description" maxlength="10000" rows="3" :disabled="blocked || disabled" /></label>
-    <p v-if="error" role="alert">{{ error }}</p><p v-if="busy" role="status">{{ i18n.t('editBusy') }}</p>
+    <p v-if="error" role="alert">{{ error }}</p><p v-if="busy" role="status" class="cosmic-loading-section"><CosmicProgressSpinner variant="planet" size="lg" /> {{ i18n.t('editBusy') }}</p>
     <div class="commit-controls">
       <label class="amend-option"><input v-model="amend" type="checkbox" :disabled="blocked || disabled || !hasCommits" /> Amend</label>
       <span v-if="amend" class="amend-warning">{{ i18n.t('editAmendWarning') }}</span>
       <div class="commit-split">
-        <button class="commit-submit" type="submit" :disabled="blocked || disabled || !subject.trim() || stagedCount === 0 && !amend">{{ i18n.t(amend ? 'editAmend' : 'editCommit') }} {{ stagedCount }} {{ i18n.t('editFiles') }}</button>
-        <button class="commit-options-toggle" type="button" :disabled="blocked || disabled" :aria-expanded="options" :aria-label="i18n.t('editOptions')" @click="options = !options"><MaterialIcon name="expand_more" /></button>
-        <div v-if="options" class="commit-options"><button type="button" :disabled="disabled || !subject.trim() || stagedCount === 0 && !amend" @click="prepare(make('commit', [], true))">{{ i18n.t('editCommitPush') }}</button></div>
+        <button class="commit-submit" type="submit" :disabled="blocked || disabled || !subject.trim() || stagedCount === 0 && !amend" :aria-busy="busy"><CosmicActionIndicator :loading="busy" icon="commit" />{{ i18n.t(amend ? 'editAmend' : 'editCommit') }} {{ stagedCount }} {{ i18n.t('editFiles') }}</button>
+        <button class="commit-options-toggle" type="button" :disabled="blocked || disabled" :aria-expanded="options" :aria-label="i18n.t('editOptions')" @click="options = !options"><CosmicActionIcon icon="chevron-down" /></button>
+        <div v-if="options" class="commit-options"><button type="button" :disabled="disabled || !subject.trim() || stagedCount === 0 && !amend" @click="prepare(make('commit', [], true))" :aria-busy="busy"><CosmicActionIndicator :loading="busy" icon="push" />{{ i18n.t('editCommitPush') }}</button></div>
       </div>
     </div>
   </form>
@@ -79,7 +84,7 @@ onUnmounted(() => controller?.abort());
       <p v-if="plan.pushDestination">{{ i18n.t('editPushDestination') }}: <strong>{{ plan.pushDestination }}</strong></p>
       <ul class="review-files"><li v-for="path in plan.paths" :key="path"><code>{{ path }}</code></li></ul>
       <CosmicDialogCommand :command="(plan.commands ?? []).join('\n')" />
-      <CosmicDialogFooter class="review-controls"><button type="button" :disabled="busy" @click="close">{{ i18n.t('editCancel') }}</button><button class="primary commit-confirm" type="button" :disabled="busy" @click="confirm">{{ i18n.t(plan.pushDestination ? 'editCommitPush' : 'editConfirm') }}</button></CosmicDialogFooter>
+      <CosmicDialogFooter class="review-controls"><button type="button" :disabled="busy" @click="close">{{ i18n.t('editCancel') }}</button><button class="primary commit-confirm" type="button" :disabled="busy" @click="confirm" :aria-busy="busy"><CosmicActionIndicator :loading="busy" :icon="plan.pushDestination ? 'push' : 'commit'" on-primary />{{ i18n.t(plan.pushDestination ? 'editCommitPush' : 'editConfirm') }}</button></CosmicDialogFooter>
     </template>
   </Dialog>
 </template>

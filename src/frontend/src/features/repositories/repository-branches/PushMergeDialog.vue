@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import CosmicActionIndicator from '../../../shared/components/cosmic-loading/CosmicActionIndicator.vue';
+import CosmicLoadingStatus from '../../../shared/components/cosmic-loading/CosmicLoadingStatus.vue';
+import { useLoadingScope } from '../../../shared/composables/use-loading-scope';
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import Dialog from '../../../shared/components/cosmic-dialog/CosmicDialog.vue';
 import CosmicDialogFooter from '../../../shared/components/cosmic-dialog/CosmicDialogFooter.vue';
@@ -55,9 +58,11 @@ function close() { if (!busy.value) emit('close'); }
 function reset() { controller?.abort(); discovery?.abort(); busy.value = false; error.value = ''; selected.value = props.resources.currentBranch || props.branch.name; branches.value = [props.branch]; forcePush.value = false; pushAllTags.value = false; mergeOption.value = 'default'; selectDefault(); void load(); }
 watch([() => props.repositoryId, () => props.workspaceId, () => props.branch.name, () => props.operation], reset);
 onMounted(() => { selectDefault(); void load(); }); onUnmounted(() => { controller?.abort(); discovery?.abort(); emit('busy', false); });
+useLoadingScope(() => busy.value || loading.value, { label: 'loadingOperation', repositoryId: () => props.repositoryId });
 </script>
 <template>
   <Dialog :breadcrumb="'GitCosmos / ' + i18n.t('repositoryActions')" :icon="operation === 'push' ? 'push' : 'merge'" visible modal :header="operation === 'push' ? 'Push' : 'Merge'" :closable="!busy" :close-on-escape="!busy" :dismissable-mask="false" class="workspace-action-dialog" @update:visible="close">
+<CosmicLoadingStatus :active="busy || loading" />
     <form class="push-merge-form" :aria-busy="active" @submit.prevent="submit">
       <OperationIdentity class="merge-description" :description="i18n.t(operation === 'push' ? 'pushDescription' : 'mergeDescription')" />
       <template v-if="operation === 'push'">
@@ -72,9 +77,9 @@ onMounted(() => { selectDefault(); void load(); }); onUnmounted(() => { controll
         <label>{{ i18n.t('mergeOption') }}<select v-model="mergeOption" class="merge-option" :disabled="active"><option value="default">{{ i18n.t('mergeDefault') }}</option><option value="noFastForward">{{ i18n.t('mergeNoFastForward') }}</option><option value="fastForwardOnly">{{ i18n.t('mergeFastForwardOnly') }}</option><option value="squash">Squash</option></select></label>
         <p class="merge-status" :class="{ clean: canMerge === true, conflicts: canMerge === false }" role="status"><MaterialIcon :name="canMerge === true ? 'check_circle' : canMerge === false ? 'warning' : 'info'" />{{ i18n.t(loading ? 'mergeChecking' : canMerge === true ? 'mergeClean' : canMerge === false ? 'mergeConflicts' : 'mergeUnknown') }}</p>
       </template>
-      <p v-if="loading && operation === 'push'" role="status">{{ i18n.t('branchLoading') }}</p><p v-if="error" role="alert">{{ error }}</p>
+      <p v-if="loading && operation === 'push'" role="status"> {{ i18n.t('branchLoading') }}</p><p v-if="error" role="alert">{{ error }}</p>
       <BranchCommandPreview v-if="operation === 'merge' || destination" :request="request()" :disabled="active" />
-      <CosmicDialogFooter><button type="button" class="operation-cancel" :disabled="busy" @click="close">{{ i18n.t('editCancel') }}</button><button class="primary operation-submit" type="submit" :disabled="active || operation === 'push' && (!selected || !destination)">{{ operation === 'push' ? 'Push' : 'Merge' }}</button></CosmicDialogFooter>
+      <CosmicDialogFooter><button type="button" class="operation-cancel" :disabled="busy" @click="close">{{ i18n.t('editCancel') }}</button><button class="primary operation-submit" type="submit" :disabled="active || operation === 'push' && (!selected || !destination)" :aria-busy="busy"><CosmicActionIndicator :loading="busy" :icon="operation === 'push' ? 'push' : 'merge'" on-primary />{{ operation === 'push' ? 'Push' : 'Merge' }}</button></CosmicDialogFooter>
     </form>
   </Dialog>
 </template>

@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import CosmicActionIndicator from '../../../shared/components/cosmic-loading/CosmicActionIndicator.vue';
+import CosmicLoadingStatus from '../../../shared/components/cosmic-loading/CosmicLoadingStatus.vue';
+import { useLoadingScope } from '../../../shared/composables/use-loading-scope';
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import Dialog from '../../../shared/components/cosmic-dialog/CosmicDialog.vue';
 import CosmicDialogFooter from '../../../shared/components/cosmic-dialog/CosmicDialogFooter.vue';
@@ -76,8 +79,10 @@ function keyboard(event: KeyboardEvent) {
 onMounted(async () => { window.addEventListener('pointerdown', outside); await task(async () => { const response = await api.read(request('info'), controller.signal); if (!controller.signal.aborted) { if (!response.result) throw new Error(); view.value = response.result; } }); await nextTick(); popup.value?.querySelector<HTMLButtonElement>('button')?.focus(); });
 watch([() => props.repositoryId, () => props.workspaceId, () => props.context.path, () => props.context.area, () => i18n.language], () => { controller.abort(); opened.value = false; dialog.value = ''; plan.value = null; reviewed = undefined; emit('busy', false); emit('close'); });
 onUnmounted(() => { controller.abort(); window.removeEventListener('pointerdown', outside); emit('busy', false); });
+useLoadingScope(() => busy.value, { label: 'loadingOperation', repositoryId: () => props.repositoryId });
 </script>
 <template>
+<CosmicLoadingStatus :active="busy && !dialog" compact />
   <Teleport to="body"><div v-if="opened" ref="popup" class="local-file-popup" role="menu" :style="position" @keydown="keyboard">
     <template v-if="selection">
       <details><summary>{{ i18n.t('localRevealLine') }}</summary><button v-for="editor in view?.editors" :key="editor.id" role="menuitem" :disabled="busy" @click="run('line', editor.id)">{{ editor.name }}</button><small v-if="!view?.editors.length">{{ i18n.t('commitNoTools') }}</small></details>
@@ -103,12 +108,13 @@ onUnmounted(() => { controller.abort(); window.removeEventListener('pointerdown'
   <p v-if="error && !opened && !dialog" role="alert">{{ error }}</p>
   <StashSaveDialog v-if="dialog === 'stash'" :repository-id="repositoryId" :workspace-id="workspaceId" :initial-paths="context.paths" :area="context.area" @busy="busy = $event" @close="close" @saved="stashSaved" @uncertain="$emit('uncertain')" />
   <Dialog :breadcrumb="'GitCosmos / ' + i18n.t('repositoryActions')" :icon="dialog === 'review' ? 'warning' : 'commit'" :size="840" v-else-if="dialog" visible modal :closable="!busy" :close-on-escape="!busy" :header="i18n.t(dialog === 'review' ? 'localReview' : dialog === 'blame' ? 'commitBlame' : dialog === 'lineHistory' ? 'localLinesHistory' : 'commitFileHistory')" class="workspace-action-dialog" @update:visible="close">
+<CosmicLoadingStatus :active="busy" />
     <template v-if="dialog === 'review'"><template v-if="plan"><p>{{ i18n.t(plan.action === 'discard' ? 'localDiscardWarning' : 'localIgnoreWarning') }}</p><pre>{{ plan.preview }}</pre></template></template>
     <table v-else-if="dialog === 'blame'" class="local-preview"><tbody><tr v-for="line in view?.blame.slice(0, 4000)" :key="line.line"><td>{{ line.line }}</td><td>{{ line.sha.slice(0, 8) }}</td><td>{{ line.author }}</td><td>{{ formatter.format(new Date(Number(line.time) * 1000)) }}</td><td><code>{{ line.text }}</code></td></tr></tbody></table>
     <template v-else><ul class="local-preview"><li v-for="commit in view?.history.slice(0, 100)" :key="commit.sha"><button @click="selectCommit(commit.sha)"><code>{{ commit.sha.slice(0, 8) }}</code> {{ commit.subject }} · {{ commit.author }}</button></li></ul><p v-if="!view?.history.length">{{ i18n.t('localNoHistory') }}</p></template>
     <p v-if="(view?.history.length ?? 0) > 100">{{ i18n.t('commitHistoryLimit') }}</p><p v-if="(view?.blame.length ?? 0) > 4000">{{ i18n.t('commitPreviewLimit') }}</p><p v-if="uncertain" role="alert">{{ i18n.t('linesUncertain') }}</p><p v-if="error" role="alert">{{ error }}</p>
     <p v-if="dialog === 'blame' && !view?.blame.length">{{ i18n.t('localNoHistory') }}</p>
-    <CosmicDialogFooter><button :disabled="busy" @click="close">{{ i18n.t('editCancel') }}</button><button v-if="dialog === 'review' && plan" class="local-confirm primary" :disabled="busy || uncertain" @click="confirm">{{ i18n.t(plan.action === 'discard' ? 'localDiscard' : 'localIgnore') }}</button></CosmicDialogFooter>
+    <CosmicDialogFooter><button :disabled="busy" @click="close">{{ i18n.t('editCancel') }}</button><button v-if="dialog === 'review' && plan" class="local-confirm primary" :class="{ 'danger-action': plan.action === 'discard' }" :disabled="busy || uncertain" @click="confirm" :aria-busy="busy"><CosmicActionIndicator :loading="busy" :icon="plan.action === 'discard' ? 'discard' : 'ignore'" :on-primary="plan.action !== 'discard'" />{{ i18n.t(plan.action === 'discard' ? 'localDiscard' : 'localIgnore') }}</button></CosmicDialogFooter>
   </Dialog>
 </template>
 <style scoped>

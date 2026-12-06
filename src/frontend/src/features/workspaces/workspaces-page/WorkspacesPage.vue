@@ -1,6 +1,9 @@
 <script setup lang="ts">
+import CosmicLoadingStatus from '../../../shared/components/cosmic-loading/CosmicLoadingStatus.vue';
+import CosmicProgressSpinner from '../../../shared/components/cosmic-loading/CosmicProgressSpinner.vue';
+import { useLoadingScope } from '../../../shared/composables/use-loading-scope';
 import { onMounted, onUnmounted, ref, watch } from 'vue';
-import Button from 'primevue/button';
+import Button from '../../../shared/components/cosmic-loading/CosmicButton.vue';
 import { RouterLink } from 'vue-router';
 import WorkspaceCreateForm from '../workspace-create-form/WorkspaceCreateForm.vue';
 import WorkspaceActionDialog from '../workspace-action-dialog/WorkspaceActionDialog.vue';
@@ -104,19 +107,22 @@ function cancelAction() {
 onMounted(() => load());
 watch(() => i18n.language, () => { message.value = ''; void load(); });
 onUnmounted(() => { listRequest?.abort(); saveRequest?.abort(); });
+useLoadingScope(() => loading.value, { blocking: true, label: 'workspacesLoading' });
+useLoadingScope(() => saving.value, { label: 'loadingOperation' });
 </script>
 
 <template>
   <section class="workspaces" :aria-busy="loading || saving">
+<CosmicLoadingStatus :active="saving" compact />
     <h1>{{ i18n.t('workspaces') }}</h1>
     <p class="description">{{ i18n.t('workspacesDescription') }}</p>
-    <WorkspaceCreateForm :key="formVersion" :disabled="saving" @create="create" />
+    <WorkspaceCreateForm :busy="saving && !action" :key="formVersion" :disabled="saving" @create="create" />
     <p v-if="message" role="status">{{ message }}</p>
     <div v-if="error" class="workspace-feedback">
       <p role="alert">{{ error }}</p>
-      <Button :label="i18n.t('workspaceRefresh')" :disabled="loading || saving" @click="load()" />
+      <Button cosmic-icon="fetch" :label="i18n.t('workspaceRefresh')" :disabled="loading || saving" @click="load()" />
     </div>
-    <p v-if="loading" role="status">{{ i18n.t('workspacesLoading') }}</p>
+    <p v-if="loading && items.length === 0" role="status" class="cosmic-loading-section"><CosmicProgressSpinner variant="planet" size="md" /> {{ i18n.t('workspacesLoading') }}</p>
     <template v-else-if="!error">
       <p v-if="items.length === 0">{{ i18n.t('workspacesEmpty') }}</p>
       <ul v-else class="workspace-list">
@@ -127,9 +133,9 @@ onUnmounted(() => { listRequest?.abort(); saveRequest?.abort(); });
           </div>
           <div class="workspace-row-actions" role="group" :aria-label="i18n.t('workspaceActions') + ': ' + workspace.name">
             <RouterLink class="workspace-dashboard-link" :to="'/workspaces/' + workspace.id">{{ i18n.t('dashboardOpen') }}</RouterLink>
-            <Button :label="i18n.t('renameWorkspace')" severity="secondary" :disabled="saving"
+            <Button cosmic-icon="rename" :label="i18n.t('renameWorkspace')" severity="secondary" :disabled="saving"
               @click="openAction(workspace, 'rename')" />
-            <Button :label="i18n.t('workspaceRepositories')" severity="secondary" :disabled="saving"
+            <Button cosmic-icon="orbit-planet" :label="i18n.t('workspaceRepositories')" severity="secondary" :disabled="saving"
               @click="repositoryWorkspace = workspace" />
             <button type="button" class="workspace-danger-action" :disabled="saving"
               @click="openAction(workspace, 'delete')">{{ i18n.t('deleteWorkspace') }}</button>
@@ -137,9 +143,9 @@ onUnmounted(() => { listRequest?.abort(); saveRequest?.abort(); });
         </li>
       </ul>
       <nav v-if="totalPages > 1" class="workspace-pagination" :aria-label="i18n.t('workspacePagination')">
-        <Button :label="i18n.t('previousPage')" :disabled="page === 0 || saving" @click="load(page - 1)" />
+        <Button cosmic-icon="previous" :label="i18n.t('previousPage')" :disabled="page === 0 || saving" @click="load(page - 1)" />
         <span>{{ page + 1 }} / {{ totalPages }}</span>
-        <Button :label="i18n.t('nextPage')" :disabled="page + 1 >= totalPages || saving" @click="load(page + 1)" />
+        <Button cosmic-icon="next" :label="i18n.t('nextPage')" :disabled="page + 1 >= totalPages || saving" @click="load(page + 1)" />
       </nav>
     </template>
     <WorkspaceActionDialog v-if="action" :key="action.mode + ':' + action.workspace.id"

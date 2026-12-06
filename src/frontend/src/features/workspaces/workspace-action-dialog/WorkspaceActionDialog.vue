@@ -1,8 +1,9 @@
 <script setup lang="ts">
+import CosmicActionIndicator from '../../../shared/components/cosmic-loading/CosmicActionIndicator.vue';
 import { ref } from 'vue';
 import Dialog from '../../../shared/components/cosmic-dialog/CosmicDialog.vue';
 import InputText from 'primevue/inputtext';
-import Button from 'primevue/button';
+import Button from '../../../shared/components/cosmic-loading/CosmicButton.vue';
 import type { WorkspaceResponse } from '../../../core/workspaces/models/responses/workspace-response.model';
 import { useLanguageStore } from '../../../core/i18n/language.store';
 
@@ -31,10 +32,10 @@ const name = ref(props.workspace.name);
       </template>
       <p v-if="error" role="alert">{{ error }}</p>
       <div class="workspace-dialog-actions">
-        <Button type="button" :label="i18n.t('cancel')" severity="secondary" :disabled="busy"
+        <Button cosmic-icon="close" type="button" :label="i18n.t('cancel')" severity="secondary" :disabled="busy"
           :autofocus="mode === 'delete'" @click="emit('cancel')" />
-        <Button v-if="mode === 'rename'" type="submit" :label="i18n.t('saveWorkspace')" :disabled="busy" />
-        <button v-else type="submit" class="workspace-danger-action" :disabled="busy">{{ i18n.t('deleteWorkspace') }}</button>
+        <Button cosmic-icon="save" :loading="busy" v-if="mode === 'rename'" type="submit" :label="i18n.t('saveWorkspace')" :disabled="busy" />
+        <button v-else type="submit" class="workspace-danger-action" :disabled="busy" :aria-busy="busy"><CosmicActionIndicator :loading="busy" icon="delete" />{{ i18n.t('deleteWorkspace') }}</button>
       </div>
     </form>
   </Dialog>

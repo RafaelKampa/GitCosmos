@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import PrimeVue from 'primevue/config';
-import Button from 'primevue/button';
+import Button from '../cosmic-loading/CosmicButton.vue';
 import InputText from 'primevue/inputtext';
 import FolderPathField from './FolderPathField.vue';
 import { LocalFolderApiService } from '../../../core/file-system/local-folder-api.service';
@@ -17,7 +17,7 @@ beforeEach(() => { localStorage.clear(); setActivePinia(createPinia()); });
 afterEach(() => { wrapper?.unmount(); wrapper = undefined; vi.unstubAllGlobals(); });
 function render(disabled = false) {
   wrapper = mount(FolderPathField, { props: { modelValue: '  C:\\old  ', id: 'path', label: 'Path', help: 'Help', disabled },
-    global: { plugins: [PrimeVue], stubs: { Button: { props: ['label', 'disabled'], template: '<button :disabled="disabled">{{ label }}</button>' } } } });
+    global: { plugins: [PrimeVue], stubs: { Button: { props: ['label', 'disabled', 'loading'], template: '<button :disabled="disabled">{{ label }}</button>' } } } });
   return wrapper;
 }
 
@@ -60,8 +60,15 @@ it('ignores a cancelled native selection and prevents duplicate requests', async
   page.getComponent(Button).vm.$emit('click'); await flushPromises();
   expect(api).toHaveBeenCalledTimes(1);
   expect(page.get('input').attributes('disabled')).toBeDefined();
-  expect(page.text()).toContain('Selecionando');
+  expect(page.getComponent(Button).props('loading')).toBe(true);
+  expect(page.get('button').text()).toBe(useLanguageStore().t('selectFolder'));
+  expect(page.get('button').attributes('aria-label')).toBe(useLanguageStore().t('selectingFolder'));
   resolve({ ...selected, result: { localPath: null, cancelled: true } }); await flushPromises();
+  expect(page.getComponent(Button).props('loading')).toBe(false);
+  expect(page.get('button').attributes('disabled')).toBeUndefined();
+  expect(page.get('button').text()).toBe(useLanguageStore().t('selectFolder'));
+  expect(page.get('button').attributes('aria-label')).toBe(useLanguageStore().t('selectFolder'));
+  expect(page.emitted('busy')).toEqual([[true], [false]]);
   expect(page.emitted('update:modelValue')).toBeUndefined();
   expect(page.get<HTMLInputElement>('input').element.value).toBe('  C:\\old  ');
 });

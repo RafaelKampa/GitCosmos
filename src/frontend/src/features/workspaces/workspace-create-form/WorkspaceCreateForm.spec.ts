@@ -20,6 +20,9 @@ it('labels and constrains the input and emits the trimmed name', async () => {
   await wrapper.setProps({ disabled: true });
   expect(wrapper.get('input').attributes('disabled')).toBeDefined();
   expect(wrapper.get('button').attributes('disabled')).toBeDefined();
+  expect(wrapper.find('.cosmic-spinner-ring').exists()).toBe(false);
+  await wrapper.setProps({ busy: true }); expect(wrapper.find('.cosmic-spinner-ring').exists()).toBe(true);
+  await wrapper.setProps({ busy: false });
   useLanguageStore().setLanguage('en');
   await wrapper.vm.$nextTick();
   expect(wrapper.get('label').text()).toBe('Workspace name');

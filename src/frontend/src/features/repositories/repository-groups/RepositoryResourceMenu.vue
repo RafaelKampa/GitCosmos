@@ -1,4 +1,8 @@
 <script setup lang="ts">
+import CosmicActionIndicator from '../../../shared/components/cosmic-loading/CosmicActionIndicator.vue';
+import CosmicLoadingStatus from '../../../shared/components/cosmic-loading/CosmicLoadingStatus.vue';
+import { useLoadingScope } from '../../../shared/composables/use-loading-scope';
+import CosmicProgressSpinner from '../../../shared/components/cosmic-loading/CosmicProgressSpinner.vue';
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import Dialog from '../../../shared/components/cosmic-dialog/CosmicDialog.vue';
@@ -47,7 +51,7 @@ async function execute() {
   catch (cause) { if (!controller.signal.aborted) { error.value = failure(cause); if (executing) actions.invalidate(props.repositoryId); } }
   finally { if (!controller.signal.aborted) busy.value = false; }
 }
-async function copy(full: boolean) { try { const value = full ? info.value?.target : props.item.name; if (!value) throw new Error(); await navigator.clipboard.writeText(value); close(); } catch { error.value = i18n.t('branchCopyError'); } }
+async function copy(full: boolean) { if (busy.value) return; busy.value = true; try {  const value = full ? info.value?.target : props.item.name; if (!value) throw new Error(); await navigator.clipboard.writeText(value); busy.value = false; if (!controller.signal.aborted) close(); } catch { if (!controller.signal.aborted) error.value = i18n.t('branchCopyError'); } finally { busy.value = false; } }
 async function openChild(history = false) {
   if (busy.value || !info.value?.target) return; busy.value = true; error.value = '';
   try {
@@ -65,10 +69,12 @@ async function launch(editor: boolean) {
   finally { if (!controller.signal.aborted) busy.value = false; }
 }
 onMounted(load); onUnmounted(() => controller.abort());
+useLoadingScope(() => loading.value || busy.value, { label: 'loadingOperation', repositoryId: () => props.repositoryId });
 </script>
 <template>
   <ContextPopup v-if="!mode && !branchDialog" :x="x" :y="y" :label="item.name" @close="close">
-    <p v-if="loading" role="status">{{ i18n.t('branchLoading') }}</p>
+<CosmicLoadingStatus :active="busy && !mode" compact />
+    <p v-if="loading" role="status" class="cosmic-loading-section"><CosmicProgressSpinner variant="planet" size="lg" /> {{ i18n.t('branchLoading') }}</p>
     <template v-if="kind === 'tags'">
       <button role="menuitem" :disabled="loading || busy || !context" @click="choose('commitCheckout')">{{ i18n.t('commitCheckout') }}</button>
       <button role="menuitem" :disabled="loading || busy || !info" @click="mode = 'details'">{{ i18n.t('resourceTagDetails') }}</button>
@@ -98,6 +104,7 @@ onMounted(load); onUnmounted(() => controller.abort());
   <BranchActionDialog v-if="branchDialog" :repository-id="repositoryId" :workspace-id="workspaceId" :operation="branchDialog.operation" :branch="branchDialog.branch" :context="context" :resources="resources" @busy="busy = $event" @close="close" @changed="changed" @uncertain="actions.invalidate(repositoryId)" />
   <RepositoryConsoleDialog v-if="mode === 'console'" :repository-id="repositoryId" :workspace-id="workspaceId" :submodule-path="item.name" @close="close" />
   <Dialog :breadcrumb="'GitCosmos / ' + i18n.t('repositoryActions')" :icon="mode.toLowerCase().includes('delete') ? 'warning' : kind === 'tags' ? 'tags' : 'submodules'" v-else-if="mode && !branchDialog" visible modal :header="item.name" :closable="!busy" :close-on-escape="!busy" class="workspace-action-dialog" @update:visible="close">
+<CosmicLoadingStatus :active="busy" />
     <pre v-if="mode === 'details'" class="resource-details">{{ info?.details }}</pre>
     <form v-else @submit.prevent="execute">
       <label v-if="mode === 'tagPush'">{{ i18n.t('branchRemote') }}<select v-model="remote" class="resource-remote" :disabled="busy" required><option v-for="name in resources.remotes" :key="name" :value="name">{{ name }}</option></select></label>
@@ -106,7 +113,7 @@ onMounted(load); onUnmounted(() => controller.abort());
       <template v-if="mode === 'submoduleUpdate'"><label><input v-model="initialize" type="checkbox" :disabled="busy" />{{ i18n.t('cosmicInitMissing') }}</label><label><input v-model="fromRemote" type="checkbox" :disabled="busy" />{{ i18n.t('cosmicSubmoduleRemote') }}</label></template>
       <BranchCommandPreview :request="request" :disabled="busy" />
       <p v-if="mode === 'tagDelete'">{{ i18n.t('resourceTagDeleteHint') }}</p><p v-if="mode === 'submoduleDelete'">{{ i18n.t('resourceSubmoduleDeleteHint') }}</p>
-      <button class="resource-submit" type="submit" :disabled="busy || mode === 'tagPush' && !remote">{{ i18n.t(mode === 'tagPush' ? 'branchPush' : mode === 'tagDelete' ? 'resourceTagDelete' : mode === 'submoduleDelete' ? 'resourceDelete' : mode === 'submoduleMove' ? 'resourceMove' : 'resourceUpdate') }}</button>
+      <button class="resource-submit" :class="{ 'danger-action': mode === 'tagDelete' || mode === 'submoduleDelete' }" type="submit" :disabled="busy || mode === 'tagPush' && !remote" :aria-busy="busy"><CosmicActionIndicator :loading="busy" :icon="mode === 'tagPush' ? 'push' : mode === 'submoduleUpdate' ? 'submodules' : mode === 'submoduleMove' ? 'move' : 'delete'" :on-primary="!['tagDelete', 'submoduleDelete'].includes(mode)" />{{ i18n.t(mode === 'tagPush' ? 'branchPush' : mode === 'tagDelete' ? 'resourceTagDelete' : mode === 'submoduleDelete' ? 'resourceDelete' : mode === 'submoduleMove' ? 'resourceMove' : 'resourceUpdate') }}</button>
     </form>
     <p v-if="error" role="alert">{{ error }}</p><button type="button" :disabled="busy" @click="close">{{ i18n.t('editCancel') }}</button>
   </Dialog>

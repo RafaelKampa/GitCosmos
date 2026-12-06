@@ -1,10 +1,12 @@
 <script setup lang="ts">
+import CosmicLoadingStatus from '../../../shared/components/cosmic-loading/CosmicLoadingStatus.vue';
+import { useLoadingScope } from '../../../shared/composables/use-loading-scope';
 import CosmicDialogCommand from '../../../shared/components/cosmic-dialog/CosmicDialogCommand.vue';
 import { gitCommand } from '../../../shared/components/cosmic-dialog/git-command-preview';
 import ProfileScopePanel from '../../profiles/profile-scope-panel/ProfileScopePanel.vue';
 import { computed, onUnmounted, ref, watch } from 'vue';
 import InputText from 'primevue/inputtext';
-import Button from 'primevue/button';
+import Button from '../../../shared/components/cosmic-loading/CosmicButton.vue';
 import FolderPathField from '../../../shared/components/folder-path-field/FolderPathField.vue';
 import { RepositoryCloneApiService } from '../../../core/workspaces/repository-clone-api.service';
 import { CatalogApiService } from '../../../core/catalog/catalog-api.service';
@@ -64,9 +66,11 @@ async function confirm() {
 }
 function cancel() { cloneRequest?.abort(); }
 onUnmounted(() => { disposed = true; previewRequest?.abort(); cloneRequest?.abort(); });
+useLoadingScope(() => reviewing.value || cloning.value || selecting.value, { label: 'loadingOperation' });
 </script>
 
 <template>
+<CosmicLoadingStatus :active="reviewing || cloning" />
   <ProfileScopePanel :disabled="busy || disabled" :workspace-id="workspaceId" />
   <div class="repository-clone-form">
     <form @submit.prevent="review">
@@ -74,7 +78,7 @@ onUnmounted(() => { disposed = true; previewRequest?.abort(); cloneRequest?.abor
       <InputText id="clone-repository-url" v-model="remoteUrl" required maxlength="4096" autocomplete="off" :disabled="busy || disabled" />
       <FolderPathField id="clone-parent-path" v-model="parentPath" :label="i18n.t('cloneParentPath')" :help="i18n.t('clonePathHelp')"
         :disabled="reviewing || cloning || disabled" @busy="selecting = $event" @error="error = $event" />
-      <Button type="submit" :label="i18n.t(reviewing ? 'cloneReviewing' : 'cloneReview')" :disabled="busy || disabled" />
+      <Button cosmic-icon="search" :loading="reviewing" type="submit" :label="i18n.t('cloneReview')" :aria-label="i18n.t(reviewing ? 'cloneReviewing' : 'cloneReview')" :disabled="busy || disabled" />
     </form>
     <p v-if="error" role="alert">{{ error }}</p>
     <p v-if="message" role="status">{{ message }}</p>
@@ -82,11 +86,11 @@ onUnmounted(() => { disposed = true; previewRequest?.abort(); cloneRequest?.abor
       <p>{{ i18n.t('cloneWillCreate') }}</p>
       <code>{{ plan.destinationPath }}</code>
       <CosmicDialogCommand :command="gitCommand(['clone', '--', plan.remoteUrl, plan.destinationPath])" />
-      <Button type="button" class="clone-confirm" :label="i18n.t('cloneConfirm')" :disabled="busy || disabled" @click="confirm" />
+      <Button cosmic-icon="pull" :loading="cloning" type="button" class="clone-confirm" :label="i18n.t('cloneConfirm')" :disabled="busy || disabled" @click="confirm" />
     </section>
     <div v-if="cloning" class="clone-progress">
       <p role="status">{{ i18n.t('cloningRepository') }}</p>
-      <Button type="button" class="clone-cancel" severity="secondary" :label="i18n.t('cloneCancel')" @click="cancel" />
+      <Button cosmic-icon="close" type="button" class="clone-cancel" severity="secondary" :label="i18n.t('cloneCancel')" @click="cancel" />
     </div>
   </div>
 </template>

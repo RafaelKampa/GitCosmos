@@ -3,7 +3,7 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import PrimeVue from 'primevue/config';
 import Dialog from '../../../shared/components/cosmic-dialog/CosmicDialog.vue';
-import Button from 'primevue/button';
+import Button from '../../../shared/components/cosmic-loading/CosmicButton.vue';
 import WorkspaceRepositoriesDialog from './WorkspaceRepositoriesDialog.vue';
 import FolderPathField from '../../../shared/components/folder-path-field/FolderPathField.vue';
 import RepositoryInitializeForm from '../../repositories/repository-initialize-form/RepositoryInitializeForm.vue';
@@ -103,7 +103,7 @@ describe('workspace repositories', () => {
     expect(save).toHaveBeenCalledWith({ workspaceId: 3, localPath: 'C:\\repo' }, expect.any(AbortSignal));
     expect(page.getComponent(Dialog).props()).toMatchObject({ modal: true, closable: false, closeOnEscape: false, dismissableMask: false });
     page.getComponent(Dialog).vm.$emit('update:visible', false);
-    const close = page.findAllComponents(Button).find(button => button.props('label') === 'Fechar')!;
+    const close = page.findAllComponents(Button).find(button => button.text() === 'Fechar')!;
     close.vm.$emit('click'); await flushPromises();
     expect(page.emitted('close')).toBeUndefined();
     pending.resolve(added); await flushPromises();
@@ -146,7 +146,7 @@ describe('workspace repositories', () => {
     expect(remove).not.toHaveBeenCalled();
     await page.get('.repository-removal .workspace-danger-action').trigger('click'); await flushPromises();
     expect(remove).toHaveBeenCalledWith(3, 8, expect.any(AbortSignal));
-    const cancel = page.findAllComponents(Button).find(button => button.props('label') === 'Cancelar')!;
+    const cancel = page.findAllComponents(Button).find(button => button.text() === 'Cancelar')!;
     cancel.vm.$emit('click'); await flushPromises();
     expect(page.find('.repository-removal').exists()).toBe(true);
     pending.resolve(removed); await flushPromises();

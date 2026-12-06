@@ -1,4 +1,13 @@
 export default {
+  loadingUncertainShort: "Estado não confirmado",
+  loadingConflict: "Aguarde a conclusão da operação em andamento antes de executar outra ação neste repositório.",
+  loadingOperation: "Processando operação…",
+  loadingStartup: "Inicializando GitCosmos…",
+  loadingUncertain: "A conexão foi interrompida. Consultando o estado da execução; nenhum comando será repetido.",
+  loadingReconcile: "Consultar estado",
+  loadingUnknown: "Não foi possível confirmar o resultado da execução. Confira o estado atualizado antes de tentar novamente.",
+  loadingDismiss: "Fechar aviso",
+
   mergeResolved: "Conflitos resolvidos",
   mergePrevious: "Conflito anterior",
   mergeNext: "Próximo conflito",

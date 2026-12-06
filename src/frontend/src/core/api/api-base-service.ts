@@ -3,6 +3,7 @@ import type { TranslationKey } from '../i18n/language.store';
 import { ApiError } from './api-error';
 import { gitOperationErrorEvent } from './git-operation-error';
 import { profileHeaders,reportAuthentication,completeProfileAttempt } from '../profiles/profile-transport';
+import { requestLoading } from '../loading/request-loading';
 
 export class ApiBaseService {
   constructor(private readonly language: () => string, private readonly translate: (key: TranslationKey) => string) {}
@@ -32,15 +33,19 @@ export class ApiBaseService {
   }
 
   private async request<T>(path: string, init: RequestInit, signal?: AbortSignal, timeoutMilliseconds: number | null = 30_000): Promise<CustomResponse<T>> {
+    if (signal?.aborted) throw new ApiError(this.translate('cancelled'));
     const timeout = timeoutMilliseconds === null ? undefined : AbortSignal.timeout(timeoutMilliseconds);
     const signals = [signal, timeout].filter((value): value is AbortSignal => value !== undefined);
+    const execution = requestLoading(path, init, this.translate);
+    let received = false;
     try {
       const response = await fetch(path, {
         ...init,
-        headers: { 'Accept-Language': this.language(), ...profileHeaders(path,init.body), ...init.headers },
+        headers: { 'Accept-Language': this.language(), ...profileHeaders(path,init.body), ...init.headers, ...(execution?.mutation ? { 'X-GitCosmos-Execution-ID': execution.id } : {}) },
         signal: AbortSignal.any(signals),
       });
       const body = await response.json() as CustomResponse<T> & Partial<ErrorResponse>;
+      received = true;
       if (!response.ok || !body.success) {
         const message=body.errors?.join(' ') || this.translate('networkError');
         if(body.errorCode==='git_authentication'||body.errorCode==='git_authentication_partial')reportAuthentication(response,message,body.errorCode.endsWith('_partial'),path,init.body);
@@ -57,6 +62,8 @@ export class ApiBaseService {
       if (timeout?.aborted) throw new ApiError(this.translate('timeout'));
       if (signal?.aborted) throw new ApiError(this.translate('cancelled'));
       throw new ApiError(this.translate('networkError'));
+    } finally {
+      if (received) execution?.finish(); else execution?.uncertain();
     }
   }
 }

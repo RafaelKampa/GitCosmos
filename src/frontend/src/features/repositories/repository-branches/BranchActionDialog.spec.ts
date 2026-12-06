@@ -10,6 +10,20 @@ import { LocalFolderApiService } from '../../../core/file-system/local-folder-ap
 import { useLanguageStore } from '../../../core/i18n/language.store';
 import { gitOperationErrorEvent } from '../../../core/api/git-operation-error';
 import { ApiError } from '../../../core/api/api-error';
+import { cosmicActionIconUrl } from '../../../shared/components/cosmic-loading/cosmic-action-icons';
+
+it('updates the reset icon contrast when switching between ordinary and destructive modes', async () => {
+  mock(); const page = render('commitReset'); await flushPromises();
+  const action = page.get('.branch-review');
+  expect(action.classes()).not.toContain('danger-action');
+  expect(action.get('img').attributes('src')).toBe(cosmicActionIconUrl('reset', 'white'));
+  await page.get('.commit-reset-mode').setValue('hard');
+  expect(action.classes()).toContain('danger-action');
+  expect(action.get('img').attributes('src')).toBe(cosmicActionIconUrl('reset'));
+  await page.get('.commit-reset-mode').setValue('soft');
+  expect(action.classes()).not.toContain('danger-action');
+  expect(action.get('img').attributes('src')).toBe(cosmicActionIconUrl('reset', 'white'));
+});
 import type { BranchItem, BranchOperation, BranchResources, RepositoryBranchPlan, CommitActionContext } from '../../../core/repositories/models/repository-branch.model';
 import type { CustomResponse } from '../../../shared/models/custom-response.model';
 const branch: BranchItem = { name: 'feature', sha: 'a'.repeat(40), upstream: 'refs/remotes/origin/feature', isCurrent: false, isCheckedOut: false, isRemote: false, remote: '', sourceBranch: 'feature' };
@@ -63,7 +77,7 @@ it.each(['prepare','execute','interactive','preview','branches','folder'] as con
 it.each(['addRemote','updateSubmodules','fastForward','continue','abort'] as const)('retains review for the unchanged operation %s',async operation=>{const api=mock();const page=render(operation);await submit(page);expect(api.execute).not.toHaveBeenCalled();await page.get('.branch-confirm').trigger('click');await flushPromises();expect(api.execute).toHaveBeenCalledTimes(1);});
 it('opens only an external pull-request link instead of executing Git',async()=>{const api=mock();api.prepare.mockResolvedValueOnce(ok({...plan,url:'https://example.com/pr'}));const page=render('pullRequest');await submit(page);expect(page.get('a').attributes('rel')).toContain('noopener');expect(page.find('.branch-confirm').exists()).toBe(false);expect(api.execute).not.toHaveBeenCalled();});
 it.each(['push','merge'] as const)('delegates %s to its single-form implementation',async operation=>{mock();const page=render(operation);const child=page.getComponent(PushMergeDialog);child.vm.$emit('busy',true);child.vm.$emit('uncertain');child.vm.$emit('changed','Done');child.vm.$emit('close');expect(page.emitted('busy')).toEqual([[true]]);expect(page.emitted('uncertain')).toHaveLength(1);expect(page.emitted('changed')).toEqual([['Done']]);expect(page.emitted('close')).toHaveLength(1);});
-it.each(['pt-BR','es','en'] as const)('uses the selected language %s for execution',async language=>{const fetchMock=vi.fn().mockResolvedValue(new Response(JSON.stringify(ok(plan))));vi.stubGlobal('fetch',fetchMock);useLanguageStore().setLanguage(language);const page=render();await page.get('.branch-new-name').setValue('new');await submit(page);expect(fetchMock).toHaveBeenLastCalledWith('/api/RepositoryBranch/Execute',expect.objectContaining({headers:{'Accept-Language':language,'Content-Type':'application/json'}}));});
+it.each(['pt-BR','es','en'] as const)('uses the selected language %s for execution',async language=>{const fetchMock=vi.fn().mockResolvedValue(new Response(JSON.stringify(ok(plan))));vi.stubGlobal('fetch',fetchMock);useLanguageStore().setLanguage(language);const page=render();await page.get('.branch-new-name').setValue('new');await submit(page);expect(fetchMock).toHaveBeenLastCalledWith('/api/RepositoryBranch/Execute',expect.objectContaining({headers:{'Accept-Language':language,'Content-Type':'application/json', 'X-GitCosmos-Execution-ID': expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i)}}));});
 
 it.each(['prepare','execute'] as const)('shows errors for unchanged review operations at %s without automatic retries',async stage=>{const api=mock();const page=render('addRemote');if(stage==='prepare')api.prepare.mockRejectedValueOnce(new ApiError('Failed'));await submit(page);if(stage==='execute'){api.execute.mockRejectedValueOnce(new ApiError('Failed'));await page.get('.branch-confirm').trigger('click');await flushPromises();}expect(page.get('[role=alert]').text()).toBe('Failed');expect(page.emitted('changed')).toBeUndefined();});
 it.each(['prepare','execute'] as const)('rejects an incomplete direct %s response',async stage=>{const api=mock();api[stage].mockResolvedValueOnce(ok(null) as never);const page=render('checkout');await flushPromises();expect(page.findComponent(Dialog).exists()).toBe(true);expect(page.find('[role=alert]').exists()).toBe(true);expect(page.emitted('changed')).toBeUndefined();});

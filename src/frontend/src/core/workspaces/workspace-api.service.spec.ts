@@ -16,7 +16,7 @@ it('sends pagination and a JSON creation request through the localized client', 
   expect(await api.createWorkspace({ name: 'Team' }, source.signal)).toEqual(response);
   expect(fetchMock).toHaveBeenLastCalledWith('/api/Workspace/CreateWorkspace', expect.objectContaining({
     method: 'POST', body: '{"name":"Team"}',
-    headers: { 'Accept-Language': 'en', 'Content-Type': 'application/json' },
+    headers: { 'Accept-Language': 'en', 'Content-Type': 'application/json', 'X-GitCosmos-Execution-ID': expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i) },
   }));
 });
 
@@ -30,11 +30,11 @@ it('sends localized PUT and DELETE requests with their payload, query and cancel
   await api.updateWorkspace({ id: 4, name: 'New Team' }, controller.signal);
   expect(fetchMock).toHaveBeenLastCalledWith('/api/Workspace/UpdateWorkspace', expect.objectContaining({
     method: 'PUT', body: '{"id":4,"name":"New Team"}',
-    headers: { 'Accept-Language': 'es', 'Content-Type': 'application/json' },
+    headers: { 'Accept-Language': 'es', 'Content-Type': 'application/json', 'X-GitCosmos-Execution-ID': expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i) },
   }));
   await api.deleteWorkspace(4, controller.signal);
   expect(fetchMock).toHaveBeenLastCalledWith('/api/Workspace/DeleteWorkspace?id=4', expect.objectContaining({
-    method: 'DELETE', headers: { 'Accept-Language': 'es' },
+    method: 'DELETE', headers: { 'Accept-Language': 'es', 'X-GitCosmos-Execution-ID': expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i) },
   }));
   const signal = fetchMock.mock.calls[1]![1].signal as AbortSignal;
   controller.abort();

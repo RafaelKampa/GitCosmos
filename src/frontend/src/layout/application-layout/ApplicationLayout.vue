@@ -1,5 +1,8 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, watch } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
+import CosmicProgressSpinner from '../../shared/components/cosmic-loading/CosmicProgressSpinner.vue';
+import { useLoadingStore } from '../../core/loading/loading.store';
+import { useLoadingScope } from '../../shared/composables/use-loading-scope';
 import { RouterLink, RouterView, useRoute } from 'vue-router';
 import AuthenticationRecovery from '../../features/profiles/authentication-recovery/AuthenticationRecovery.vue';
 import AppHeader from '../app-header/AppHeader.vue';
@@ -24,6 +27,9 @@ const context = computed(() => {
 });
 watch([() => route.fullPath, () => i18n.language], () => { void explorer.refresh(); }, { immediate: true });
 const actions = useRepositoryActions();
+const loadingState = useLoadingStore(); const initialized = ref(false);
+watch(() => explorer.loading, value => { if (!value) initialized.value = true; });
+useLoadingScope(() => !initialized.value && explorer.loading, { label: 'loadingStartup', blocking: true });
 onUnmounted(() => { actions.cancel(); explorer.cancel(); });
 onMounted(explorer.startAutoRefresh);
 </script>
@@ -47,6 +53,7 @@ onMounted(explorer.startAutoRefresh);
     <AuthenticationRecovery />
     <footer class="app-status-bar">
 <span :class="{ offline: explorer.error }">
+<CosmicProgressSpinner v-if="loadingState.operations.some(item => !item.uncertain)" variant="ring" size="xs" />
 <span class="connection-dot" aria-hidden="true">
 </span>{{ i18n.t(explorer.loading ? 'statusChecking' : explorer.error ? 'offline' : 'ready') }}</span>
 <span>{{ explorer.index.repositories.length }} {{ i18n.t('repositoriesMetric') }} · {{ i18n.t('localMode') }}</span>

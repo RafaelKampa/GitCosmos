@@ -13,6 +13,26 @@ import { useExplorerStore } from '../../../core/catalog/explorer.store';
 import { useExplorerPreferences } from '../../../core/preferences/explorer-preferences.store';
 import { useLanguageStore, type TranslationKey } from '../../../core/i18n/language.store';
 import { ApiError } from '../../../core/api/api-error';
+import { cosmicActionIconUrl } from '../../../shared/components/cosmic-loading/cosmic-action-icons';
+
+it.each(['resourceTagPush', 'resourceTagDelete'] as const)('preserves the semantic icon and spinner through a failed %s action', async key => {
+  const api = mock(); const page = render(); await flushPromises(); await choose(key);
+  const destructive = key === 'resourceTagDelete'; const icon = destructive ? 'delete' : 'push';
+  const expected = cosmicActionIconUrl(icon, destructive ? 'color' : 'white');
+  const action = page.get('.resource-submit');
+  expect(action.classes().includes('danger-action')).toBe(destructive);
+  expect(action.get('img').attributes('src')).toBe(expected);
+  let reject!: (error: Error) => void;
+  api.prepare.mockReturnValueOnce(new Promise((_, fail) => { reject = fail; }));
+  await page.get('form').trigger('submit');
+  expect(action.find('img').exists()).toBe(false);
+  expect(action.findAll('.cosmic-spinner-ring')).toHaveLength(1);
+  expect(action.find('.cosmic-spinner--on-primary').exists()).toBe(!destructive);
+  reject(new ApiError('Try again')); await flushPromises();
+  expect(action.get('img').attributes('src')).toBe(expected);
+  expect(action.find('.cosmic-spinner').exists()).toBe(false);
+  expect(page.emitted('close')).toBeUndefined();
+});
 const sha = 'a'.repeat(40), path = 'C:/parent/libs/module'; const ok = <T,>(result: T | null) => ({ success: true, result, errors: [], messages: [] });
 const resources = { currentBranch: 'main', operationState: '', remotes: ['origin'], branches: [] }; const context = { sha, head: sha, currentBranch: 'main', isAncestor: true, parents: [], stashReference: null };
 const plan = { token: 'token', operation: 'tagDetails' as const, name: 'v1', newName: '', sha, target: path, details: 'Tag annotation' };
@@ -120,4 +140,26 @@ it('does not navigate or refresh after registration finishes following unmount',
   const view = render('submodules'); await flushPromises(); await choose('resourceOpen'); view.unmount(); page = undefined;
   resolve(ok({ items: [] }) as never); await flushPromises();
   expect(useExplorerStore().refresh).not.toHaveBeenCalled(); expect(view.emitted('close')).toBeUndefined();
+});
+
+it.each([false, true])('does not close or publish a late clipboard result after unmount (failure=%s)', async failure => {
+  mock(); let resolve!: () => void; let reject!: (cause: Error) => void;
+  const clipboard = vi.mocked(navigator.clipboard.writeText); clipboard.mockReturnValueOnce(new Promise<void>((done, fail) => { resolve = done; reject = fail; }));
+  const view = render('submodules'); await flushPromises(); await choose('resourceCopyFullPath');
+  expect(clipboard).toHaveBeenCalledWith(path); expect(view.get('[role="status"]').text()).toContain(useLanguageStore().t('loadingOperation'));
+  view.unmount(); page = undefined; if (failure) reject(new Error('late private clipboard error')); else resolve(); await flushPromises();
+  expect(clipboard).toHaveBeenCalledOnce(); expect(view.emitted('close')).toBeUndefined();
+});
+
+it('does not copy an empty resource name after its selection becomes unavailable', async () => {
+  mock(); const view = render('submodules'); await flushPromises(); await view.setProps({ item: { name: '', sha } });
+  await choose('resourceCopyPath'); expect(navigator.clipboard.writeText).not.toHaveBeenCalled();
+  expect(view.get('[role="alert"]').text()).toContain(useLanguageStore().t('branchCopyError')); expect(view.emitted('close')).toBeUndefined();
+});
+
+it('keeps local submodule actions available without remotes or a current branch', async () => {
+  const api = mock(); api.resources.mockResolvedValueOnce(ok({ ...resources, currentBranch: '', remotes: [] }));
+  const view = render('submodules'); await flushPromises(); await choose('groupAddSubmodule');
+  expect(view.getComponent(BranchActionDialog).props('branch')).toMatchObject({ name: 'repository', sha });
+  expect(api.execute).not.toHaveBeenCalled();
 });

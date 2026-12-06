@@ -5,6 +5,8 @@ import RepositoryOverview from './RepositoryOverview.vue';
 import { useExplorerPreferences } from '../../../core/preferences/explorer-preferences.store';
 import { useExplorerAppearance } from '../../../core/preferences/explorer-appearance.store';
 import type { CatalogRepository } from '../../../core/catalog/catalog.model';
+import { useLoadingStore } from '../../../core/loading/loading.store';
+import { useRepositoryActions } from '../../../core/repositories/repository-actions.store';
 let wrapper: VueWrapper | undefined;
 beforeEach(() => { localStorage.clear(); setActivePinia(createPinia()); }); afterEach(() => wrapper?.unmount());
 const repositories: CatalogRepository[] = [
@@ -13,6 +15,16 @@ const repositories: CatalogRepository[] = [
   { id: 3, name: 'Gone', localPath: 'C:/Gone', workspaceIds: [], state: 'unavailable', error: 'Pasta movida', status: null },
 ];
 function render() { wrapper = mount(RepositoryOverview, { props: { repositories, scopeKey: 'all', loading: false }, global: { stubs: { RouterLink: { props: ['to'], template: '<a :href="to"><slot /></a>' } } } }); return wrapper; }
+it('keeps independent repository execution, completion and uncertain feedback in both list and card views', async () => {
+  const page = render(); const loading = useLoadingStore(); const actions = useRepositoryActions();
+  const first = loading.begin({ label: 'loadingOperation', repositoryId: 1 }); await page.vm.$nextTick();
+  expect(page.findAll('.repository-entry')[0]!.find('.cosmic-spinner-ring').exists()).toBe(true); expect(page.findAll('.repository-entry')[1]!.find('.cosmic-spinner-ring').exists()).toBe(false);
+  const second = loading.begin({ label: 'loadingOperation', repositoryId: 2 }); loading.finish(first); await page.vm.$nextTick();
+  expect(page.findAll('.repository-entry')[0]!.find('.cosmic-spinner-ring').exists()).toBe(false); expect(page.findAll('.repository-entry')[1]!.find('.cosmic-spinner-ring').exists()).toBe(true);
+  loading.uncertain(second); actions.busy[3] = true; useExplorerPreferences().view = 'cards'; await page.vm.$nextTick();
+  expect(page.findAll('.repository-entry')[1]!.text()).toContain('Estado não confirmado'); expect(page.findAll('.repository-entry')[1]!.find('.cosmic-spinner-ring').exists()).toBe(false); expect(page.findAll('.repository-entry')[2]!.find('.cosmic-spinner-ring').exists()).toBe(true);
+  loading.finish(second); actions.busy[3] = false; await page.vm.$nextTick(); expect(page.findAll('.cosmic-spinner-ring')).toHaveLength(0);
+});
 it('opens repository controls with the correct workspace scope and uses the saved alias and color', async () => {
   const page = render(); const appearance = useExplorerAppearance(); appearance.names['repository:1'] = 'Custom name'; appearance.setColor('repository:1', 'green'); await page.vm.$nextTick();
   const repository = page.get('.repository-open-link[href="/repositories/1"]');
@@ -58,7 +70,10 @@ it('combines search, status, favorites and sorting across list/cards without los
 });
 it('renders unknown, detached, conflicting, tracking and loading states honestly', async () => {
   const page = render();
-  await page.setProps({ loading: true }); expect(page.get('.metric-tile dd').text()).toBe('—');
+  const previousMetrics = page.findAll('.metric-tile dd').map(item => item.text());
+  await page.setProps({ loading: true }); expect(page.findAll('.metric-tile dd').map(item => item.text())).toEqual(previousMetrics);
+  expect(page.findAll('.repository-entry')).toHaveLength(repositories.length);
+  await page.setProps({ repositories: [] }); expect(page.get('.metric-tile dd').text()).toBe('—');
   expect(page.get('[role="status"]').text()).toContain('Consultando');
   await page.setProps({ loading: false, repositories: [ { ...repositories[0]!, state: 'conflicted', status: { ...repositories[0]!.status!, isDetached: true, behind: 3 } }, { ...repositories[1]!, state: 'unknown' } ] });
   expect(page.text()).toContain('HEAD destacado'); expect(page.text()).toContain('Não consultado');

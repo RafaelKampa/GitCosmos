@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import CosmicActionIndicator from '../../shared/components/cosmic-loading/CosmicActionIndicator.vue';
+import CosmicLoadingStatus from '../../shared/components/cosmic-loading/CosmicLoadingStatus.vue';
+import { useLoadingScope } from '../../shared/composables/use-loading-scope';
 import { computed, onUnmounted, ref, watch } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import Dialog from '../../shared/components/cosmic-dialog/CosmicDialog.vue';
@@ -40,9 +43,11 @@ async function confirm() {
   finally { if (!controller.signal.aborted) busy.value = false; }
 }
 onUnmounted(() => controller.abort());
+useLoadingScope(() => busy.value, { label: 'loadingOperation', repositoryId: () => props.repositoryId });
 </script>
 <template>
   <ContextPopup v-if="!mode" :x="x" :y="y" :label="name" @close="close">
+<CosmicLoadingStatus :active="busy" compact />
     <button role="menuitem" :disabled="!workspaceId" @click="mode = 'remove'">{{ i18n.t('repositoryUnlink') }}</button><button role="menuitem" :disabled="!workspaceId" @click="mode = 'all'">{{ i18n.t('repositoryUnlinkAll') }}</button><button role="menuitem" :disabled="!workspaceId || explorer.index.repositories.filter(item => item.workspaceIds.includes(workspaceId)).length < 2" @click="mode = 'others'">{{ i18n.t('repositoryUnlinkOthers') }}</button><hr />
     <button role="menuitem" @click="mode = 'console'">{{ i18n.t('repositoryOpenConsole') }}</button><button role="menuitem" @click="reveal">{{ i18n.t('repositoryReveal') }}</button><button role="menuitem" @click="mode = 'rename'">{{ i18n.t('repositoryRename') }}</button><hr /><button role="menuitem" :disabled="!destinations.length" @click="mode = 'move'; target = destinations[0]!.id">{{ i18n.t('repositoryMove') }}</button><hr /><ExplorerColorPicker :item-key="'repository:' + repositoryId" />
   </ContextPopup>
@@ -52,7 +57,7 @@ onUnmounted(() => controller.abort());
       <label v-if="mode === 'rename'">{{ i18n.t('repositoryDisplayName') }}<input v-model="name" class="repository-alias-input" required maxlength="100" :disabled="busy" /></label>
       <label v-else-if="mode === 'move'">{{ i18n.t('workspaces') }}<select v-model="target" class="repository-workspace-target" required :disabled="busy"><option v-for="workspace in destinations" :key="workspace.id" :value="workspace.id">{{ workspace.name }}</option></select></label>
       <template v-else-if="mode !== 'reveal'"><p>{{ i18n.t('repositoryUnlinkConfirm') }}</p><ul><li v-for="item in removed" :key="item.id">{{ appearance.name(item.id, item.name) }}</li></ul><p>{{ i18n.t('repositoryUnlinkHint') }}</p></template>
-      <div class="workspace-dialog-actions"><button type="button" :disabled="busy" @click="close">{{ i18n.t('editCancel') }}</button><button v-if="mode !== 'reveal'" type="submit" class="repository-action-confirm" :disabled="busy">{{ i18n.t(mode === 'rename' ? 'saveWorkspace' : 'branchConfirm') }}</button></div>
+      <div class="workspace-dialog-actions"><button type="button" :disabled="busy" @click="close">{{ i18n.t('editCancel') }}</button><button v-if="mode !== 'reveal'" type="submit" class="repository-action-confirm" :class="{ 'danger-action': ['remove', 'all', 'others'].includes(mode) }" :disabled="busy" :aria-busy="busy"><CosmicActionIndicator :loading="busy" :icon="mode === 'rename' ? 'rename' : mode === 'move' ? 'move' : 'delete'" :on-primary="mode === 'rename' || mode === 'move'" />{{ i18n.t(mode === 'rename' ? 'saveWorkspace' : 'branchConfirm') }}</button></div>
     </form>
   </Dialog>
 </template>

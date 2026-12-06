@@ -1,4 +1,8 @@
 <script setup lang="ts">
+import CosmicActionIndicator from '../../../shared/components/cosmic-loading/CosmicActionIndicator.vue';
+import CosmicLoadingStatus from '../../../shared/components/cosmic-loading/CosmicLoadingStatus.vue';
+import { useLoadingScope } from '../../../shared/composables/use-loading-scope';
+import CosmicProgressSpinner from '../../../shared/components/cosmic-loading/CosmicProgressSpinner.vue';
 import { computed, onUnmounted, ref, watch } from 'vue';
 import Dialog from '../../../shared/components/cosmic-dialog/CosmicDialog.vue';
 import CosmicDialogCommand from '../../../shared/components/cosmic-dialog/CosmicDialogCommand.vue';
@@ -55,20 +59,22 @@ watch([() => props.repositoryId, () => props.workspaceId], () => { controller?.a
 watch(() => i18n.language, () => { if (!saving.value) void load(); });
 void load();
 onUnmounted(() => { controller?.abort(); emit('busy', false); });
+useLoadingScope(() => loading.value || saving.value, { label: 'loadingOperation', repositoryId: () => props.repositoryId });
 </script>
 <template>
   <Dialog :breadcrumb="'GitCosmos / ' + i18n.t('repositoryActions')" icon="stashes" :size="640" visible modal :header="i18n.t(snapshot ? 'snapshotSave' : 'stashSaveTitle')" :closable="!saving" :close-on-escape="!saving" :dismissable-mask="false" class="workspace-action-dialog stash-save-dialog" @update:visible="close">
+<CosmicLoadingStatus :active="saving" />
     <form class="stash-save-form" :aria-busy="loading || saving" @submit.prevent="save">
       <p>{{ i18n.t(snapshot ? 'snapshotDescription' : 'localStashWarning') }}</p>
       <div v-if="!snapshot" class="stash-selection-toolbar"><span>{{ selected.length }} / {{ files.length }}</span><button class="stash-select-all" type="button" :disabled="loading || saving || uncertain" @click="selected = files.map(file => file.path)">{{ i18n.t('linesAll') }}</button><button class="stash-clear" type="button" :disabled="loading || saving || uncertain" @click="selected = []">{{ i18n.t('linesClear') }}</button><button class="stash-refresh" type="button" :disabled="loading || saving" @click="load">{{ i18n.t('dashboardRefresh') }}</button></div>
-      <p v-if="loading" role="status">{{ i18n.t('changesLoading') }}</p>
+      <p v-if="loading" role="status" class="cosmic-loading-section"><CosmicProgressSpinner variant="planet" size="lg" /> {{ i18n.t('changesLoading') }}</p>
       <ul v-if="!snapshot" class="stash-candidate-files"><li v-for="file in files" :key="file.path"><label><input v-model="selected" type="checkbox" :value="file.path" :aria-label="file.path" :disabled="loading || saving || uncertain" /><FileStatusBadge :status="file.indexStatus !== '.' ? file.indexStatus : file.workTreeStatus" /><MaterialIcon name="description" /><span class="stash-file-path" :title="file.path">{{ file.path }}</span></label></li></ul>
       <p v-if="statusKnown && !files.length">{{ i18n.t('changesClean') }}</p><p v-if="statusKnown && !hasCommits">{{ i18n.t('stashNeedsCommit') }}</p><p v-if="conflicted || files.some(file => file.isConflicted || file.isSubmodule)">{{ i18n.t(snapshot ? 'snapshotUnsupported' : 'stashConflicts') }}</p><p v-if="paths.length > 500">{{ i18n.t('stashSelectionLimit') }}</p>
       <label class="stash-message-label">{{ i18n.t('stashMessage') }}<input v-model="message" class="stash-message" maxlength="200" :placeholder="i18n.t('stashMessage')" :disabled="saving || uncertain" autocomplete="off" /></label><p v-if="!validMessage" role="alert">{{ i18n.t('stashMessageInvalid') }}</p>
       <template v-if="snapshot"><label class="snapshot-include-label"><input v-model="includeUntracked" class="snapshot-include" type="checkbox" :disabled="loading || saving || uncertain" />{{ i18n.t('snapshotIncludeNew') }}</label><small>{{ i18n.t('snapshotIncludeHint') }}</small><button v-if="error || uncertain" class="snapshot-reload" type="button" :disabled="saving" @click="load">{{ i18n.t('dashboardRefresh') }}</button></template>
       <p v-if="error" role="alert">{{ error }}</p><p v-if="uncertain" role="alert">{{ i18n.t('linesUncertain') }}</p>
       <CosmicDialogCommand v-if="!snapshot && paths.length" :command="gitCommand(['--literal-pathspecs', 'stash', 'push', '--include-untracked', ...(message.trim() ? ['--message', message.trim()] : []), '--', ...paths])" />
-      <footer><button type="submit" class="stash-save" :disabled="!canSave">{{ i18n.t(snapshot ? 'snapshotSave' : 'stashSaveTitle') }}</button><button type="button" class="stash-cancel" :disabled="saving" @click="close">{{ i18n.t('editCancel') }}</button></footer>
+      <footer><button type="submit" class="stash-save" :disabled="!canSave" :aria-busy="saving"><CosmicActionIndicator :loading="saving" icon="stashes" on-primary />{{ i18n.t(snapshot ? 'snapshotSave' : 'stashSaveTitle') }}</button><button type="button" class="stash-cancel" :disabled="saving" @click="close">{{ i18n.t('editCancel') }}</button></footer>
     </form>
   </Dialog>
 </template>

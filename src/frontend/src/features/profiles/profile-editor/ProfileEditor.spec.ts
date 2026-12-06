@@ -28,7 +28,7 @@ it.each(['pt-BR', 'es', 'en'] as const)('submits a profile using the current %s 
   await flushPromises();
   expect(fetchMock).toHaveBeenCalledTimes(1);
   expect(fetchMock).toHaveBeenCalledWith('/api/GitProfile/Save', expect.objectContaining({
-    method: 'POST', headers: { 'Accept-Language': language, 'Content-Type': 'application/json' },
+    method: 'POST', headers: { 'Accept-Language': language, 'Content-Type': 'application/json', 'X-GitCosmos-Execution-ID': expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i) },
     body: JSON.stringify(profile), signal: expect.any(AbortSignal),
   }));
   expect(view.emitted('saved')).toEqual([[profile]]);

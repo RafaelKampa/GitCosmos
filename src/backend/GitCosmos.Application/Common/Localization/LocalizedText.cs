@@ -8,6 +8,7 @@ public static class LocalizedText
     {
         ["pt-BR"] = new()
         {
+            ["execution.duplicate"] = "Esta execução já foi recebida. Consulte seu estado antes de tentar novamente.",
             ["git.dns"] = "Não foi possível localizar o servidor Git. Verifique o DNS e a conexão com a internet e tente novamente manualmente.",
             ["profile.invalid"] = "Informe um perfil, identidade e método de autenticação válidos. Para SSH, selecione uma chave privada existente; credenciais não são armazenadas no banco.",
             ["profile.not_found"] = "O perfil ou contexto selecionado não está disponível. Atualize a lista.",
@@ -136,6 +137,7 @@ public static class LocalizedText
         },
         ["es"] = new()
         {
+            ["execution.duplicate"] = "Esta ejecución ya fue recibida. Consulte su estado antes de volver a intentarlo.",
             ["git.dns"] = "No se pudo encontrar el servidor Git. Revise el DNS y la conexión a internet antes de volver a intentarlo manualmente.",
             ["profile.invalid"] = "Indique un perfil, identidad y método de autenticación válidos. Para SSH seleccione una clave privada existente; no se guardan credenciales en la base de datos.",
             ["profile.not_found"] = "El perfil o contexto seleccionado no está disponible. Actualice la lista.",
@@ -264,6 +266,7 @@ public static class LocalizedText
         },
         ["en"] = new()
         {
+            ["execution.duplicate"] = "This execution has already been received. Check its status before trying again.",
             ["git.dns"] = "Could not resolve the Git server. Check DNS and your internet connection before retrying manually.",
             ["profile.invalid"] = "Provide a valid profile, identity and authentication method. For SSH select an existing private key; credentials are not stored in the database.",
             ["profile.not_found"] = "The selected profile or context is unavailable. Refresh the list.",

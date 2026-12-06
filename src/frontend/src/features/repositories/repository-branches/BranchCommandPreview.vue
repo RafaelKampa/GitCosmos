@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useLoadingScope } from '../../../shared/composables/use-loading-scope';
+import CosmicProgressSpinner from '../../../shared/components/cosmic-loading/CosmicProgressSpinner.vue';
 import { onUnmounted, ref, watch } from 'vue';
 import CosmicDialogCommand from '../../../shared/components/cosmic-dialog/CosmicDialogCommand.vue';
 import { RepositoryBranchApiService } from '../../../core/repositories/repository-branch-api.service';
@@ -19,5 +21,6 @@ async function load() {
 function toggle(value: boolean) { if (open.value === value) return; open.value = value; void load(); }
 watch(() => [JSON.stringify(props.request), props.disabled, i18n.language], load);
 onUnmounted(() => controller?.abort());
+useLoadingScope(() => loading.value, { label: 'loadingOperation' });
 </script>
-<template><CosmicDialogCommand :command="command" available :expanded="open" :busy="disabled" @toggle="toggle"><p v-if="loading" role="status">{{ i18n.t('cosmicPlanLoading') }}</p><p v-else-if="error" role="alert">{{ error }}</p><p v-else-if="open && !command">{{ i18n.t('cosmicPlanEmpty') }}</p></CosmicDialogCommand></template>
+<template><CosmicDialogCommand :command="command" available :expanded="open" :busy="disabled" @toggle="toggle"><p v-if="loading" role="status" class="cosmic-loading-section"><CosmicProgressSpinner variant="planet" size="md" /> {{ i18n.t('cosmicPlanLoading') }}</p><p v-else-if="error" role="alert">{{ error }}</p><p v-else-if="open && !command">{{ i18n.t('cosmicPlanEmpty') }}</p></CosmicDialogCommand></template>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useLoadingScope } from '../../../shared/composables/use-loading-scope';
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { RouterLink } from 'vue-router';
 import { WorkspaceDashboardApiService } from '../../../core/workspaces/workspace-dashboard-api.service';
@@ -30,7 +31,8 @@ async function load(preserveDashboard = false) {
   request?.abort();
   const current = new AbortController();
   request = current;
-  loading.value = true; if (!preserveDashboard) dashboard.value = null; error.value = '';
+  if (dashboard.value?.workspaceId !== props.workspaceId) dashboard.value = null;
+  loading.value = true; error.value = '';
   try {
     const response = await api.getDashboard(props.workspaceId, current.signal);
     if (!current.signal.aborted) {
@@ -51,6 +53,7 @@ watch(() => explorer.index, snapshot => {
 });
 watch([() => props.workspaceId, () => i18n.language], () => load());
 onUnmounted(() => request?.abort());
+useLoadingScope(() => loading.value, { blocking: true, label: 'dashboardLoading' });
 </script>
 <template>
   <section class="workspace-dashboard" :aria-busy="loading">
@@ -68,7 +71,7 @@ onUnmounted(() => request?.abort());
     <p v-if="error" role="alert">{{ error }}</p>
 <RepositoryOverview v-if="!error" :repositories="repositories" :workspace-id="workspaceId" :scope-key="'workspace:' + workspaceId" :loading="loading" />
     <p v-if="dashboard && !loading && !error && repositories.length === 0" class="muted">{{ i18n.t('dashboardEmpty') }}</p>
-    <WorkspaceRepositoriesDialog v-if="managing && dashboard" :workspace="{ id: workspaceId, name: dashboard.name }" @close="managing = false" @changed="load(); emit('catalogChanged')" />
+    <WorkspaceRepositoriesDialog v-if="managing && dashboard && !loading && !error" :workspace="{ id: workspaceId, name: dashboard.name }" @close="managing = false" @changed="load(); emit('catalogChanged')" />
     <GitContextSettingsDialog v-if="settingsOpen && dashboard" :visible="settingsOpen" kind="workspace" :workspace-id="workspaceId" :context-name="dashboard.name" @close="settingsOpen = false" />
   </section>
 </template>

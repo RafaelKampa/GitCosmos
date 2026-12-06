@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import CosmicProgressSpinner from '../../../shared/components/cosmic-loading/CosmicProgressSpinner.vue';
+import CosmicLoadingStatus from '../../../shared/components/cosmic-loading/CosmicLoadingStatus.vue';
+import { useLoadingScope } from '../../../shared/composables/use-loading-scope';
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue';
 import Dialog from '../../../shared/components/cosmic-dialog/CosmicDialog.vue';
 import MaterialIcon from '../../../shared/components/material-icon/MaterialIcon.vue';
@@ -77,8 +80,10 @@ function selectCommit(sha: string) { preferences.historyNavigation[props.reposit
 watch(opened, value => { if (!value) window.removeEventListener('pointerdown', outside); });
 watch([() => props.sha, () => props.path, () => i18n.language], () => { controller?.abort(); busy.value = false; opened.value = false; dialog.value = ''; error.value = ''; notice.value = ''; });
 onUnmounted(() => { controller?.abort(); window.removeEventListener('pointerdown', outside); });
+useLoadingScope(() => busy.value, { label: 'loadingOperation', repositoryId: () => props.repositoryId });
 </script>
 <template>
+<CosmicLoadingStatus :active="busy && !dialog" compact />
   <span ref="root" class="commit-file-menu">
     <button ref="trigger" class="file-options" type="button" :aria-label="i18n.t('commitFileOptions') + ': ' + path" aria-haspopup="menu" :aria-expanded="opened" :disabled="busy" @click.stop="toggle"><MaterialIcon name="more_horiz" /></button>
     <Teleport to="body"><div v-if="opened" ref="popup" class="commit-file-popup" role="menu" :style="position" @keydown="keyboard">
@@ -96,6 +101,7 @@ onUnmounted(() => { controller?.abort(); window.removeEventListener('pointerdown
     <span v-if="error" role="alert" class="file-action-feedback">{{ error }}</span><span v-if="notice" role="status" class="file-action-feedback">{{ notice }}</span>
   </span>
   <Dialog :breadcrumb="'GitCosmos / ' + i18n.t('repositoryActions')" :icon="dialog === 'restore' ? 'warning' : 'commit'" :size="840" v-if="dialog" visible modal :header="i18n.t(dialog === 'restore' ? 'commitReset' : dialog === 'blame' ? 'commitBlame' : 'commitFileHistory')" :closable="!busy" :close-on-escape="!busy" class="workspace-action-dialog commit-file-dialog" @update:visible="dialog = ''">
+<CosmicLoadingStatus :active="busy" />
     <p><code>{{ path }}</code></p>
     <template v-if="dialog === 'restore' && plan"><p>{{ i18n.t('commitRestoreWarning') }}</p><p>{{ i18n.t(before ? 'commitStateBefore' : 'commitStateAt') }}: <code>{{ plan.sourceSha || '∅' }}</code></p><p v-if="!plan.exists">{{ i18n.t('commitWillRemove') }}</p><button class="confirm-file-restore" :disabled="busy" @click="restore">{{ i18n.t('branchConfirm') }}</button></template>
     <template v-else-if="dialog === 'history'"><p v-if="commits.length > 100">{{ i18n.t('commitHistoryLimit') }}</p><ul class="file-history"><li v-for="commit in commits.slice(0, 100)" :key="commit.sha"><button @click="selectCommit(commit.sha)"><code>{{ commit.sha.slice(0, 8) }}</code> {{ commit.subject }} · {{ commit.author }}</button></li></ul></template>

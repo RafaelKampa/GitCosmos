@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import CosmicLoadingStatus from '../../../shared/components/cosmic-loading/CosmicLoadingStatus.vue';
+import { useLoadingScope } from '../../../shared/composables/use-loading-scope';
 import { onUnmounted, ref } from 'vue';
 import Dialog from '../../../shared/components/cosmic-dialog/CosmicDialog.vue';
-import Button from 'primevue/button';
+import Button from '../../../shared/components/cosmic-loading/CosmicButton.vue';
 import FolderPathField from '../../../shared/components/folder-path-field/FolderPathField.vue';
 import RepositoryInitializeForm from '../../repositories/repository-initialize-form/RepositoryInitializeForm.vue';
 import RepositoryCloneForm from '../../workspaces/repository-clone-form/RepositoryCloneForm.vue';
@@ -23,9 +25,11 @@ async function add() {
 }
 function close() { if (!busy.value && !selecting.value) emit('close'); }
 onUnmounted(() => request?.abort());
+useLoadingScope(() => busy.value || selecting.value, { label: 'loadingOperation' });
 </script>
 <template>
 <Dialog :breadcrumb="'GitCosmos / ' + i18n.t('repositoryActions')" :icon="mode === 'clone' ? 'pull' : 'branch'" :size="640" :visible="true" modal :closable="!busy && !selecting" :close-on-escape="!busy && !selecting" :dismissable-mask="false" :header="i18n.t('addRepository')" class="workspace-action-dialog" @update:visible="close">
+<CosmicLoadingStatus :active="busy && mode === 'local'" />
   <div class="view-toggle add-mode">
 <button type="button" :disabled="busy || selecting" :aria-pressed="mode === 'local'" @click="mode = 'local'">{{ i18n.t('addLocalRepository') }}</button>
 <button type="button" :disabled="busy || selecting" :aria-pressed="mode === 'clone'" @click="mode = 'clone'">{{ i18n.t('cloneRepository') }}</button>
@@ -43,8 +47,8 @@ onUnmounted(() => request?.abort());
 <code>{{ item.localPath }}</code> — {{ item.message }}</li>
 </ul>
 <div class="workspace-dialog-actions">
-<Button :label="i18n.t('closeRepositories')" severity="secondary" :disabled="busy || selecting" @click="close" />
-<Button v-if="mode === 'local'" type="submit" form="catalog-add-form" :label="i18n.t('addRepository')" :disabled="busy || selecting" />
+<Button cosmic-icon="close" :label="i18n.t('closeRepositories')" severity="secondary" :disabled="busy || selecting" @click="close" />
+<Button cosmic-icon="add" :loading="busy" v-if="mode === 'local'" type="submit" form="catalog-add-form" :label="i18n.t('addRepository')" :disabled="busy || selecting" />
 </div>
 </Dialog>
 </template>

@@ -26,6 +26,7 @@ public static class ApiHost
         app.UseMiddleware<RequestLoggingMiddleware>();
         app.UseMiddleware<ExceptionHandlingMiddleware>();
         app.UseMiddleware<LocalOriginMiddleware>();
+        app.UseMiddleware<ExecutionTrackingMiddleware>();
         app.UseDefaultFiles();
         app.UseStaticFiles();
         app.MapOpenApi();

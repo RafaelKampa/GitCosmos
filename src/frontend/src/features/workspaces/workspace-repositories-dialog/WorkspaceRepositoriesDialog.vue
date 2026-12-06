@@ -1,10 +1,13 @@
 <script setup lang="ts">
+import CosmicLoadingStatus from '../../../shared/components/cosmic-loading/CosmicLoadingStatus.vue';
+import { useLoadingScope } from '../../../shared/composables/use-loading-scope';
+import CosmicProgressSpinner from '../../../shared/components/cosmic-loading/CosmicProgressSpinner.vue';
 import { onMounted, onUnmounted, ref, watch } from 'vue';
 import Dialog from '../../../shared/components/cosmic-dialog/CosmicDialog.vue';
 import FolderPathField from '../../../shared/components/folder-path-field/FolderPathField.vue';
 import RepositoryInitializeForm from '../../repositories/repository-initialize-form/RepositoryInitializeForm.vue';
 import RepositoryCloneForm from '../repository-clone-form/RepositoryCloneForm.vue';
-import Button from 'primevue/button';
+import Button from '../../../shared/components/cosmic-loading/CosmicButton.vue';
 import { useLanguageStore } from '../../../core/i18n/language.store';
 import { WorkspaceRepositoryApiService } from '../../../core/workspaces/workspace-repository-api.service';
 import type { WorkspaceResponse } from '../../../core/workspaces/models/responses/workspace-response.model';
@@ -101,11 +104,13 @@ function cancelRemoval() { if (!saving.value) pendingRemoval.value = null; }
 onMounted(load);
 watch(() => i18n.language, () => { message.value = ''; importResult.value = null; void load(); });
 onUnmounted(() => { listRequest?.abort(); saveRequest?.abort(); });
+useLoadingScope(() => loading.value || saving.value || selecting.value, { label: 'loadingOperation' });
 </script>
 
 <template>
   <Dialog :breadcrumb="'GitCosmos / ' + i18n.t('workspaces')" icon="orbit-planet" :size="840" :visible="true" modal :closable="!saving && !selecting && !cloneBusy" :close-on-escape="!saving && !selecting && !cloneBusy" :dismissable-mask="false"
     :header="i18n.t('workspaceRepositories') + ' — ' + workspace.name" class="workspace-action-dialog" @update:visible="close">
+<CosmicLoadingStatus :active="saving" />
     <section class="repository-manager" :aria-busy="loading || saving || selecting || cloneBusy">
       <div class="repository-add-options" role="group" :aria-label="i18n.t('repositoryAddOptions')">
         <button type="button" :aria-pressed="mode === 'local'" :disabled="saving || selecting || cloneBusy || pendingRemoval !== null" @click="setMode('local')">{{ i18n.t('addLocalRepository') }}</button>
@@ -115,7 +120,7 @@ onUnmounted(() => { listRequest?.abort(); saveRequest?.abort(); });
       <form v-if="mode === 'local'" class="repository-path-form" @submit.prevent="add">
         <FolderPathField id="repository-path" v-model="path" :label="i18n.t('repositoryPath')" :help="i18n.t('importHelp')"
           :disabled="loading || saving || pendingRemoval !== null" @busy="selecting = $event" @error="error = $event" />
-        <Button type="submit" :label="i18n.t('addRepository')" :disabled="loading || saving || selecting || pendingRemoval !== null" />
+        <Button cosmic-icon="add" :loading="saving && pendingRemoval === null" type="submit" :label="i18n.t('addRepository')" :disabled="loading || saving || selecting || pendingRemoval !== null" />
       </form>
       <RepositoryInitializeForm v-else-if="mode === 'init'" :workspace-id="workspace.id" :disabled="loading || saving || pendingRemoval !== null" @busy="cloneBusy = $event" @changed="cloned" />
       <RepositoryCloneForm v-else :workspace-id="workspace.id" :disabled="loading || saving || pendingRemoval !== null" @busy="cloneBusy = $event" @changed="cloned" />
@@ -132,9 +137,9 @@ onUnmounted(() => { listRequest?.abort(); saveRequest?.abort(); });
       </section>
       <div v-if="error">
         <p role="alert">{{ error }}</p>
-        <Button class="repository-retry" :label="i18n.t('repositoryRefresh')" :disabled="loading || saving || selecting || cloneBusy" @click="load" />
+        <Button cosmic-icon="fetch" class="repository-retry" :label="i18n.t('repositoryRefresh')" :disabled="loading || saving || selecting || cloneBusy" @click="load" />
       </div>
-      <p v-if="loading" role="status">{{ i18n.t('repositoriesLoading') }}</p>
+      <p v-if="loading" role="status" class="cosmic-loading-section"><CosmicProgressSpinner variant="planet" size="lg" /> {{ i18n.t('repositoriesLoading') }}</p>
       <template v-else-if="loaded">
         <p v-if="repositories.length === 0">{{ i18n.t('repositoriesEmpty') }}</p>
         <ul v-else class="repository-list">
@@ -150,13 +155,13 @@ onUnmounted(() => { listRequest?.abort(); saveRequest?.abort(); });
         <p class="repository-path"><strong>{{ pendingRemoval.name }}</strong> — {{ pendingRemoval.localPath }}</p>
         <p>{{ i18n.t('repositoryRemoveHint') }}</p>
         <div class="workspace-dialog-actions">
-          <Button type="button" :label="i18n.t('cancel')" severity="secondary" :disabled="saving" @click="cancelRemoval" />
+          <Button cosmic-icon="close" type="button" :label="i18n.t('cancel')" severity="secondary" :disabled="saving" @click="cancelRemoval" />
           <button type="button" class="workspace-danger-action" :disabled="saving"
             @click="remove(pendingRemoval.id)">{{ i18n.t('confirmRemoveRepository') }}</button>
         </div>
       </section>
       <div class="workspace-dialog-actions">
-        <Button type="button" :label="i18n.t('closeRepositories')" severity="secondary" :disabled="saving || selecting || cloneBusy" @click="close" />
+        <Button cosmic-icon="close" type="button" :label="i18n.t('closeRepositories')" severity="secondary" :disabled="saving || selecting || cloneBusy" @click="close" />
       </div>
     </section>
   </Dialog>

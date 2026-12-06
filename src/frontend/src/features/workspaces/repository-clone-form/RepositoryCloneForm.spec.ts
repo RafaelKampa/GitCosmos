@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import PrimeVue from 'primevue/config';
-import Button from 'primevue/button';
+import Button from '../../../shared/components/cosmic-loading/CosmicButton.vue';
 import FolderPathField from '../../../shared/components/folder-path-field/FolderPathField.vue';
 import RepositoryCloneForm from './RepositoryCloneForm.vue';
 import { RepositoryCloneApiService } from '../../../core/workspaces/repository-clone-api.service';
@@ -65,7 +65,7 @@ it('uses the current language for standalone preview and clone HTTP requests', a
   useLanguageStore().setLanguage('en');
   await page.get('.clone-confirm').trigger('click'); await flushPromises();
   expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/RepositoryCatalog/CloneRepository', expect.objectContaining({
-    headers: { 'Accept-Language': 'en', 'Content-Type': 'application/json' },
+    headers: { 'Accept-Language': 'en', 'Content-Type': 'application/json', 'X-GitCosmos-Execution-ID': expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i) },
     body: JSON.stringify({ workspaceId: 0, remoteUrl: plan.remoteUrl, parentPath: plan.parentPath, destinationPath: plan.destinationPath })
   }));
   expect(page.emitted('changed')).toHaveLength(1);
@@ -159,7 +159,8 @@ it('ignores a stale preview after inputs change and prevents duplicate preview r
   const api = vi.spyOn(RepositoryCloneApiService.prototype, 'preview').mockReturnValue(new Promise(ok => { resolve = ok; }));
   const page = render(); await fill(page); await page.get('form').trigger('submit'); await page.get('form').trigger('submit');
   expect(api).toHaveBeenCalledTimes(1);
-  expect(page.text()).toContain('Verificando destino');
+  expect(page.get('button[type="submit"]').text()).toBe(useLanguageStore().t('cloneReview'));
+  expect(page.get('button[type="submit"]').attributes('aria-label')).toBe(useLanguageStore().t('cloneReviewing'));
   page.getComponent(FolderPathField).vm.$emit('update:modelValue', 'C:\\other'); await flushPromises();
   expect(api.mock.calls[0]![1]!.aborted).toBe(true);
   resolve(preview); await flushPromises();

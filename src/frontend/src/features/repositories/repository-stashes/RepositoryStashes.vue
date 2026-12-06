@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useLoadingScope } from '../../../shared/composables/use-loading-scope';
+import CosmicProgressSpinner from '../../../shared/components/cosmic-loading/CosmicProgressSpinner.vue';
 import { computed, onUnmounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import GitIcon from '../../../shared/components/git-icon/GitIcon.vue';
@@ -35,10 +37,11 @@ function open(entry: GitStash) {
 }
 watch([() => props.repositoryId, () => props.workspaceId, () => i18n.language, () => preferences.stashVersions[props.repositoryId], () => preferences.repositoryVersions[props.repositoryId], () => preferences.resourceVersions[props.repositoryId]], () => load(), { immediate: true });
 onUnmounted(() => { request?.abort(); });
+useLoadingScope(() => loading.value, { label: 'loadingOperation', repositoryId: () => props.repositoryId });
 </script>
 <template>
   <section class="repository-stashes" :aria-label="i18n.t('repositoryStashes')" :aria-busy="loading">
-    <p v-if="loading" role="status">{{ i18n.t('stashLoading') }}</p><div v-if="error"><p role="alert">{{ error }}</p><button class="stash-retry" @click="load()">{{ i18n.t('diffRetry') }}</button></div>
+    <p v-if="loading" role="status" class="cosmic-loading-section"><CosmicProgressSpinner variant="planet" size="md" /> {{ i18n.t('stashLoading') }}</p><div v-if="error"><p role="alert">{{ error }}</p><button class="stash-retry" @click="load()">{{ i18n.t('diffRetry') }}</button></div>
     <ul v-if="list"><li v-for="entry in entries" :key="entry.reference"><button class="stash-entry" :aria-pressed="preferences.historyNavigation[repositoryId]?.sha === entry.sha && preferences.historyNavigation[repositoryId]?.stash === true" :title="entry.message + '\n' + entry.reference + '\n' + entry.sha + '\n' + formatter.format(new Date(entry.createdAt))" @click="open(entry)" @contextmenu="context(entry, $event)" @keydown="context(entry, $event)" @dblclick="context(entry, $event, true)"><GitIcon kind="stash" /><span>{{ entry.message }}</span><small>{{ entry.reference }}</small></button></li></ul>
     <p v-if="list && !entries.length">{{ i18n.t(search.trim() ? 'searchNoResults' : 'stashEmpty') }}</p><p v-if="list?.hasMore">{{ i18n.t('stashListLimit') }}</p>
     <CommitContextMenu v-if="menu" v-bind="menu" :repository-id="repositoryId" :workspace-id="workspaceId" @close="menu = null" />

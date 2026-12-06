@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import CosmicLoadingStatus from '../../../shared/components/cosmic-loading/CosmicLoadingStatus.vue';
+import { useLoadingScope } from '../../../shared/composables/use-loading-scope';
+import CosmicProgressSpinner from '../../../shared/components/cosmic-loading/CosmicProgressSpinner.vue';
 import ContextPopup from '../../../shared/components/context-popup/ContextPopup.vue';
 import RemoteEditDialog from './RemoteEditDialog.vue';
 import MaterialIcon from '../../../shared/components/material-icon/MaterialIcon.vue';
@@ -88,8 +91,10 @@ async function choose(branch: BranchItem, operation: BranchOperation | 'copy') {
   navigationController?.abort();
   if (operation === 'remoteEdit') { editRemote(branch.remote); return; }
   if (operation === 'copy') {
-    try { await navigator.clipboard.writeText(branch.name); success.value = i18n.t('branchCopied'); }
-    catch { error.value = i18n.t('branchCopyError'); }
+    const current = new AbortController(); navigationController = current; busy.value = true;
+    try { await navigator.clipboard.writeText(branch.name); if (!current.signal.aborted) success.value = i18n.t('branchCopied'); }
+    catch { if (!current.signal.aborted) error.value = i18n.t('branchCopyError'); }
+    finally { if (navigationController === current) busy.value = false; }
     return;
   }
   if (!await loadResources()) return;
@@ -120,10 +125,12 @@ watch(() => preferences.repositoryVersions[props.repositoryId], () => { void loa
 watch(() => preferences.resourceVersions[props.repositoryId], () => { void load(); if (!props.remoteMode) void loadResources(); });
 watch(() => useExplorerStore().localVersions[props.repositoryId], () => load(true));
 onUnmounted(() => { readController?.abort(); resourceController?.abort(); navigationController?.abort(); if (branchClickTimer) clearTimeout(branchClickTimer); });
+useLoadingScope(() => loading.value || busy.value, { label: 'loadingOperation', repositoryId: () => props.repositoryId });
 </script>
 <template>
   <section class="local-branches" :aria-label="i18n.t(remoteMode ? 'repositoryRemotesTab' : 'repositoryBranchesTab')" :aria-busy="loading || busy">
-    <p v-if="loading" role="status">{{ i18n.t('branchLoading') }}</p><div v-if="error"><p role="alert">{{ error }}</p><button class="branch-retry" @click="load()">{{ i18n.t('diffRetry') }}</button></div><p v-if="success" role="status">{{ success }}</p>
+<CosmicLoadingStatus :active="busy" compact />
+    <p v-if="loading" role="status" class="cosmic-loading-section"><CosmicProgressSpinner variant="planet" size="md" /> {{ i18n.t('branchLoading') }}</p><div v-if="error"><p role="alert">{{ error }}</p><button class="branch-retry" @click="load()">{{ i18n.t('diffRetry') }}</button></div><p v-if="success" role="status">{{ success }}</p>
     <template v-if="!loading">
       <p v-if="snapshot && !snapshot.hasCommits">{{ i18n.t('branchNoCommits') }}: {{ snapshot.currentBranch }}</p>
       <p v-if="snapshot?.isDetached">{{ i18n.t('gitDetached') }}</p>

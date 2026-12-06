@@ -1,7 +1,8 @@
 <script setup lang="ts">
+import { useLoadingScope } from '../../../shared/composables/use-loading-scope';
 import { onMounted, onUnmounted, ref, watch } from 'vue';
 import { RouterLink } from 'vue-router';
-import Button from 'primevue/button';
+import Button from '../../../shared/components/cosmic-loading/CosmicButton.vue';
 import { CatalogApiService } from '../../../core/catalog/catalog-api.service';
 import type { CatalogSnapshot } from '../../../core/catalog/catalog.model';
 import { useExplorerStore } from '../../../core/catalog/explorer.store';
@@ -23,6 +24,7 @@ async function load() {
 }
 onMounted(load); watch(() => i18n.language, load); onUnmounted(() => request?.abort());
 watch(() => explorer.index, snapshot => { data.value = snapshot; });
+useLoadingScope(() => loading.value, { blocking: true, label: 'dashboardLoading' });
 </script>
 <template>
 <section class="mission-control" :aria-busy="loading">
@@ -32,8 +34,8 @@ watch(() => explorer.index, snapshot => { data.value = snapshot; });
 <p class="page-description">{{ i18n.t('missionDescription') }}</p>
 </div>
 <div class="page-actions">
-<Button severity="secondary" :label="i18n.t('dashboardRefresh')" :disabled="loading" @click="load" />
-<Button :label="i18n.t('addRepository')" @click="adding = true" />
+<Button cosmic-icon="fetch" :loading="loading" severity="secondary" :label="i18n.t('dashboardRefresh')" :disabled="loading" @click="load" />
+<Button cosmic-icon="add" :label="i18n.t('addRepository')" @click="adding = true" />
 </div>
 </div>
   <p v-if="error" role="alert">{{ error }}</p>

@@ -1,4 +1,8 @@
 <script setup lang="ts">
+import CosmicActionIndicator from '../../../shared/components/cosmic-loading/CosmicActionIndicator.vue';
+import CosmicLoadingStatus from '../../../shared/components/cosmic-loading/CosmicLoadingStatus.vue';
+import { useLoadingScope } from '../../../shared/composables/use-loading-scope';
+import CosmicProgressSpinner from '../../../shared/components/cosmic-loading/CosmicProgressSpinner.vue';
 import ProfileScopePanel from '../../profiles/profile-scope-panel/ProfileScopePanel.vue';
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import Dialog from '../../../shared/components/cosmic-dialog/CosmicDialog.vue';
@@ -34,13 +38,15 @@ async function run(test: boolean) {
 }
 function close(){if(!active.value) emit('close');}
 watch(url,()=>{connection.value='';});onMounted(load);onUnmounted(()=>controller?.abort());
+useLoadingScope(() => loading.value || busy.value, { label: 'loadingOperation', repositoryId: () => props.repositoryId });
 </script>
 <template><Dialog :breadcrumb="'GitCosmos / ' + i18n.t('repositoryActions')" icon="remotes" :size="640" visible modal :header="i18n.t('remoteEdit')" class="workspace-action-dialog remote-edit-dialog" :closable="!active" :close-on-escape="!active" @update:visible="close">
-<OperationIdentity :description="i18n.t('remoteEditDescription')" /><p v-if="loading" role="status">{{ i18n.t('branchLoading') }}</p>
+<CosmicLoadingStatus :active="busy" />
+<OperationIdentity :description="i18n.t('remoteEditDescription')" /><p v-if="loading" role="status" class="cosmic-loading-section"><CosmicProgressSpinner variant="planet" size="lg" /> {{ i18n.t('branchLoading') }}</p>
 <form class="remote-edit-form" @submit.prevent="run(false)"><label>{{ i18n.t('branchRemote') }}<input v-model="name" class="remote-edit-name" maxlength="255" required :disabled="active" /></label><label>{{ i18n.t('remoteRepositoryUrl') }}<input v-model="url" class="remote-edit-url" maxlength="3000" required :disabled="active || !originalUrl" /></label>
 <small>{{ i18n.t('remoteUrlHint') }}</small><ProfileScopePanel :repository-id="repositoryId" :workspace-id="workspaceId" :disabled="active" @changed="connection = ''" />
-<button class="remote-test" type="button" :disabled="active || !url.trim() || !originalUrl" @click="run(true)">{{ i18n.t('remoteTest') }}</button><p v-if="connection" role="status" class="remote-connection-ok">{{ connection }}</p><p v-if="error" role="alert">{{ error }}</p><button v-if="error && !originalUrl" type="button" @click="load">{{ i18n.t('diffRetry') }}</button>
-<BranchCommandPreview v-if="originalUrl" :request="request('remoteEdit')" :disabled="active" /><div class="remote-edit-controls"><button class="remote-edit-submit" type="submit" :disabled="active || !changed || !name.trim() || !url.trim() || !originalUrl">{{ i18n.t('remoteSave') }}</button><button type="button" :disabled="active" @click="close">{{ i18n.t('editCancel') }}</button></div></form>
+<button class="remote-test" type="button" :disabled="active || !url.trim() || !originalUrl" @click="run(true)" :aria-busy="busy"><CosmicActionIndicator :loading="busy" icon="remotes" />{{ i18n.t('remoteTest') }}</button><p v-if="connection" role="status" class="remote-connection-ok">{{ connection }}</p><p v-if="error" role="alert">{{ error }}</p><button v-if="error && !originalUrl" type="button" @click="load">{{ i18n.t('diffRetry') }}</button>
+<BranchCommandPreview v-if="originalUrl" :request="request('remoteEdit')" :disabled="active" /><div class="remote-edit-controls"><button class="remote-edit-submit" type="submit" :disabled="active || !changed || !name.trim() || !url.trim() || !originalUrl" :aria-busy="busy"><CosmicActionIndicator :loading="busy" icon="save" on-primary />{{ i18n.t('remoteSave') }}</button><button type="button" :disabled="active" @click="close">{{ i18n.t('editCancel') }}</button></div></form>
 </Dialog></template>
 <style scoped>
 .remote-edit-form { display: grid; gap: .75rem; margin-top: 1rem; }

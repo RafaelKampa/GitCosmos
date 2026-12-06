@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import CosmicLoadingStatus from '../../../shared/components/cosmic-loading/CosmicLoadingStatus.vue';
+import { useLoadingScope } from '../../../shared/composables/use-loading-scope';
 import { ref,onMounted,onUnmounted } from 'vue';
 import Dialog from '../../../shared/components/cosmic-dialog/CosmicDialog.vue';
 import { GitProfileApiService } from '../../../core/profiles/git-profile-api.service';
@@ -12,9 +14,11 @@ const i18n=useLanguageStore();const explorer=useExplorerStore();const api=new Gi
 async function load(){controller?.abort();const signal=(controller=new AbortController()).signal;loading.value=true;error.value='';try{const result=await api.getAll(signal);if(!signal.aborted){if(!Array.isArray(result.result))throw new Error();profiles.value=result.result;}}catch(cause){if(!signal.aborted)error.value=cause instanceof ApiError?cause.message:i18n.t('profilesError');}finally{if(!signal.aborted)loading.value=false;}}
 async function remove(){if(busy.value||!deleting.value)return;busy.value=true;error.value='';const signal=(controller=new AbortController()).signal;try{const result=await api.remove(deleting.value.id,deleting.value.revision,signal);if(!signal.aborted){if(!result.result)throw new Error();deleting.value=undefined;busy.value=false;await load();}}catch(cause){if(!signal.aborted)error.value=cause instanceof ApiError?cause.message:i18n.t('profilesError');}finally{if(!signal.aborted)busy.value=false;}}
 onMounted(load);onUnmounted(()=>controller?.abort());
+useLoadingScope(() => loading.value || busy.value, { label: 'loadingOperation' });
 </script>
 <template>
   <section class="settings-panel profile-settings">
+<CosmicLoadingStatus :active="loading || busy" compact />
     <h2>{{ i18n.t('profilesTitle') }}</h2>
     <p>{{ i18n.t('profilesSecurity') }}</p>
     <p v-if="error" role="alert">{{ error }}</p>

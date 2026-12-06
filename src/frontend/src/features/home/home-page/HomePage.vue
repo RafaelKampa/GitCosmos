@@ -1,6 +1,7 @@
 <script setup lang="ts">
+import { useLoadingScope } from '../../../shared/composables/use-loading-scope';
 import { onMounted, onUnmounted, ref, watch } from 'vue';
-import Button from 'primevue/button';
+import Button from '../../../shared/components/cosmic-loading/CosmicButton.vue';
 import { SystemApiService } from '../../../core/system/system-api.service';
 import { useLanguageStore } from '../../../core/i18n/language.store';
 import { ApiError } from '../../../core/api/api-error';
@@ -34,6 +35,7 @@ async function refresh() {
 onMounted(refresh);
 watch(() => i18n.language, refresh);
 onUnmounted(() => controller?.abort());
+useLoadingScope(() => loading.value, { blocking: true, label: 'statusChecking' });
 </script>
 
 <template>
@@ -44,7 +46,7 @@ onUnmounted(() => controller?.abort());
     <article class="status-card" :aria-busy="loading">
       <h2>{{ i18n.t('statusTitle') }}</h2>
       <p :role="failed ? 'alert' : 'status'">{{ loading ? i18n.t('loading') : message }}</p>
-      <Button :label="i18n.t('retry')" :disabled="loading" @click="refresh" />
+      <Button cosmic-icon="fetch" :label="i18n.t('retry')" :disabled="loading" @click="refresh" />
     </article>
   </section>
 </template>

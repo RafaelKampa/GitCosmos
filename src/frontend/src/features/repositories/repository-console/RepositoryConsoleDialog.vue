@@ -1,4 +1,8 @@
 <script setup lang="ts">
+import CosmicActionIndicator from '../../../shared/components/cosmic-loading/CosmicActionIndicator.vue';
+import CosmicLoadingStatus from '../../../shared/components/cosmic-loading/CosmicLoadingStatus.vue';
+import { useLoadingScope } from '../../../shared/composables/use-loading-scope';
+import CosmicProgressSpinner from '../../../shared/components/cosmic-loading/CosmicProgressSpinner.vue';
 import { onUnmounted, ref, watch } from 'vue';
 import Dialog from '../../../shared/components/cosmic-dialog/CosmicDialog.vue';
 import { RepositoryConsoleApiService } from '../../../core/repositories/repository-console-api.service';
@@ -28,14 +32,16 @@ function close() { if (!opening.value) emit('close'); }
 watch([() => props.repositoryId, () => props.workspaceId, () => props.submodulePath], load, { immediate: true });
 watch(() => i18n.language, () => { if (!opening.value) void load(); });
 onUnmounted(() => controller?.abort());
+useLoadingScope(() => loading.value || opening.value, { label: 'loadingOperation', repositoryId: () => props.repositoryId });
 </script>
 <template>
   <Dialog :breadcrumb="'GitCosmos / ' + i18n.t('repositoryActions')" icon="console" visible modal class="workspace-action-dialog" :header="i18n.t('repositoryConsole')" :closable="!opening" :close-on-escape="!opening" @update:visible="close">
-    <p>{{ i18n.t('consoleSelect') }}</p><p v-if="loading" role="status">{{ i18n.t('explorerLoading') }}</p>
+<CosmicLoadingStatus :active="opening" />
+    <p>{{ i18n.t('consoleSelect') }}</p><p v-if="loading" role="status" class="cosmic-loading-section"><CosmicProgressSpinner variant="planet" size="lg" /> {{ i18n.t('explorerLoading') }}</p>
     <p v-if="!loading && !error && !tools.length">{{ i18n.t('consoleEmpty') }}</p><p v-if="error" role="alert">{{ error }}</p>
     <form @submit.prevent="open"><select v-model="selected" :aria-label="i18n.t('repositoryConsole')" :disabled="loading || opening || !tools.length"><option v-for="tool in tools" :key="tool.id" :value="tool.id">{{ tool.name }}</option></select>
       <button v-if="error" type="button" class="console-retry" :disabled="opening" @click="load">{{ i18n.t('diffRetry') }}</button>
-      <footer><button type="button" :disabled="opening" @click="close">{{ i18n.t('editCancel') }}</button><button class="console-open" type="submit" :disabled="loading || opening || !selected">{{ i18n.t('consoleOpen') }}</button></footer>
+      <footer><button type="button" :disabled="opening" @click="close">{{ i18n.t('editCancel') }}</button><button class="console-open" type="submit" :disabled="loading || opening || !selected" :aria-busy="opening"><CosmicActionIndicator :loading="opening" icon="console" on-primary />{{ i18n.t('consoleOpen') }}</button></footer>
     </form>
   </Dialog>
 </template>

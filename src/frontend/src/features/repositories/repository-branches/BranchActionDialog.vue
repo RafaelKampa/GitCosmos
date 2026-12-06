@@ -1,4 +1,8 @@
 <script setup lang="ts">
+import CosmicActionIndicator from '../../../shared/components/cosmic-loading/CosmicActionIndicator.vue';
+import CosmicLoadingStatus from '../../../shared/components/cosmic-loading/CosmicLoadingStatus.vue';
+import { useLoadingScope } from '../../../shared/composables/use-loading-scope';
+import CosmicProgressSpinner from '../../../shared/components/cosmic-loading/CosmicProgressSpinner.vue';
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import Dialog from '../../../shared/components/cosmic-dialog/CosmicDialog.vue';
 import { RepositoryBranchApiService } from '../../../core/repositories/repository-branch-api.service';
@@ -7,6 +11,7 @@ import { gitOperationErrorEvent } from '../../../core/api/git-operation-error';
 import { ApiError } from '../../../core/api/api-error';
 import type { BranchItem, BranchOperation, BranchResources, RepositoryBranchPlan, RepositoryBranchRequest, RebaseStep } from '../../../core/repositories/models/repository-branch.model';
 import { branchActionLabels } from './branch-action-labels';
+import { branchActionIcons } from './branch-action-icons';
 import PushMergeDialog from './PushMergeDialog.vue';
 import OperationIdentity from '../../../shared/components/operation-identity/OperationIdentity.vue';
 import BranchIcon from '../../../shared/components/branch-icon/BranchIcon.vue';
@@ -21,6 +26,7 @@ import { LocalFolderApiService } from '../../../core/file-system/local-folder-ap
 import type { CommitActionContext } from '../../../core/repositories/models/repository-branch.model';
 const props = defineProps<{ repositoryId: number; workspaceId: number; branch: BranchItem; operation: BranchOperation; resources: BranchResources; context?: CommitActionContext; checkoutPrompt?: boolean }>();
 const emit = defineEmits<{ close: []; changed: [message: string]; uncertain: []; busy: [value: boolean] }>();
+const loadingActionIcon = computed(() => branchActionIcons[props.operation]);
 const i18n = useLanguageStore(); const api = new RepositoryBranchApiService(() => i18n.language, i18n.t);
 const name = ref(props.operation === 'rename' ? props.branch.name : props.operation === 'checkoutRemote' ? props.branch.sourceBranch : '');
 const startBranch = ref(props.branch.name); const checkoutAfterCreate = ref(true); const deleteRemoteCounterpart = ref(false); const autoStash = ref(false); const updateRefs = ref(false); const backupBranch = ref(['interactiveRebase', 'commitInteractiveRebase'].includes(props.operation)); const selectedCommit = ref('');
@@ -31,6 +37,7 @@ const url = ref(''); const submoduleBranch = ref(''); const initializeSubmodules
 const commitChanges = ref(true); const appendOrigin = ref(false); const fetchNested = ref(false); const publishTag = ref(false);
 const dropStashAfterApply = ref(false); const localChangesAction = ref<'keep' | 'stash' | 'discard'>('keep');
 const cherryStatus = ref<boolean | null>(null); const previewLoading = ref(false); let previewController: AbortController | undefined;
+const destructive = computed(() => props.operation.toLowerCase().includes('delete') || props.operation === 'commitReset' && destination.value === 'hard');
 const singleForm = computed(() => ['remoteDelete', 'stashApply', 'stashRename', 'stashDelete', 'create', 'commitCreate', 'rename', 'delete', 'deleteRemote', 'worktree', 'tag', 'commitTag', 'setUpstream', 'unsetUpstream', 'rebase', 'interactiveRebase', 'commitCheckout', 'commitCherryPick', 'commitRevert', 'commitReset', 'commitRebase', 'commitInteractiveRebase', 'commitReword', 'commitEdit', 'commitSquash', 'commitFixup', 'commitDrop', 'addSubmodule'].includes(props.operation) || ['checkout', 'checkoutRemote'].includes(props.operation) && props.checkoutPrompt);
 const tagForm = computed(() => props.operation === 'tag' || props.operation === 'commitTag');
 const busy = ref(false); const error = ref(''); const plan = ref<RepositoryBranchPlan | null>(null); const steps = ref<RebaseStep[]>([]);
@@ -114,10 +121,13 @@ async function loadStashContext() {
 onUnmounted(() => { controller?.abort(); previewController?.abort(); });
 onMounted(() => { if (direct.value) void prepare(); else if (['commitCherryPick', 'commitRevert'].includes(props.operation)) void previewCherry(); else if (interactive.value) void loadInteractive(); else if (props.operation === 'worktree') void discoverBranches(); else if (props.operation === 'stashApply') void loadStashContext(); });
 watch(destination, () => { if (['commitCherryPick', 'commitRevert'].includes(props.operation) && !busy.value) void previewCherry(); });
+useLoadingScope(() => rewordLoading.value || previewLoading.value || busy.value, { label: 'loadingOperation', repositoryId: () => props.repositoryId });
 </script>
 <template>
+<CosmicLoadingStatus v-if="direct && !error" :active="busy" compact />
   <PushMergeDialog v-if="operation === 'push' || operation === 'merge'" :repository-id="repositoryId" :workspace-id="workspaceId" :branch="branch" :operation="operation" :resources="resources" @close="emit('close')" @busy="emit('busy', $event)" @changed="emit('changed', $event)" @uncertain="emit('uncertain')" />
   <Dialog :breadcrumb="'GitCosmos / ' + i18n.t('repositoryActions')" :icon="operation === 'pullRequest' ? 'pull-request' : operation === 'fetch' || operation === 'pull' ? operation : operation === 'abort' ? 'warning' : operation.toLowerCase().includes('delete') || operation === 'commitReset' ? 'warning' : interactive ? 'rebase-edit' : operation.startsWith('stash') ? (operation === 'stashDelete' ? 'warning' : 'stashes') : operation.includes('Rebase') || operation === 'rebase' ? 'rebase' : tagForm ? 'tags' : operation.includes('Remote') || operation.startsWith('remote') ? 'remotes' : operation.includes('Submodule') ? 'submodules' : operation.startsWith('commit') ? 'commit' : operation.includes('delete') ? 'warning' : 'branch'" :extended="interactive" v-else-if="!direct || error" visible modal :closable="!busy" :close-on-escape="!busy" :dismissable-mask="false" :header="tagForm ? i18n.t('tagCreate') : operation === 'stashApply' ? i18n.t('stashApplyTitle') : operation === 'stashDelete' ? i18n.t('stashDeleteTitle') : i18n.t(branchActionLabels[operation])" class="workspace-action-dialog" @update:visible="close">
+<CosmicLoadingStatus :active="rewordLoading || busy" />
     <p v-if="!checkoutPrompt && !tagForm && !['commitCherryPick', 'commitRevert', 'commitReset'].includes(operation) && !['fetch', 'continue', 'abort', 'addRemote', 'addSubmodule', 'updateSubmodules', 'stashApply', 'stashDelete', 'stashRename'].includes(operation)"><strong>{{ i18n.t('gitBranch') }}:</strong> {{ branch.name }}</p>
     <p v-if="operation === 'stashDelete'"><strong>{{ i18n.t('stashApplyTarget') }}:</strong> {{ context?.stashReference }} · {{ context?.subject }}</p>
     <p v-if="!singleForm && (plan ? plan.currentBranch : resources.currentBranch)">{{ i18n.t('branchCurrentTarget') }}: <strong>{{ plan ? plan.currentBranch : resources.currentBranch }}</strong></p>
@@ -151,7 +161,7 @@ watch(destination, () => { if (['commitCherryPick', 'commitRevert'].includes(pro
       <p v-if="interactive || operation === 'rebase' || operation === 'commitRebase'">{{ i18n.t('branchCurrentTarget') }}: <strong>{{ resources.currentBranch }}</strong> → <strong>{{ branch.name }}</strong></p>
       <label v-if="interactive" class="single-operation-check"><input v-model="updateRefs" class="rebase-update-refs" type="checkbox" :disabled="busy" />{{ i18n.t('actionUpdateRefs') }}</label>
       <p v-if="plan?.published" class="branch-warning">{{ i18n.t('branchPublishedWarning') }}</p>
-      <p v-if="previewLoading" role="status">{{ i18n.t('branchLoading') }}</p>
+      <p v-if="previewLoading" role="status" class="cosmic-loading-section"><CosmicProgressSpinner variant="planet" size="lg" /> {{ i18n.t('branchLoading') }}</p>
       <InteractiveRebaseEditor v-if="interactive" v-model="steps" v-model:selected="selectedCommit" :commits="plan?.commits ?? []" :repository-id="repositoryId" :workspace-id="workspaceId" :disabled="busy || rewordLoading" @loading="rewordLoading = $event" />
       <p v-if="interactive && plan && steps.length && !validRebaseSteps(steps)" role="alert">{{ i18n.t('cosmicInvalidRebase') }}</p>
       <CosmicDialogCommand v-if="interactive" :command="steps.map(step => step.action + ' ' + step.sha + (step.message ? '\n# ' + step.message.replaceAll('\n', '\n# ') : '')).join('\n')" :label="i18n.t('cosmicExecutionPlan')" />
@@ -177,7 +187,7 @@ watch(destination, () => { if (['commitCherryPick', 'commitRevert'].includes(pro
       <label v-if="operation === 'setUpstream' || operation === 'fastForward'">{{ i18n.t(operation === 'fastForward' ? 'branchTarget' : 'branchSetUpstream') }}<select v-model="upstream" class="branch-upstream" required :disabled="busy"><option v-for="item in resources.branches" :key="item.name" :value="'refs/remotes/' + item.name">{{ item.name }}</option></select></label>
       <label v-if="operation === 'deleteRemote'">{{ i18n.t('branchDeleteConfirm') }}<input v-model="confirmation" class="branch-delete-confirmation" required :placeholder="branch.name" :disabled="busy" /></label>
       <BranchCommandPreview v-if="operation !== 'pullRequest' && operation !== 'stashRename' && !direct" :request="request()" :disabled="busy || previewLoading || rewordLoading" />
-      <div class="branch-dialog-controls"><button type="button" :disabled="busy" @click="close">{{ i18n.t('editCancel') }}</button><button class="branch-review" :class="{ 'danger-action': operation.toLowerCase().includes('delete') || operation === 'commitReset' && destination === 'hard' }" type="submit" :disabled="busy || previewLoading || needsName && !name.trim() || interactive && (!plan || !validRebaseSteps(steps) || rewordLoading || plan.published && !publishedConfirmed) || tagForm && (!name.trim() || publishTag && !remote) || operation === 'addSubmodule' && (!url.trim() || !destination.trim())">{{ submitLabel }}</button></div>
+      <div class="branch-dialog-controls"><button type="button" :disabled="busy" @click="close">{{ i18n.t('editCancel') }}</button><button class="branch-review" :class="{ 'danger-action': destructive }" type="submit" :disabled="busy || previewLoading || needsName && !name.trim() || interactive && (!plan || !validRebaseSteps(steps) || rewordLoading || plan.published && !publishedConfirmed) || tagForm && (!name.trim() || publishTag && !remote) || operation === 'addSubmodule' && (!url.trim() || !destination.trim())" :aria-busy="busy"><CosmicActionIndicator :loading="busy" :icon="loadingActionIcon" :on-primary="!destructive" />{{ submitLabel }}</button></div>
     </form>
     <section v-else class="branch-dialog">
       <p v-if="operation === 'commitReset'">{{ i18n.t('commitResetMode') }}: <strong>{{ reviewed?.destination }}</strong><br />{{ i18n.t('commitResetWarning') }}</p>
@@ -194,7 +204,7 @@ watch(destination, () => { if (['commitCherryPick', 'commitRevert'].includes(pro
       <p v-if="operation === 'delete' || operation === 'deleteRemote'" class="branch-warning">{{ i18n.t(operation === 'deleteRemote' ? 'branchRemoteDeleteWarning' : 'branchDeleteNotice') }}</p>
       <p v-if="operation === 'abort'" class="branch-warning">{{ i18n.t('branchAbortWarning') }}</p>
       <p v-if="operation === 'pullRequest' && plan.url">{{ i18n.t('branchPrNotice') }} <a class="branch-pr-link" :href="plan.url" target="_blank" rel="noopener noreferrer">{{ i18n.t('branchOpenPr') }}</a></p>
-      <div class="branch-dialog-controls"><button type="button" :disabled="busy" @click="close">{{ i18n.t('editCancel') }}</button><button v-if="operation !== 'pullRequest'" class="branch-confirm" type="button" :disabled="busy" @click="confirm">{{ i18n.t('branchConfirm') }}</button></div>
+      <div class="branch-dialog-controls"><button type="button" :disabled="busy" @click="close">{{ i18n.t('editCancel') }}</button><button v-if="operation !== 'pullRequest'" class="branch-confirm" :class="{ 'danger-action': destructive }" type="button" :disabled="busy" @click="confirm" :aria-busy="busy"><CosmicActionIndicator :loading="busy" :icon="loadingActionIcon" :on-primary="!destructive" />{{ i18n.t('branchConfirm') }}</button></div>
     </section>
   </Dialog>
 </template>

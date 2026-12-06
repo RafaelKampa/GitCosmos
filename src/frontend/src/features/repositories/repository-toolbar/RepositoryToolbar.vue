@@ -1,9 +1,10 @@
 <script setup lang="ts">
+import CosmicProgressSpinner from '../../../shared/components/cosmic-loading/CosmicProgressSpinner.vue';
+import { useLoadingScope } from '../../../shared/composables/use-loading-scope';
 import { computed, onUnmounted, ref, watch } from 'vue';
 import GitIcon from '../../../shared/components/git-icon/GitIcon.vue';
 import FetchOptions from '../../../shared/components/fetch-options/FetchOptions.vue';
 import { useRepositoryActions } from '../../../core/repositories/repository-actions.store';
-import { useExplorerStore } from '../../../core/catalog/explorer.store';
 import { useLanguageStore } from '../../../core/i18n/language.store';
 import { RepositoryBranchApiService } from '../../../core/repositories/repository-branch-api.service';
 import type { BranchItem, BranchResources } from '../../../core/repositories/models/repository-branch.model';
@@ -13,7 +14,8 @@ import RepositoryConsoleDialog from '../repository-console/RepositoryConsoleDial
 import RepositoryStashMenu from './RepositoryStashMenu.vue';
 const props = defineProps<{ repositoryId: number; workspaceId: number; disabled: boolean }>();
 const emit = defineEmits<{ busy: [value: boolean] }>();
-const i18n = useLanguageStore(); const actions = useRepositoryActions(); const explorer = useExplorerStore(); const api = new RepositoryBranchApiService(() => i18n.language, i18n.t);
+const i18n = useLanguageStore(); const actions = useRepositoryActions(); const api = new RepositoryBranchApiService(() => i18n.language, i18n.t);
+const pendingAction = ref<'pull' | 'push' | null>(null);
 const loading = ref(false); const consoleOpen = ref(false); const error = ref(''); const operationBusy = ref(false);
 const stashBusy = ref(false);
 const dialog = ref<{ branch: BranchItem; operation: 'pull' | 'push'; resources: BranchResources } | null>(null);
@@ -22,7 +24,7 @@ const busy = computed(() => loading.value || consoleOpen.value || dialog.value !
 watch(busy, value => emit('busy', value));
 async function choose(operation: 'pull' | 'push') {
   if (props.disabled || busy.value) return;
-  controller?.abort(); const current = new AbortController(); controller = current; loading.value = true; error.value = '';
+  controller?.abort(); const current = new AbortController(); controller = current; loading.value = true; pendingAction.value = operation; error.value = '';
   try {
     const [resources, branches] = await Promise.all([api.getResources(props.repositoryId, props.workspaceId, current.signal), api.getBranches(props.repositoryId, props.workspaceId, current.signal)]);
     if (current.signal.aborted) return; if (!resources.result || !branches.result) throw new Error();
@@ -33,20 +35,21 @@ async function choose(operation: 'pull' | 'push') {
     const target: BranchItem = { ...branch, name: operation === 'pull' ? remote + '/' + sourceBranch : branch.name, isRemote: operation === 'pull', remote, sourceBranch };
     dialog.value = { branch: target, operation, resources: resources.result };
   } catch (cause) { if (!current.signal.aborted) error.value = cause instanceof ApiError ? cause.message : i18n.t('branchError'); }
-  finally { if (!current.signal.aborted) loading.value = false; }
+  finally { if (!current.signal.aborted) { loading.value = false; pendingAction.value = null; } }
 }
 function close() { if (!operationBusy.value) dialog.value = null; }
-function completed() { dialog.value = null; operationBusy.value = false; actions.invalidate(props.repositoryId); void explorer.refreshStatus(true); }
+function completed() { dialog.value = null; operationBusy.value = false; void actions.invalidate(props.repositoryId); }
 function reset() { controller?.abort(); loading.value = false; dialog.value = null; consoleOpen.value = false; error.value = ''; operationBusy.value = false; }
 watch([() => props.repositoryId, () => props.workspaceId, () => i18n.language], reset);
 onUnmounted(() => { controller?.abort(); emit('busy', false); });
+useLoadingScope(() => loading.value, { label: 'loadingOperation', repositoryId: () => props.repositoryId });
 </script>
 <template>
   <div class="repository-toolbar" :aria-label="i18n.t('repositoryActions')">
     <div class="repository-git-actions">
-      <div class="fetch-split"><button class="git-action fetch-action" :disabled="disabled || busy" :title="i18n.t('fetchAndRefresh')" @click="actions.fetch(repositoryId, workspaceId)"><GitIcon kind="fetch" /><span>Fetch</span></button><FetchOptions :disabled="disabled || busy" @local="actions.refreshLocal(repositoryId)" /></div>
-      <button class="git-action pull-action" :disabled="disabled || busy" @click="choose('pull')"><GitIcon kind="pull" /><span>Pull</span></button>
-      <button class="git-action push-action" :disabled="disabled || busy" @click="choose('push')"><GitIcon kind="push" /><span>Push</span></button>
+      <div class="fetch-split"><button class="git-action fetch-action" :disabled="disabled || busy" :title="i18n.t('fetchAndRefresh')" @click="actions.fetch(repositoryId, workspaceId)" :aria-busy="actions.busy[repositoryId]"><CosmicProgressSpinner v-if="actions.busy[repositoryId]" variant="ring" size="sm" /><GitIcon v-else kind="fetch" /><span>Fetch</span></button><FetchOptions :disabled="disabled || busy" @local="actions.refreshLocal(repositoryId)" /></div>
+      <button class="git-action pull-action" :disabled="disabled || busy" @click="choose('pull')" :aria-busy="loading && pendingAction === 'pull'"><CosmicProgressSpinner v-if="loading && pendingAction === 'pull'" variant="ring" size="sm" /><GitIcon v-else kind="pull" /><span>Pull</span></button>
+      <button class="git-action push-action" :disabled="disabled || busy" @click="choose('push')" :aria-busy="loading && pendingAction === 'push'"><CosmicProgressSpinner v-if="loading && pendingAction === 'push'" variant="ring" size="sm" /><GitIcon v-else kind="push" /><span>Push</span></button>
       <RepositoryStashMenu :repository-id="repositoryId" :workspace-id="workspaceId" :disabled="disabled || busy" @busy="stashBusy = $event" @changed="completed" />
       <button class="git-action console-action" :disabled="disabled || busy" @click="consoleOpen = true"><GitIcon kind="console" /><span>{{ i18n.t('repositoryConsole') }}</span></button>
     </div>

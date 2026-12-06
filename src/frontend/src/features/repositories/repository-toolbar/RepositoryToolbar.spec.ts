@@ -17,7 +17,7 @@ const resources = { currentBranch: 'main', operationState: '', remotes: ['origin
 const branches = { currentBranch: 'main', isDetached: false, hasCommits: true, branches: [{ name: 'main', sha: 'a'.repeat(40), upstream: 'refs/remotes/origin/server-main', isCurrent: true, isCheckedOut: true }] };
 let view: VueWrapper | undefined;
 beforeEach(() => { localStorage.clear(); setActivePinia(createPinia()); }); afterEach(() => { view?.unmount(); view = undefined; vi.unstubAllGlobals(); });
-function mock() { return { resources: vi.spyOn(RepositoryBranchApiService.prototype, 'getResources').mockResolvedValue(ok(resources)), branches: vi.spyOn(RepositoryBranchApiService.prototype, 'getBranches').mockResolvedValue(ok(branches)), refresh: vi.spyOn(useExplorerStore(), 'refreshStatus').mockResolvedValue() }; }
+function mock() { return { resources: vi.spyOn(RepositoryBranchApiService.prototype, 'getResources').mockResolvedValue(ok(resources)), branches: vi.spyOn(RepositoryBranchApiService.prototype, 'getBranches').mockResolvedValue(ok(branches)), refresh: vi.spyOn(useExplorerStore(), 'refreshRepository').mockResolvedValue() }; }
 function render() { view = mount(RepositoryToolbar, { props: { repositoryId: 2, workspaceId: 1, disabled: false }, global: { stubs: { BranchActionDialog: true, RepositoryConsoleDialog: true } } }); return view; }
 it('locks other actions while the Stash menu is active and refreshes metadata after saving a Snapshot', async () => {
   const api = mock(); const page = render(); const stash = page.getComponent(RepositoryStashMenu);
@@ -35,7 +35,8 @@ it('offers square Git actions and a scoped console chooser while sharing fetch s
 it.each(['pull', 'push'] as const)('reviews %s using the actual current branch and upstream', async operation => {
   const api = mock(); const page = render(); await page.get(`.${operation}-action`).trigger('click'); await flushPromises(); const dialog = page.getComponent(BranchActionDialog); expect(dialog.props()).toMatchObject({ repositoryId: 2, workspaceId: 1, operation, branch: { name: operation === 'pull' ? 'origin/server-main' : 'main', isRemote: operation === 'pull', remote: 'origin', sourceBranch: 'server-main' } });
   dialog.vm.$emit('busy', true); dialog.vm.$emit('close'); await flushPromises(); expect(page.findComponent(BranchActionDialog).exists()).toBe(true); dialog.vm.$emit('busy', false); dialog.vm.$emit('uncertain'); await flushPromises(); expect(useExplorerPreferences().resourceVersions[2]).toBe(1);
-  dialog.vm.$emit('changed', 'done'); await flushPromises(); expect(page.findComponent(BranchActionDialog).exists()).toBe(false); expect(useExplorerPreferences().resourceVersions[2]).toBe(2); expect(api.refresh).toHaveBeenCalledTimes(1);
+  expect(api.refresh).toHaveBeenCalledTimes(1); expect(api.refresh).toHaveBeenLastCalledWith(2, true);
+  dialog.vm.$emit('changed', 'done'); await flushPromises(); expect(page.findComponent(BranchActionDialog).exists()).toBe(false); expect(useExplorerPreferences().resourceVersions[2]).toBe(2); expect(api.refresh).toHaveBeenCalledTimes(2); expect(api.refresh).toHaveBeenLastCalledWith(2, true);
 });
 it('permits push setup without upstream but explains why pull needs one', async () => {
   const api = mock(); api.branches.mockResolvedValue(ok({ ...branches, branches: [{ ...branches.branches[0]!, upstream: null }] })); const page = render(); await page.get('.pull-action').trigger('click'); await flushPromises(); expect(page.text()).toContain('upstream'); expect(page.findComponent(BranchActionDialog).exists()).toBe(false);

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useLoadingScope } from '../../../shared/composables/use-loading-scope';
+import CosmicProgressSpinner from '../../../shared/components/cosmic-loading/CosmicProgressSpinner.vue';
 import MaterialIcon from '../../../shared/components/material-icon/MaterialIcon.vue';
 import { computed, nextTick, onMounted, onUnmounted, ref, useId, watch } from 'vue';
 import { RepositoryHistoryApiService } from '../../../core/repositories/repository-history-api.service';
@@ -174,6 +176,7 @@ watch(() => preferences.resourceVersions[props.repositoryId], () => { void load(
 watch(() => useExplorerStore().localVersions[props.repositoryId], () => { void refreshHistory(); });
 watch([loading, commitMenu], ([busy, menu]) => { if (!busy && !menu && pendingBackground) void refreshHistory(); });
 onUnmounted(() => { focusVersion++; listRequest?.abort(); backgroundRequest?.abort(); clearSelection(); });
+useLoadingScope(() => loading.value || detailsLoading.value || diffLoading.value, { label: 'loadingOperation', repositoryId: () => props.repositoryId });
 </script>
 
 <template>
@@ -181,7 +184,7 @@ onUnmounted(() => { focusVersion++; listRequest?.abort(); backgroundRequest?.abo
     <HistoryFilters :workspace-id="workspaceId" :repository-id="repositoryId" :branch="filters.branch" :search="filters.search" @apply="applyFilters" />
     <div v-if="error"><p role="alert">{{ error }}</p><button class="history-retry" type="button" @click="load()">{{ i18n.t('diffRetry') }}</button></div>
     <p v-if="focusNotice" role="status">{{ focusNotice }}</p>
-    <p v-if="loading" role="status">{{ i18n.t('historyLoading') }}</p>
+    <p v-if="loading" role="status" class="cosmic-loading-section"><CosmicProgressSpinner variant="planet" size="md" /> {{ i18n.t('historyLoading') }}</p>
     <p v-else-if="!error && commits.length === 0" role="status">{{ i18n.t(filters.branch || filters.search ? 'historyNoMatches' : 'historyEmpty') }}</p>
     <div class="history-workbench">
       <section ref="historyList" class="history-list" :aria-label="i18n.t('historyCommits')" :style="{ '--history-graph-width': graphWidth + 'px', height: layout.sizes.historyGraph ? layout.sizes.historyGraph + 'px' : undefined, maxHeight: layout.sizes.historyGraph ? 'none' : undefined }">
@@ -208,7 +211,7 @@ onUnmounted(() => { focusVersion++; listRequest?.abort(); backgroundRequest?.abo
       </section>
       <ResizeHandle v-model="layout.sizes.historyGraph" axis="y" :min="120" :max="2000" :label="i18n.t('resizeHistoryGraph')" />
       <section class="commit-details" :class="{ 'commit-details--browser': detailTab !== 'commit' }" :aria-label="i18n.t('historyDetails')" :aria-busy="detailsLoading || diffLoading" :style="{ height: layout.sizes.historyDetails ? layout.sizes.historyDetails + 'px' : undefined }">
-        <p v-if="detailsLoading" role="status">{{ i18n.t('historyLoading') }}</p>
+        <p v-if="detailsLoading" role="status" class="cosmic-loading-section"><CosmicProgressSpinner variant="planet" size="md" /> {{ i18n.t('historyLoading') }}</p>
         <div v-else-if="detailsError"><p role="alert">{{ detailsError }}</p><button class="commit-retry" type="button" @click="selectCommit(selected)">{{ i18n.t('diffRetry') }}</button></div>
         <template v-else-if="details">
           <nav class="commit-detail-tabs" :aria-label="i18n.t('commitDetailTabs')"><button v-for="item in (['commit', 'changes', 'tree'] as const)" :key="item" :aria-pressed="detailTab === item" @click="detailTab = item">{{ i18n.t(item === 'commit' ? 'commitTab' : item === 'changes' ? 'commitChangesTab' : 'commitTreeTab') }}</button></nav>
@@ -226,7 +229,7 @@ onUnmounted(() => { focusVersion++; listRequest?.abort(); backgroundRequest?.abo
             </button>
             <CommitFileMenu :repository-id="repositoryId" :workspace-id="workspaceId" :sha="details.commit.sha" :path="file.path" :parent="details.commit.parents[0] || ''" :deleted="file.status.startsWith('D')" @show-tree="showTree" /></div>
             <section v-if="selectedFile === file.path" :id="accordionId + '-diff-' + index" class="commit-file-diff" role="region" :aria-labelledby="accordionId + '-file-' + index" :aria-busy="diffLoading">
-              <p v-if="diffLoading" role="status">{{ i18n.t('diffLoading') }}</p>
+              <p v-if="diffLoading" role="status" class="cosmic-loading-section"><CosmicProgressSpinner variant="planet" size="md" /> {{ i18n.t('diffLoading') }}</p>
               <div v-else-if="diffError"><p role="alert">{{ diffError }}</p><button class="commit-diff-retry" type="button" @click="selectFile(file.path)">{{ i18n.t('diffRetry') }}</button></div>
               <DiffViewer v-else-if="diff" :diff="diff" />
             </section>

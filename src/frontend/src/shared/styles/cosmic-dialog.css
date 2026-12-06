@@ -25,8 +25,8 @@
 .cosmic-dialog .operation-identity img { display: none; }
 .cosmic-dialog .branch-dialog-controls, .cosmic-dialog .workspace-dialog-actions, .cosmic-dialog .profile-controls, .cosmic-dialog .remote-edit-controls, .cosmic-dialog form > footer, .cosmic-dialog-footer { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: .5rem; border-top: 1px solid var(--gc-divider); padding-top: 1rem; margin-top: 1rem; }
 .cosmic-dialog form > footer .operation-cancel, .cosmic-dialog .stash-cancel, .cosmic-dialog .profile-controls > button:last-child { order: -1; }
-.cosmic-dialog button[type='submit'], .cosmic-dialog .branch-confirm, .cosmic-dialog .clone-confirm, .cosmic-dialog .git-error-close, .cosmic-dialog-footer .primary { color: var(--color-on-action); background: var(--gc-primary); border: 1px solid var(--gc-primary); padding: .5rem 1rem; }
-.cosmic-dialog .workspace-danger-action, .cosmic-dialog .danger-action { color: var(--gc-danger); background: var(--gc-danger-bg); border-color: var(--gc-danger); }
+:is(.cosmic-dialog button[type='submit']:not(.cosmic-button), .cosmic-dialog .branch-confirm, .cosmic-dialog .clone-confirm, .cosmic-dialog .git-error-close, .cosmic-dialog-footer .primary):not(.workspace-danger-action):not(.danger-action) { color: var(--gc-button-primary-text); background: var(--gc-button-primary-background); border: 1px solid var(--gc-button-primary-border); padding: .5rem 1rem; }
+.cosmic-dialog .workspace-danger-action, .cosmic-dialog .danger-action { color: var(--gc-danger); background: var(--gc-danger-bg); border: 1px solid var(--gc-danger); padding: .5rem 1rem; }
 .cosmic-dialog-info, .cosmic-branch-flow, .cosmic-dialog-command, .cosmic-repository-list { margin: 1rem 0; padding: 1rem; border: 1px solid var(--gc-border); border-radius: var(--gc-dialog-card-radius); background: var(--gc-surface); }
 .cosmic-dialog-info > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem 1rem; padding: .5rem 0; border-bottom: 1px solid var(--gc-divider); }
 .cosmic-dialog-info > div:last-child { border-bottom: 0; }

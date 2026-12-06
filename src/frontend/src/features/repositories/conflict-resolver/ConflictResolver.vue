@@ -1,4 +1,8 @@
 <script setup lang="ts">
+import CosmicActionIndicator from '../../../shared/components/cosmic-loading/CosmicActionIndicator.vue';
+import CosmicLoadingStatus from '../../../shared/components/cosmic-loading/CosmicLoadingStatus.vue';
+import { useLoadingScope } from '../../../shared/composables/use-loading-scope';
+import CosmicProgressSpinner from '../../../shared/components/cosmic-loading/CosmicProgressSpinner.vue';
 import { computed, onUnmounted, ref, watch } from 'vue';
 import Dialog from '../../../shared/components/cosmic-dialog/CosmicDialog.vue';
 import ConflictMergeEditor from './ConflictMergeEditor.vue';
@@ -59,11 +63,13 @@ function closeEditor() { if (!busy.value) { editorOpen.value = false; mergeReady
 function close() { if (!busy.value) plan.value = null; }
 watch([() => props.repositoryId, () => props.workspaceId, () => props.path, () => i18n.language], load, { immediate: true });
 onUnmounted(() => { controller?.abort(); emit('busy', false); });
+useLoadingScope(() => loading.value || busy.value, { label: 'loadingOperation', repositoryId: () => props.repositoryId });
 </script>
 <template>
   <section class="conflict-resolver" :aria-label="i18n.t('conflictTitle')" :aria-busy="loading || busy">
+<CosmicLoadingStatus :active="busy" compact />
     <header><h2>{{ i18n.t('conflictTitle') }}</h2><button class="conflict-refresh" :disabled="blocked" @click="load">{{ i18n.t('dashboardRefresh') }}</button></header>
-    <p v-if="loading" role="status">{{ i18n.t('changesLoading') }}</p><p v-if="error" role="alert">{{ error }}</p>
+    <p v-if="loading" role="status" class="cosmic-loading-section"><CosmicProgressSpinner variant="planet" size="lg" /> {{ i18n.t('changesLoading') }}</p><p v-if="error" role="alert">{{ error }}</p>
     <template v-if="conflict">
       <p>{{ i18n.t('conflictExplanation') }}</p><p v-if="conflict.operation === 'rebase'" class="conflict-warning">{{ i18n.t('conflictRebaseWarning') }}</p>
       <code>{{ path }}</code>
@@ -78,11 +84,11 @@ onUnmounted(() => { controller?.abort(); emit('busy', false); });
   <Dialog v-if="editorOpen && conflict" visible extended :header="i18n.t('mergeOpenEditor') + ' · ' + path" icon="merge" :closable="!busy" @update:visible="closeEditor">
     <ConflictMergeEditor :text="conflict.working.text" :ours="conflict.ours.text" :theirs="conflict.theirs.text" :path="path" :disabled="blocked || uncertain" @change="edited" />
     <p v-if="error" role="alert">{{ error }}</p>
-    <CosmicDialogFooter><button class="merge-cancel" :disabled="busy" @click="closeEditor">{{ i18n.t('editCancel') }}</button><button class="primary merge-resolve" :disabled="blocked || uncertain || !mergeReady" @click="saveEditor">{{ i18n.t('conflictConfirm') }}</button></CosmicDialogFooter>
+    <CosmicDialogFooter><button class="merge-cancel" :disabled="busy" @click="closeEditor">{{ i18n.t('editCancel') }}</button><button class="primary merge-resolve" :disabled="blocked || uncertain || !mergeReady" @click="saveEditor" :aria-busy="busy"><CosmicActionIndicator :loading="busy" icon="merge" on-primary />{{ i18n.t('conflictConfirm') }}</button></CosmicDialogFooter>
   </Dialog>
   <Dialog :breadcrumb="'GitCosmos / ' + i18n.t('repositoryActions')" icon="merge" :size="640" v-if="plan && !editorOpen" visible modal :header="i18n.t('conflictReview')" :closable="!busy" :close-on-escape="!busy" class="workspace-action-dialog" @update:visible="close">
     <p><code>{{ plan.path }}</code></p><p>{{ i18n.t('conflictReviewWarning') }}</p><p v-if="plan.removesFile">{{ i18n.t('conflictDeleteWarning') }}</p><pre v-else-if="plan.kind === 'text'" class="conflict-preview">{{ plan.text }}</pre><p v-else>{{ i18n.t('conflictBinaryReview') }}</p>
-    <CosmicDialogFooter><button class="conflict-cancel" :disabled="busy" @click="close">{{ i18n.t('editCancel') }}</button><button class="primary conflict-confirm" :disabled="busy" @click="confirm">{{ i18n.t('conflictConfirm') }}</button></CosmicDialogFooter><p v-if="error" role="alert">{{ error }}</p>
+    <CosmicDialogFooter><button class="conflict-cancel" :disabled="busy" @click="close">{{ i18n.t('editCancel') }}</button><button class="primary conflict-confirm" :disabled="busy" @click="confirm" :aria-busy="busy"><CosmicActionIndicator :loading="busy" icon="merge" on-primary />{{ i18n.t('conflictConfirm') }}</button></CosmicDialogFooter><p v-if="error" role="alert">{{ error }}</p>
   </Dialog>
 </template>
 <style scoped>

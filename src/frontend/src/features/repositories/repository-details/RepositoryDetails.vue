@@ -1,7 +1,10 @@
 <script setup lang="ts">
+import CosmicLoadingStatus from '../../../shared/components/cosmic-loading/CosmicLoadingStatus.vue';
+import CosmicProgressSpinner from '../../../shared/components/cosmic-loading/CosmicProgressSpinner.vue';
+import { useLoadingScope } from '../../../shared/composables/use-loading-scope';
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { RouterLink } from 'vue-router';
-import Button from 'primevue/button';
+import Button from '../../../shared/components/cosmic-loading/CosmicButton.vue';
 import { RepositoryChangesApiService } from '../../../core/repositories/repository-changes-api.service';
 import type { RepositoryChanges, DiffSelection, FileDiff } from '../../../core/repositories/models/repository-changes.model';
 import { useLanguageStore } from '../../../core/i18n/language.store';
@@ -47,6 +50,7 @@ const error = ref(''); const diffError = ref('');
 const settingsOpen = ref(false);
 let listRequest: AbortController | undefined;
 let diffRequest: AbortController | undefined;
+let loadedContext = '';
 function message(cause: unknown) { return cause instanceof ApiError ? cause.message : i18n.t('changesError'); }
 function move(value: MoveFilesRequest) { void commitForm.value?.move(value); }
 async function resolvedConflict() {
@@ -77,7 +81,9 @@ async function load() {
   listRequest?.abort(); diffRequest?.abort();
   const current = new AbortController(); listRequest = current;
   loading.value = true; diffLoading.value = false; error.value = ''; diffError.value = '';
-  repository.value = null; selection.value = null; diff.value = null;
+  const context = props.workspaceId + ':' + props.repositoryId;
+  if (loadedContext !== context) { repository.value = null; loadedContext = context; }
+  selection.value = null; diff.value = null;
   try {
     const response = await api.getChanges(props.workspaceId, props.repositoryId, current.signal);
     if (!current.signal.aborted) {
@@ -131,10 +137,13 @@ watch([() => props.workspaceId, () => props.repositoryId, () => i18n.language], 
 watch(() => preferences.repositoryVersions[props.repositoryId], load);
 watch(() => preferences.resourceVersions[props.repositoryId], () => { if (loading.value || !repository.value) void load(); else void edited({ operation: 'stage', head: '', committed: false, pushAttempted: false, pushSucceeded: false, warning: null }, ''); });
 onUnmounted(() => { listRequest?.abort(); diffRequest?.abort(); });
+useLoadingScope(() => loading.value, { blocking: true, label: 'changesLoading' });
+useLoadingScope(() => diffLoading.value || refreshingEdit.value, { label: 'loadingOperation', repositoryId: () => props.repositoryId });
 </script>
 
 <template>
   <section class="repository-details" :aria-busy="loading">
+<CosmicLoadingStatus :active="refreshingEdit" compact />
     <div class="repository-page-top"><RouterLink :to="workspaceId ? '/workspaces/' + workspaceId : '/repositories'">{{ i18n.t('changesBack') }}</RouterLink><button type="button" class="context-settings-trigger" :title="i18n.t('repositorySettings')" :aria-label="i18n.t('repositorySettings')" :disabled="loading || !repository" @click="settingsOpen = true"><img :src="settingsIcon" alt="" aria-hidden="true" /></button></div>
     <div class="repository-heading">
       <div>
@@ -148,7 +157,7 @@ onUnmounted(() => { listRequest?.abort(); diffRequest?.abort(); });
 <RepositoryToolbar :repository-id="repositoryId" :workspace-id="workspaceId" :disabled="loading || !repository || editing" @busy="toolbarBusy = $event" />
     </div>
     <p v-if="editWarning" class="edit-warning" role="alert">{{ editWarning }}</p><p v-else-if="editMessage" role="status">{{ editMessage }}</p>
-    <p v-if="loading" role="status">{{ i18n.t('changesLoading') }}</p>
+    <p v-if="loading && !repository" role="status" class="cosmic-loading-section"><CosmicProgressSpinner variant="planet" size="md" /> {{ i18n.t('changesLoading') }}</p>
     <div v-else-if="error"><p role="alert">{{ error }}</p><button class="page-error-retry" @click="load">{{ i18n.t('diffRetry') }}</button></div>
     <template v-else-if="repository">
       <dl class="repository-metrics"><div class="metric-tile ahead"><dt>{{ i18n.t('gitChangedFiles') }}</dt><dd>{{ repository.status.changedFiles }}</dd></div><div class="metric-tile ahead"><dt>{{ i18n.t('aheadMetric') }}</dt><dd>{{ repository.status.ahead ?? '—' }}</dd></div><div class="metric-tile behind"><dt>{{ i18n.t('behindMetric') }}</dt><dd>{{ repository.status.behind ?? '—' }}</dd></div></dl>
@@ -165,10 +174,10 @@ onUnmounted(() => { listRequest?.abort(); diffRequest?.abort(); });
             <span>{{ i18n.t(selection.area === 'staged' ? 'changesStaged' : 'changesWorking') }}</span>
           </div>
           <ConflictResolver v-if="conflictedSelection && selection" :repository-id="repositoryId" :workspace-id="workspaceId" :path="selection.path" @busy="operationBusy = $event" @resolved="resolvedConflict" />
-          <p v-else-if="diffLoading" class="diff-feedback" role="status">{{ i18n.t('diffLoading') }}</p>
+          <p v-else-if="diffLoading" class="diff-feedback cosmic-loading-section" role="status"><CosmicProgressSpinner variant="planet" size="md" />{{ i18n.t('diffLoading') }}</p>
           <div v-else-if="diffError" class="diff-feedback">
             <p role="alert">{{ diffError }}</p>
-            <Button :label="i18n.t('diffRetry')" @click="select(selection!)" />
+            <Button cosmic-icon="fetch" :label="i18n.t('diffRetry')" @click="select(selection!)" />
           </div>
           <LineStaging v-else-if="diff" :disabled="operationBusy || menuBusy || refreshingEdit" :repository-id="repositoryId" :workspace-id="workspaceId" :diff="diff" @busy="lineBusy = $event" @changed="stagedLines" />
           <p v-else-if="repository.files.length === 0" class="repository-clean" role="status">{{ i18n.t('changesClean') }}</p>
