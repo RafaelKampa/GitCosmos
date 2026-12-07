@@ -4,11 +4,11 @@ Um cliente Git local para gerenciar repositórios independentes em um workspace 
 
 Na página do repositório, **Stash** (entre **Push** e **Console**) abre os stashes recentes e a opção **Salvar Snapshot**. Selecionar um stash abre sua posição no histórico. O Snapshot salva as alterações em um stash nativo sem remover os arquivos locais nem alterar seu Stage atual. A mensagem é opcional; **Incluir arquivos novos no Snapshot** prepara arquivos não rastreados somente no índice temporário usado para essa cópia. Sem essa opção, arquivos não rastreados são ignorados. Conflitos e alterações em submódulos devem ser resolvidos antes da criação. O fluxo existente de **Salvar stash** nos menus de arquivos continua retirando as alterações selecionadas da pasta de trabalho.
 
-As Milestones 1, 2, 3, 4 e 5 foram concluídas e validadas. A próxima etapa é a Milestone 6 — Operações coletivas. O [roadmap abaixo](#roadmap) consolida as implementações e pendências.
+As Milestones 1, 2, 3, 4 e 5 foram concluídas e validadas. A Milestone 6 — Operações coletivas está implementada, com os cenários manuais concluídos em dois repositórios de teste; a validação unitária das correções finais permanece pendente. O [roadmap abaixo](#roadmap) consolida as implementações e pendências.
 
 ## Roadmap
 
-Estado consolidado em **04/12/2026**. Itens marcados representam funcionalidades implementadas; a aprovação dos testes de cada incremento é registrada separadamente. As milestones mantêm a ordem do planejamento, mesmo quando uma funcionalidade foi antecipada. Não há prazo de entrega fixado.
+Estado consolidado em **06/12/2026**. Itens marcados representam funcionalidades implementadas; a aprovação dos testes de cada incremento é registrada separadamente. As milestones mantêm a ordem do planejamento, mesmo quando uma funcionalidade foi antecipada. Não há prazo de entrega fixado.
 
 ### Milestone 1 — Fundação (validada)
 
@@ -28,6 +28,7 @@ Estado consolidado em **04/12/2026**. Itens marcados representam funcionalidades
 ### Milestone 2 — Workspaces (validada)
 
 - [x] Criar, listar, renomear e excluir workspaces persistidos.
+- [x] Opção explícita ao excluir workspace para remover também seus repositórios do cadastro global, com lista dos outros workspaces afetados e preservação dos arquivos no computador.
 - [x] Adicionar repositórios locais e validar caminhos/raízes Git.
 - [x] Compartilhar o mesmo repositório entre workspaces sem duplicar seu cadastro.
 - [x] Remover vínculos sem apagar os arquivos do repositório.
@@ -35,6 +36,9 @@ Estado consolidado em **04/12/2026**. Itens marcados representam funcionalidades
 - [x] Detectar automaticamente repositórios nas subpastas do primeiro nível.
 - [x] Clonar por URL com seleção da pasta pai e prévia do destino (antecipado da Milestone 4).
 - [x] Catálogo global e gerenciamento de repositórios sem workspace.
+- [x] Remover o cadastro do repositório do GitCosmos e seus vínculos, preservando os arquivos locais.
+
+**Remover repositório do GitCosmos** está disponível no menu de contexto do repositório e na seção **Cadastro do repositório** das suas configurações. O dialog lista os workspaces vinculados que serão afetados antes da confirmação. Após confirmação, remove o cadastro, os vínculos de todos os workspaces e a configuração de perfil específica desse cadastro; os perfis cadastrados continuam disponíveis. A pasta local, `.git`, arquivos e histórico Git são preservados. O mesmo caminho pode ser adicionado novamente. **Remover repositório do workspace** continua retirando somente o vínculo daquele workspace.
 
 ### Milestone 3 — Dashboard, histórico e diferenças (validada)
 
@@ -100,15 +104,36 @@ Milestone 5 concluída em **04/12/2026**, após validação manual dos cenários
 
 ### Milestone 6 — Operações coletivas
 
-O componente visual `BatchOperationDialog` está preparado para Fetch/Pull/Push/Checkout. Permanece sem executor e sem ligação a ações ativas até esta milestone.
+Fluxos de Fetch/Pull/Push/Checkout em lote implementados sobre as APIs individuais, com revisão e execução sequencial. Validação manual realizada em dois repositórios descartáveis com remotos locais, incluindo rejeições, revisão desatualizada, parada, navegação, perda de resposta, falha de atualização e perfis por contexto. A suíte anterior foi aprovada pelo usuário; os testes e a cobertura das correções finais do frontend aguardam nova execução manual.
 
 - [x] Seleção de repositórios e estrutura visual dos atalhos de operações em lote.
-- [ ] Fetch All / Fetch dos repositórios selecionados.
-- [ ] Pull All / Pull dos repositórios selecionados.
-- [ ] Push All / Push dos repositórios selecionados.
-- [ ] Checkout All / Checkout dos repositórios selecionados.
-- [ ] Pré-validação e revisão das operações por repositório no lote.
-- [ ] Resultado por repositório, sucessos parciais e continuação controlada após falhas.
+- [x] Fetch All / Fetch dos repositórios selecionados.
+- [x] Pull All / Pull dos repositórios selecionados.
+- [x] Push All / Push dos repositórios selecionados.
+- [x] Checkout All / Checkout dos repositórios selecionados.
+- [x] Pré-validação e revisão das operações por repositório no lote.
+- [x] Resultado por repositório, sucessos parciais e continuação controlada após falhas.
+- [x] Ordem de execução por contexto, com arraste de Cards e setas na Lista, salva no navegador.
+- [x] Validar manualmente os cenários coletivos possíveis com dois repositórios de teste.
+- [ ] Confirmar os testes e a cobertura das correções finais do frontend.
+
+Na listagem do Mission Control, catálogo ou workspace, escolha o escopo **selecionados** ou **todos** e a ação. **Todos** inclui todos os repositórios da página, inclusive os ocultos pelos filtros; o dialog permite ajustar a seleção antes da revisão. O botão **Fetch All** no workspace abre essa mesma revisão com todos os repositórios do workspace selecionados.
+
+**Todos** é o escopo inicial. A numeração indica a ordem de execução: nos Cards, da esquerda para a direita e de cima para baixo, com o número no canto inferior direito; na Lista, de cima para baixo, com o número à esquerda. Arraste um Card pela sua área ou use os botões quadrados de subir/descer da Lista; Alt + seta para cima/baixo também permite mover pelo teclado. Ao mover, o seletor de ordenação passa para **Ordem de execução**. As opções A → Z e Z → A continuam disponíveis e também determinam a sequência de um novo lote.
+
+Na Lista, os botões usam o SVG de chevron Cosmic e cada um ocupa metade da faixa lateral, acompanhando a altura da linha. Nos Cards, uma prévia opaca acompanha o cursor e os demais abrem espaço durante o arraste, com animação desativada quando há preferência por movimento reduzido. A nova ordem só é salva ao soltar sobre a coleção; cancelar o arraste ou soltar fora mantém a ordem anterior.
+
+O destino do arraste usa as posições da grade registradas no início do gesto, acompanhando o deslocamento da coleção durante a rolagem. Assim, um card animado passando sob o cursor não provoca trocas repetidas; os espaços entre cards também aceitam o drop.
+
+A ordem personalizada é compartilhada entre Cards/Lista e salva no navegador por contexto da página (workspace, catálogo ou Mission Control). Filtros não renumeram a lista completa: itens ocultos mantêm suas posições, podendo haver intervalos na numeração visível. Mover com um filtro ativo reorganiza somente as posições dos itens visíveis. **Todos** inclui os ocultos nessa sequência; **Selecionados** segue a mesma ordem, independentemente da sequência em que os checkboxes foram marcados. Novos cadastros entram após os itens salvos, e cadastros removidos não aparecem. Uma revisão já preparada mantém a ordem daquele lote; para usar uma nova sequência, iniciar **Novo lote**. Durante processamento do lote, a reordenação fica bloqueada.
+
+A revisão consulta cada repositório sem executar a mutação e mostra origem/destino e comandos. Fetch usa `origin`, ou o primeiro remoto configurado quando não há `origin`, mostrado antes de executar; não faz prune. Pull e Push exigem upstream remoto configurado para o branch atual. Pull permanece fast-forward only; Push não usa force nem publica tags. Checkout exige branch local existente, preserva alterações e não cria branch/tracking automaticamente. Repositórios sem remoto ou já no branch solicitado são ignorados explicitamente; erros de revisão não impedem executar os outros itens preparados.
+
+Ao executar, o cliente processa um repositório por vez usando os tokens revisados nas APIs individuais. O backend continua revalidando o estado e o perfil efetivo sob o lock compartilhado do diretório Git; alterações externas invalidam o plano, sem nova tentativa automática. Cada request preserva seu contexto: workspace tem prioridade de perfil, enquanto ações do catálogo/Mission Control usam o contexto individual do repositório, sem escolher um workspace implicitamente.
+
+Uma falha pausa o lote. **Continuar pendentes** executa somente os itens ainda preparados; sucessos e falhas anteriores não são reenviados. A falha pode ter efeitos parciais, que ficam disponíveis para inspeção nos resultados e no estado local. **Parar após o atual** aguarda a operação atual e sua atualização local, sem começar o próximo item e sem rollback. Fechar o dialog ou navegar dentro do aplicativo não reinicia nem encerra a sequência: o store mantém os resultados durante a sessão e a listagem permite reabri-los. **Novo lote** inicia outra seleção explicitamente; os resultados não constituem histórico persistente.
+
+Respostas perdidas usam os recibos e a reconciliação do Cosmic Loading System. O lote para e não reenvia o comando; depois da reconciliação, **Conferir estado sem repetir** atualiza o repositório e registra resultado não confirmado, sem inventar sucesso. Não iniciar outra mutação enquanto existir execução incerta. Recarregar/fechar o navegador perde o lote em memória e não desfaz comandos já concluídos; conferir o estado local antes de outra ação. Fila de jobs, persistência e acompanhamento SignalR permanecem na Milestone 7.
 
 ### Milestone 7 — Execução e observabilidade
 
@@ -217,6 +242,8 @@ A interface permite selecionar português, espanhol ou inglês e consultar o est
 - Excluir após confirmação: o workspace fica inativo no banco e seus vínculos são removidos em uma transação. Repositórios e arquivos no computador são preservados.
 - Estados de carregamento, lista vazia, erro com retry e mensagens em pt-BR, es e en.
 - API: `POST /api/Workspace/CreateWorkspace` com `{ "name": "Meu workspace", "repositoryIds": [1, 2] }` (`repositoryIds` é opcional), `GET /api/Workspace/GetAllWorkspaces?page=0&pageSize=10`, `PUT /api/Workspace/UpdateWorkspace` com `{ "id": 1, "name": "Novo nome" }` e `DELETE /api/Workspace/DeleteWorkspace?id=1`, documentadas no Scalar.
+
+Na confirmação de exclusão do workspace, **Remover todos os repositórios deste workspace do GitCosmos** vem desmarcado. Marcado, mostra os repositórios que serão removidos do cadastro global e os outros workspaces que perderão seus vínculos. Os arquivos locais, pastas `.git` e históricos não são apagados. O parâmetro opcional `removeRepositories=true` em `DELETE /api/Workspace/DeleteWorkspace?id=1&removeRepositories=true` executa a exclusão do workspace e dos cadastros/vínculos em uma única transação; falhas desfazem as mudanças no banco. Desmarcado, mantém os repositórios cadastrados e seus vínculos com os demais workspaces.
 - IDs inválidos retornam HTTP 400, workspaces inexistentes/inativos retornam 404 e conflitos de nome retornam 409, com mensagens nos três idiomas.
 
 O tooling EF 10.0.8 está fixado em `dotnet-tools.json`; para gerar migrations futuras, execute `dotnet tool restore` na raiz. Essa ferramenta não precisa ser executada para iniciar a aplicação.
@@ -632,7 +659,7 @@ Os botões primários preenchidos seguem o [Cosmic Button System](docs/cosmic-bu
 
 O feedback de processamento segue o [Cosmic Loading System](docs/cosmic-loading-system.md): Triple Planet em páginas/dialogs e Cosmic Ring em ações/estados individuais. Cargas bloqueantes usam overlay fosco com bloqueio de teclado, foco e interação; operações independentes mantêm feedback por repositório. Toda nova funcionalidade assíncrona deve implementar o indicador apropriado até a conclusão e a atualização da interface.
 
-Mutações possuem recibos transitórios de execução consultáveis após perda de conexão, sem repetição automática do comando. Recibos desconhecidos são apresentados como resultado não confirmado. SignalR operacional, executor de lotes e histórico persistente continuam no roadmap. Os novos testes e a cobertura deste incremento aguardam execução manual de `scripts/Test.ps1`.
+Mutações possuem recibos transitórios de execução consultáveis após perda de conexão, sem repetição automática do comando. Recibos desconhecidos são apresentados como resultado não confirmado. A Milestone 6 coordena lotes sequenciais no cliente; SignalR operacional, jobs no backend e histórico persistente continuam no roadmap. Os novos testes e a cobertura deste incremento aguardam execução manual de `scripts/Test.ps1`.
 
 Todos os dialogs existentes usam a base Vue compartilhada sobre PrimeVue, com variantes **Cosmic Dialog** e **Cosmic Dialog Extended**. Cabeçalhos com ícones contextuais, ações alinhadas à direita, foco visível, rolagem interna e dimensões responsivas seguem a biblioteca visual oficial v3. Tokens e preferências Cosmic Dark/Light permanecem centralizados e preservados.
 

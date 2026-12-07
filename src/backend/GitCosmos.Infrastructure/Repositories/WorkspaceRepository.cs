@@ -44,6 +44,19 @@ public class WorkspaceRepository(GitCosmosDbContext context) : Repository<Worksp
         return workspace.Id;
     }
 
+    public async Task<int> DeleteWithRepositoriesAsync(Workspace workspace, CancellationToken cancellationToken = default)
+    {
+        // All database changes succeed or roll back together; no Git/filesystem calls.
+        await using var transaction = await Context.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, cancellationToken);
+        var repositoryIds = await Context.WorkspaceRepositories.Where(link => link.WorkspaceId == workspace.Id)
+            .Select(link => link.GitRepositoryId).ToListAsync(cancellationToken);
+        await Context.WorkspaceRepositories.Where(link => repositoryIds.Contains(link.GitRepositoryId)).ExecuteDeleteAsync(cancellationToken);
+        await Context.GitRepositories.Where(repository => repositoryIds.Contains(repository.Id)).ExecuteDeleteAsync(cancellationToken);
+        await Context.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return workspace.Id;
+    }
+
     public async Task<WorkspacePage> GetPageAsync(int page, int pageSize, CancellationToken cancellationToken = default)
     {
         var query = Context.Workspaces.AsNoTracking().Where(x => x.Active);

@@ -31,6 +31,53 @@ public class RepositoryCatalogTests
         new(catalog.Object, status ?? Mock.Of<IRepositoryStatusReader>(), changes ?? Mock.Of<IRepositoryChangesReader>(), inspector ?? Mock.Of<IGitRepositoryInspector>(), folders ?? Mock.Of<IChildFolderReader>(), cloner ?? Mock.Of<IRepositoryCloner>());
 
     [Fact]
+    public async Task RemovalDeletesOnlyRegistrationAndAllLinksAndAllowsRegisteringTheSamePathAgain()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "gitcosmos-registration-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(Path.Combine(path, ".git"));
+        await File.WriteAllTextAsync(Path.Combine(path, "keep.txt"), "working tree");
+        await File.WriteAllTextAsync(Path.Combine(path, ".git", "HEAD"), "ref: refs/heads/main\n");
+        try
+        {
+            await using var connection = new SqliteConnection("Data Source=:memory:"); await connection.OpenAsync();
+            await using var context = new GitCosmosDbContext(new DbContextOptionsBuilder<GitCosmosDbContext>().UseSqlite(connection).Options);
+            await context.Database.MigrateAsync(); var catalog = new RepositoryCatalogRepository(context);
+            var saved = await catalog.RegisterAsync(new GitRepository { Name = "Repo", LocalPath = path, PathKey = path.ToUpperInvariant() });
+            var other = await catalog.RegisterAsync(new GitRepository { Name = "Other", LocalPath = "C:/Other", PathKey = "C:/OTHER" });
+            var first = new Workspace { Name = "First", NameKey = "FIRST" }; var second = new Workspace { Name = "Second", NameKey = "SECOND", Active = false };
+            var profile = new GitProfile { Name = "Profile", NameKey = "PROFILE" };
+            context.AddRange(first, second, profile); await context.SaveChangesAsync();
+            context.WorkspaceRepositories.AddRange(new() { WorkspaceId = first.Id, GitRepositoryId = saved.Repository.Id }, new() { WorkspaceId = second.Id, GitRepositoryId = saved.Repository.Id }, new() { WorkspaceId = first.Id, GitRepositoryId = other.Repository.Id });
+            context.GitProfileBindings.Add(new() { GitRepositoryId = saved.Repository.Id, GitProfileId = profile.Id });
+            await context.SaveChangesAsync();
+            Assert.True(await catalog.RemoveAsync(saved.Repository.Id));
+            Assert.Null(await catalog.FindAsync(saved.Repository.Id)); Assert.NotNull(await catalog.FindAsync(other.Repository.Id));
+            Assert.Single(await context.WorkspaceRepositories.AsNoTracking().ToListAsync()); Assert.Empty(await context.GitProfileBindings.AsNoTracking().ToListAsync());
+            Assert.Equal(2, await context.Workspaces.CountAsync()); Assert.Single(await context.GitProfiles.ToListAsync());
+            Assert.Equal("working tree", await File.ReadAllTextAsync(Path.Combine(path, "keep.txt")));
+            Assert.Equal("ref: refs/heads/main\n", await File.ReadAllTextAsync(Path.Combine(path, ".git", "HEAD")));
+            Assert.False(await catalog.RemoveAsync(saved.Repository.Id));
+            var restored = await catalog.RegisterAsync(new GitRepository { Name = "Repo", LocalPath = path, PathKey = path.ToUpperInvariant() });
+            Assert.True(restored.Created); Assert.Empty(restored.Repository.Workspaces);
+        }
+        finally { Directory.Delete(path, true); }
+    }
+
+    [Fact]
+    public async Task RemovalValidatesIdentityPropagatesCancellationAndNeverReadsOrMutatesGit()
+    {
+        var catalog = new Mock<IRepositoryCatalogRepository>(); var reader = new Mock<IRepositoryStatusReader>(MockBehavior.Strict);
+        var service = Service(catalog, status: reader.Object); using var source = new CancellationTokenSource();
+        await Assert.ThrowsAsync<ValidationAppException>(() => service.RemoveAsync(0, source.Token));
+        await Assert.ThrowsAsync<NotFoundAppException>(() => service.RemoveAsync(7, source.Token));
+        catalog.Setup(x => x.RemoveAsync(7, source.Token)).ReturnsAsync(true);
+        Assert.Equal(7, (await service.RemoveAsync(7, source.Token)).Result);
+        catalog.Setup(x => x.RemoveAsync(7, source.Token)).ThrowsAsync(new OperationCanceledException(source.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => service.RemoveAsync(7, source.Token));
+        reader.VerifyNoOtherCalls(); catalog.Verify(x => x.FindAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
     public async Task RegistryPersistsStandaloneRepositoriesWithoutDuplicatingSharedPaths()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:"); await connection.OpenAsync();
@@ -156,6 +203,8 @@ public class RepositoryCatalogTests
     {
         using var source = new CancellationTokenSource(); var service = new Mock<IRepositoryCatalogService>();
         var snapshot = new CustomResponse<RepositoryCatalogResponse> { Success = success };
+        var removed = new CustomResponse<int> { Success = success };
+        service.Setup(x => x.RemoveAsync(2, source.Token)).ReturnsAsync(removed);
         var added = new CustomResponse<RepositoryImportResponse> { Success = success };
         var change = new CustomResponse<RepositoryChangesResponse> { Success = success };
         var diff = new CustomResponse<GitFileDiff> { Success = success }; var preview = new CustomResponse<RepositoryClonePlan> { Success = success }; var cloned = new CustomResponse<WorkspaceRepositoryResponse> { Success = success };
@@ -166,6 +215,7 @@ public class RepositoryCatalogTests
         service.Setup(x => x.PreviewAsync(It.IsAny<CatalogCloneRequest>(), source.Token)).ReturnsAsync(preview);
         service.Setup(x => x.CloneAsync(It.IsAny<CatalogCloneRequest>(), source.Token)).ReturnsAsync(cloned);
         var controller = new RepositoryCatalogController(service.Object);
+        Assert.Equal(success ? 200 : 400, Assert.IsAssignableFrom<ObjectResult>(await controller.RemoveRepository(2, source.Token)).StatusCode);
         foreach (var result in new[] { await controller.GetExplorer(source.Token), await controller.GetOverview(source.Token), await controller.AddRepository(new("path"), source.Token), await controller.GetChanges(2, source.Token), await controller.GetDiff(new(2,"file","working"),source.Token), await controller.Preview(new("url","parent"),source.Token), await controller.CloneRepository(new("url","parent","destination"),source.Token) })
             Assert.Equal(success ? 200 : 400, Assert.IsAssignableFrom<ObjectResult>(result).StatusCode);
         await using var app = ApiTestHost.Build(); using var scope = app.Services.CreateScope();

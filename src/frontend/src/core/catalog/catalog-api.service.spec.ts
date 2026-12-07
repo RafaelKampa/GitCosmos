@@ -16,4 +16,9 @@ it('uses standalone catalog endpoints, language and cancellation without requiri
   await api.getStatus(7, source.signal); await api.getUpdates('server cursor', 42, source.signal);
   expect(fetch.mock.calls.at(-2)![0]).toBe('/api/RepositoryCatalog/GetStatus?repositoryId=7'); expect(fetch.mock.calls.at(-1)![0]).toBe('/api/RepositoryWatch/GetUpdates?session=server%20cursor&cursor=42');
   await api.getStatus(7); await api.getUpdates('', 0);
+  const removal = new AbortController(); await api.removeRepository(7, removal.signal);
+  expect(fetch.mock.calls.at(-1)![0]).toBe('/api/RepositoryCatalog/RemoveRepository?repositoryId=7');
+  expect(fetch.mock.calls.at(-1)![1]).toMatchObject({ method: 'DELETE', headers: { 'Accept-Language': 'es' } });
+  removal.abort(); expect(fetch.mock.calls.at(-1)![1].signal.aborted).toBe(true);
+  await api.removeRepository(7);
 });

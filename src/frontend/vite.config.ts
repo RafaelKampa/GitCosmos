@@ -11,6 +11,7 @@ export default defineConfig({
   },
   test: {
     environment: 'jsdom',
+    setupFiles: ['./tests/setup.ts'],
     // Avoid starting a separate Node process for each file on Windows.
     // Keep each file isolated and run only one worker at a time.
     pool: 'threads',

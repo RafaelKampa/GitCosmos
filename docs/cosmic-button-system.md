@@ -20,6 +20,8 @@ O branco sobre `#EA580C` tem contraste de aproximadamente **3,56:1**. Em 05/12/2
 
 ## Componentes e ícones
 
+Botões de remoção nos dialogs usam preenchimento vermelho escuro, texto e ícones brancos nos dois temas: normal `--gc-button-remove-background` (#991B1B), hover #7F1D1D e pressionado #450A0A. As cores ficam nos tokens; a regra compartilhada cobre botões danger preenchidos do PrimeVue e os controles nativos de remoção de repositório/workspace. Foco visível e disabled permanecem; variantes text/outlined/link mantêm sua apresentação.
+
 Usar `CosmicButton` para novas ações compartilhadas, com `cosmic-icon` correspondente à ação, mantendo o texto traduzido:
 
 ```vue
@@ -27,7 +29,7 @@ Usar `CosmicButton` para novas ações compartilhadas, com `cosmic-icon` corresp
 <CosmicButton :label="i18n.t('editCancel')" cosmic-icon="close" severity="secondary" @click="close" />
 ```
 
-Botões primários preenchidos selecionam automaticamente a versão branca. `severity="danger"` preserva a cor semântica do PrimeVue com conteúdo branco. Variantes neutras, `text`, `outlined` e `link` usam a arte colorida original e não recebem o gradiente. Nos dialogs, ações destrutivas nativas usam `danger-action` ou `workspace-danger-action`, com cores de perigo e ícones coloridos sobre o fundo semântico suave existente.
+Botões primários preenchidos selecionam automaticamente a versão branca. `severity="danger"` usa conteúdo branco; nos dialogs, o fundo preenchido recebe o vermelho escuro documentado acima. Variantes neutras, `text`, `outlined` e `link` usam a arte colorida original e não recebem o gradiente. Os controles nativos `workspace-danger-action` e `repository-action-confirm.danger-action` nos dialogs também usam vermelho escuro com conteúdo branco; as demais ações `danger-action` mantêm o fundo semântico suave e os ícones coloridos existentes.
 
 Em botões nativos já existentes, usar `CosmicActionIndicator` com `on-primary` somente quando o fundo exigir conteúdo branco:
 

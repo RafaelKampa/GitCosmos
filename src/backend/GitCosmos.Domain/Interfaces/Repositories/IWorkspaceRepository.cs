@@ -12,6 +12,7 @@ public interface IWorkspaceRepository : IRepository<Workspace>
     Task<Workspace?> GetFullByIdAsync(int id, CancellationToken cancellationToken = default);
     Task<int> UpdateAsync(Workspace workspace, CancellationToken cancellationToken = default);
     Task<int> DeleteAsync(Workspace workspace, CancellationToken cancellationToken = default);
+    Task<int> DeleteWithRepositoriesAsync(Workspace workspace, CancellationToken cancellationToken = default);
     Task<WorkspacePage> GetPageAsync(int page, int pageSize, CancellationToken cancellationToken = default);
 }
 

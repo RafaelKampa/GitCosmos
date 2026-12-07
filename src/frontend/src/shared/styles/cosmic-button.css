@@ -13,3 +13,19 @@
   background: var(--gc-button-primary-pressed-background);
 }
 /* Existing violet focus rings and theme-specific disabled rules remain authoritative. */
+
+/* Removal controls inside dialogs share a dark red fill in both themes. */
+.cosmic-dialog :is(.workspace-danger-action, .repository-action-confirm.danger-action, .p-button-danger:not(.p-button-text):not(.p-button-outlined):not(.p-button-link)) {
+  color: var(--gc-button-remove-text);
+  background: var(--gc-button-remove-background);
+  border-color: var(--gc-button-remove-background);
+}
+.cosmic-dialog :is(.workspace-danger-action, .repository-action-confirm.danger-action, .p-button-danger:not(.p-button-text):not(.p-button-outlined):not(.p-button-link)):hover:not(:disabled) {
+  color: var(--gc-button-remove-text);
+  background: var(--gc-button-remove-hover-background);
+  border-color: var(--gc-button-remove-hover-background);
+}
+.cosmic-dialog :is(.workspace-danger-action, .repository-action-confirm.danger-action, .p-button-danger:not(.p-button-text):not(.p-button-outlined):not(.p-button-link)):active:not(:disabled) {
+  background: var(--gc-button-remove-pressed-background);
+  border-color: var(--gc-button-remove-pressed-background);
+}

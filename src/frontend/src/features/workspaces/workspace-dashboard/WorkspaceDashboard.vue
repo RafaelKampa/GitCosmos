@@ -25,6 +25,7 @@ const loading = ref(true);
 const error = ref('');
 const managing = ref(false);
 const settingsOpen = ref(false);
+const overview = ref<InstanceType<typeof RepositoryOverview> | null>(null);
 const repositories = computed(() => dashboard.value?.repositories.map(repo => ({ ...repo, workspaceIds: [props.workspaceId] })) ?? []);
 let request: AbortController | undefined;
 async function load(preserveDashboard = false) {
@@ -46,7 +47,8 @@ async function load(preserveDashboard = false) {
 onMounted(load);
 watch(() => explorer.index, snapshot => {
   if (!dashboard.value) return;
-  dashboard.value = { ...dashboard.value, repositories: dashboard.value.repositories.map(repo => {
+  const membership = snapshot.workspaces.some(item => item.id === props.workspaceId);
+  dashboard.value = { ...dashboard.value, repositories: dashboard.value.repositories.filter(repo => !membership || snapshot.repositories.some(item => item.id === repo.id && item.workspaceIds.includes(props.workspaceId))).map(repo => {
     const current = snapshot.repositories.find(item => item.id === repo.id && item.localPath === repo.localPath);
     return current && current.state !== 'unknown' ? { ...repo, status: current.status, state: current.state, error: current.error } : repo;
   }) };
@@ -64,12 +66,12 @@ useLoadingScope(() => loading.value, { blocking: true, label: 'dashboardLoading'
 <p class="page-description">{{ i18n.t('workspaceOverview') }}</p>
 </div>
 <div class="page-actions">
-<div class="workspace-fetch-actions"><button class="workspace-git-action" type="button" disabled :title="i18n.t('workspaceFetchAllUpcoming')"><img :src="fetchIcon" alt="" aria-hidden="true" /><span>{{ i18n.t('workspaceFetchAll') }}</span></button><FetchOptions :disabled="loading" @local="load(true)" /></div>
+<div class="workspace-fetch-actions"><button class="workspace-git-action" type="button" :disabled="loading || !repositories.length" @click="overview?.openBatch('fetch', true)"><img :src="fetchIcon" alt="" aria-hidden="true" /><span>{{ i18n.t('workspaceFetchAll') }}</span></button><FetchOptions :disabled="loading" @local="load(true)" /></div>
 <button class="workspace-git-action" type="button" :disabled="!dashboard || loading" @click="managing = true"><img :src="orbitIcon" alt="" aria-hidden="true" /><span>{{ i18n.t('workspaceRepositoriesButton') }}</span></button>
 </div>
 </div>
     <p v-if="error" role="alert">{{ error }}</p>
-<RepositoryOverview v-if="!error" :repositories="repositories" :workspace-id="workspaceId" :scope-key="'workspace:' + workspaceId" :loading="loading" />
+<RepositoryOverview v-if="!error" ref="overview" :repositories="repositories" :workspace-id="workspaceId" :scope-key="'workspace:' + workspaceId" :loading="loading" />
     <p v-if="dashboard && !loading && !error && repositories.length === 0" class="muted">{{ i18n.t('dashboardEmpty') }}</p>
     <WorkspaceRepositoriesDialog v-if="managing && dashboard && !loading && !error" :workspace="{ id: workspaceId, name: dashboard.name }" @close="managing = false" @changed="load(); emit('catalogChanged')" />
     <GitContextSettingsDialog v-if="settingsOpen && dashboard" :visible="settingsOpen" kind="workspace" :workspace-id="workspaceId" :context-name="dashboard.name" @close="settingsOpen = false" />

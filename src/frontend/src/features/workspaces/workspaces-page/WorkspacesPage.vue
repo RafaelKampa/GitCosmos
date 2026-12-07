@@ -93,8 +93,8 @@ function create(name: string, repositoryIds?: number[]) {
 function rename(id: number, name: string) {
   return mutate(signal => api.updateWorkspace({ id, name }, signal), () => { action.value = null; });
 }
-function remove(id: number) {
-  return mutate(signal => api.deleteWorkspace(id, signal), () => { action.value = null; });
+function remove(id: number, removeRepositories = false) {
+  return mutate(signal => removeRepositories ? api.deleteWorkspace(id, signal, true) : api.deleteWorkspace(id, signal), () => { action.value = null; });
 }
 function openAction(workspace: WorkspaceResponse, mode: 'rename' | 'delete') {
   dialogError.value = '';
@@ -150,7 +150,7 @@ useLoadingScope(() => saving.value, { label: 'loadingOperation' });
     </template>
     <WorkspaceActionDialog v-if="action" :key="action.mode + ':' + action.workspace.id"
       :workspace="action.workspace" :mode="action.mode" :busy="saving" :error="dialogError"
-      @rename="rename(action.workspace.id, $event)" @delete="remove(action.workspace.id)" @cancel="cancelAction" />
+      @rename="rename(action.workspace.id, $event)" @delete="remove(action.workspace.id, $event)" @cancel="cancelAction" />
     <WorkspaceRepositoriesDialog v-if="repositoryWorkspace" :key="repositoryWorkspace.id" :workspace="repositoryWorkspace"
       @changed="load(); emit('catalogChanged')" @close="repositoryWorkspace = null" />
   </section>

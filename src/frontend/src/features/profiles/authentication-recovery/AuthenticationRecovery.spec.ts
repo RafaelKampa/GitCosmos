@@ -21,6 +21,25 @@ function receive(detail:unknown=notice){window.dispatchEvent(new CustomEvent(aut
 it('selects an alternative only for the failed context and action without retrying',async()=>{const api=vi.spyOn(GitProfileApiService.prototype,'getAll').mockResolvedValue(ok([profile]));const view=render();expect(view.findComponent(Dialog).exists()).toBe(false);receive(null);receive();await flushPromises();expect(view.getComponent(Dialog).props('visible')).toBe(true);expect(view.text()).toContain('Work');expect(view.text()).toContain('Permission denied');await view.get('.profile-recovery-choice').setValue('7');await view.get('.profile-recovery-choose').trigger('click');await flushPromises();expect(profileHeaders('/api/RepositoryBranch/Execute',body)).toEqual({'X-GitCosmos-Profile':'7'});expect(profileHeaders('/api/RepositoryBranch/Execute',JSON.stringify({...scope,operation:'merge'}))).toEqual({});expect(api).toHaveBeenCalledTimes(1);expect(view.findComponent(Dialog).exists()).toBe(false);clearAlternative(scope);});
 it('queues failures and offers profile creation while warning about a completed commit',async()=>{vi.spyOn(GitProfileApiService.prototype,'getAll').mockResolvedValue(ok([profile]));const view=render();receive({...notice,profileName:'machine',partial:true});receive({...notice,message:'Second error'});await flushPromises();expect(view.find('.profile-partial').exists()).toBe(true);await view.get('.profile-recovery-create').trigger('click');view.getComponent(Dialog).vm.$emit('update:visible',false);await flushPromises();expect(view.findComponent(ProfileEditor).exists()).toBe(true);view.getComponent(ProfileEditor).vm.$emit('close');await flushPromises();await view.get('.profile-recovery-create').trigger('click');view.getComponent(ProfileEditor).vm.$emit('saved',profile);await flushPromises();expect((view.get('select').element as HTMLSelectElement).value).toBe('7');view.getComponent(Dialog).vm.$emit('update:visible',false);await flushPromises();expect(view.text()).toContain('Second error');view.getComponent(Dialog).vm.$emit('update:visible',false);await flushPromises();expect(view.findComponent(Dialog).exists()).toBe(false);});
 it.each([new ApiError('Localized'),new Error('private'),null])('reports loading errors and allows retry %s',async cause=>{const api=vi.spyOn(GitProfileApiService.prototype,'getAll').mockResolvedValue(ok([profile]));if(cause)api.mockRejectedValueOnce(cause);else api.mockResolvedValueOnce(ok(null));const view=render();receive();await flushPromises();expect(view.text()).not.toContain('private');const retry=view.findAll('p[role=alert] button')[0]!;await retry.trigger('click');await flushPromises();expect(view.findAll('[role=alert]')).toHaveLength(1);});
+it('hides recovery while editing a new profile and restores the failed action without retrying', async () => {
+  const api = vi.spyOn(GitProfileApiService.prototype, 'getAll').mockResolvedValue(ok([profile]));
+  const view = render(); receive(); await flushPromises();
+  await view.get('.profile-recovery-create').trigger('click');
+  expect(view.getComponent(Dialog).props('visible')).toBe(false);
+  expect(view.find('.profile-recovery-choice').exists()).toBe(false);
+  expect(view.findComponent(ProfileEditor).exists()).toBe(true);
+  view.getComponent(ProfileEditor).vm.$emit('close'); await flushPromises();
+  expect(view.getComponent(Dialog).props('visible')).toBe(true);
+  expect(view.text()).toContain(notice.message);
+  expect(api).toHaveBeenCalledTimes(1);
+  await view.get('.profile-recovery-create').trigger('click');
+  view.getComponent(ProfileEditor).vm.$emit('saved', profile); await flushPromises();
+  expect(view.getComponent(Dialog).props('visible')).toBe(true);
+  expect(view.findComponent(ProfileEditor).exists()).toBe(false);
+  expect((view.get('select').element as HTMLSelectElement).value).toBe('7');
+  expect(api).toHaveBeenCalledTimes(2);
+  expect(profileHeaders('/api/RepositoryBranch/Execute', body)).toEqual({});
+});
 it.each([false,true])('cancels loading and ignores late responses (failure=%s)',async failed=>{const pending=deferred<any>();const api=vi.spyOn(GitProfileApiService.prototype,'getAll').mockReturnValue(pending.promise);const view=render();receive();await flushPromises();const signal=api.mock.calls[0]![0]!;view.unmount();page=undefined;expect(signal.aborted).toBe(true);if(failed)pending.reject(new Error('late'));else pending.resolve(ok([profile]));await flushPromises();receive();expect(api).toHaveBeenCalledTimes(1);});
 
 it.each(['pt-BR', 'es', 'en'] as const)('loads recovery choices using the current %s language without retrying a Git operation', async language => {

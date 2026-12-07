@@ -9,13 +9,16 @@ namespace GitCosmos.Application.UseCases.Workspaces;
 
 public class DeleteWorkspaceUseCase(IWorkspaceRepository workspaceRepository)
 {
-    public async Task<CustomResponse<int?>> DeleteAsync(int id, CancellationToken cancellationToken = default)
+    public Task<CustomResponse<int?>> DeleteAsync(int id, CancellationToken cancellationToken = default) => DeleteAsync(id, false, cancellationToken);
+
+    public async Task<CustomResponse<int?>> DeleteAsync(int id, bool removeRepositories, CancellationToken cancellationToken = default)
     {
         new WorkspaceIdValidator().ValidateAndThrowApp(id);
         var workspace = await workspaceRepository.GetFullByIdAsync(id, cancellationToken)
             ?? throw new NotFoundAppException(LocalizedText.Get("workspace.not_found"));
         workspace.Deactivate();
-        await workspaceRepository.DeleteAsync(workspace, cancellationToken);
+        if (removeRepositories) await workspaceRepository.DeleteWithRepositoriesAsync(workspace, cancellationToken);
+        else await workspaceRepository.DeleteAsync(workspace, cancellationToken);
         return CustomResponse<int?>.Ok(workspace.Id, LocalizedText.Get("workspace.deleted"));
     }
 }

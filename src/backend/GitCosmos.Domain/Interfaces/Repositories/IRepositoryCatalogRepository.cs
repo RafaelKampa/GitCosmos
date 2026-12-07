@@ -9,4 +9,5 @@ public interface IRepositoryCatalogRepository
     Task<RepositoryCatalog> GetAsync(CancellationToken cancellationToken = default);
     Task<GitRepository?> FindAsync(int id, CancellationToken cancellationToken = default);
     Task<RegisteredRepository> RegisterAsync(GitRepository candidate, CancellationToken cancellationToken = default);
+    Task<bool> RemoveAsync(int repositoryId, CancellationToken cancellationToken = default);
 }

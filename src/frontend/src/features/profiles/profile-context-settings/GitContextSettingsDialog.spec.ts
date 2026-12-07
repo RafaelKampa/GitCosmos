@@ -5,6 +5,7 @@ import PrimeVue from 'primevue/config';
 import Dialog from 'primevue/dialog';
 import GitContextSettingsDialog from './GitContextSettingsDialog.vue';
 import ProfileScopePanel from '../profile-scope-panel/ProfileScopePanel.vue';
+import RepositoryRemoveDialog from '../../repositories/repository-remove-dialog/RepositoryRemoveDialog.vue';
 
 vi.mock('primevue/dialog', () => ({ default: {
   name: 'Dialog', props: ['visible', 'header', 'closable'], emits: ['update:visible'],
@@ -14,7 +15,7 @@ vi.mock('primevue/dialog', () => ({ default: {
 describe('Git context settings dialog', () => {
   beforeEach(() => setActivePinia(createPinia()));
   function render(kind: 'repository' | 'workspace', repositoryId = 0, workspaceId = 0, attachTo?: HTMLElement) {
-    return mount(GitContextSettingsDialog, { attachTo, props: { visible: true, kind, repositoryId, workspaceId, contextName: 'GitCosmos' }, global: { plugins: [PrimeVue], stubs: { ProfileScopePanel: true } } });
+    return mount(GitContextSettingsDialog, { attachTo, props: { visible: true, kind, repositoryId, workspaceId, contextName: 'GitCosmos' }, global: { plugins: [PrimeVue], stubs: { ProfileScopePanel: true, RepositoryRemoveDialog: true } } });
   }
 
   it.each([
@@ -26,6 +27,20 @@ describe('Git context settings dialog', () => {
     expect(page.get('.settings-section-card h2').text()).toBe('Perfil Git');
     expect(page.get('.settings-help').attributes('aria-label')).toBe('Ajuda sobre perfis Git');
     expect(page.getComponent(ProfileScopePanel).props()).toMatchObject({ repositoryId, workspaceId });
+    expect(page.find('.repository-remove-open').exists()).toBe(kind === 'repository');
+  });
+
+  it('opens the shared registration removal confirmation and restores settings on cancel', async () => {
+    const page = render('repository', 8, 3);
+    try {
+      await page.get('.repository-remove-open').trigger('click');
+      expect(page.getComponent(RepositoryRemoveDialog).props()).toMatchObject({ repositoryId: 8, workspaceId: 3, name: 'GitCosmos' });
+      page.getComponent(RepositoryRemoveDialog).vm.$emit('close'); await flushPromises();
+      expect(page.findComponent(RepositoryRemoveDialog).exists()).toBe(false); expect(page.find('.repository-remove-open').exists()).toBe(true);
+      await page.get('.repository-remove-open').trigger('click');
+      page.getComponent(RepositoryRemoveDialog).vm.$emit('removed'); await flushPromises();
+      expect(page.emitted('changed')).toHaveLength(1); expect(page.emitted('close')).toHaveLength(1);
+    } finally { page.unmount(); }
   });
 
   it('closes on dialog request and keeps settings changes in the dialog', async () => {

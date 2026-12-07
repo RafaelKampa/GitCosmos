@@ -31,7 +31,7 @@ export const useExplorerPreferences = defineStore('explorer-preferences', () => 
   const historyNavigation = ref<Record<number, { branch: string; sha?: string; revision: number; stash?: boolean }>>({});
   const historyFilters = ref<Record<number, { branch: string; search: string }>>({});
   function scope(key: string) {
-    filters.value[key] ??= { search: '', status: 'all', favoritesOnly: false, sort: 'name' };
+    filters.value[key] ??= { search: '', status: 'all', favoritesOnly: false, sort: 'manual' };
     selected.value[key] ??= [];
     return filters.value[key];
   }

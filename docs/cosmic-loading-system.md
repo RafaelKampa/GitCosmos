@@ -72,7 +72,7 @@ Sem resposta válida, o frontend mantém o recibo incerto fora do escopo do dial
 
 Falhas HTTP/Git preservam os mecanismos anteriores, incluindo Cosmic Git Error e saída técnica original. Uma resposta perdida não pode ser reconstruída a partir do recibo, que contém somente o estado; o aviso não inventa diagnóstico técnico.
 
-SignalR continua somente registrado. Hubs de acompanhamento, executor de lotes, fila e histórico persistente continuam pertencendo ao roadmap. O painel Operations não passou a simular essas funcionalidades.
+SignalR continua somente registrado. A Milestone 6 coordena lotes sequenciais no cliente sobre as APIs individuais, com estado e resultados em Pinia durante a sessão. Hubs de acompanhamento, fila de jobs e histórico persistente continuam na Milestone 7. O painel Operations não simula essas funcionalidades.
 
 ## Auditoria de integração
 
@@ -85,7 +85,7 @@ SignalR continua somente registrado. Hubs de acompanhamento, executor de lotes, 
 | Recursos Git | Branches, tracking, worktrees, tags, remotes, teste de conexão, submódulos e stash/Snapshot |
 | Consultas | Histórico, detalhes, diffs, árvores, comparação, conteúdo, histórico de arquivo e blame |
 | Desktop e configurações | Ferramentas externas, console, Explorer, seleção de pastas, perfis e vínculos de autenticação |
-| Lotes | Controles existentes permanecem indisponíveis; nenhum executor novo nesta entrega |
+| Lotes | Revisão e execução sequencial por repositório, Ring por item em processamento, escopo até a atualização final, pausa e resultados reais sem porcentagem fictícia |
 
 O cliente HTTP fornece feedback compartilhado também para as consultas auxiliares e atualizações de segurança. Operações locais de UI sem processamento, como abrir um menu já carregado ou expandir um nó, não ganham atraso artificial.
 

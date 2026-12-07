@@ -5,6 +5,7 @@ import type { RepositoryClonePlan, PreviewRepositoryCloneRequest, CloneWorkspace
 import type { WorkspaceRepositoryResponse } from '../workspaces/models/responses/workspace-repository-response.model';
 
 export class CatalogApiService extends ApiBaseService {
+  removeRepository(repositoryId: number, signal?: AbortSignal) { return this.delete<number>('/api/RepositoryCatalog/RemoveRepository?repositoryId=' + repositoryId, signal); }
   getExplorer(signal?: AbortSignal) { return this.get<CatalogSnapshot>('/api/RepositoryCatalog/GetExplorer', signal); }
   getOverview(signal?: AbortSignal) { return this.get<CatalogSnapshot>('/api/RepositoryCatalog/GetOverview', signal, null); }
   getStatus(repositoryId: number, signal?: AbortSignal) { return this.get<CatalogRepository>('/api/RepositoryCatalog/GetStatus?repositoryId=' + repositoryId, signal); }

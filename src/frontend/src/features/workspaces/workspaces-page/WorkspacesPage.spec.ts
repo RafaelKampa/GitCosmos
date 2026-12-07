@@ -238,6 +238,15 @@ describe('workspaces page', () => {
     expect(list).toHaveBeenLastCalledWith(0, expect.any(AbortSignal));
   });
 
+  it('sends the explicit repository removal choice when deleting a workspace', async () => {
+    vi.spyOn(WorkspaceApiService.prototype, 'getWorkspaces').mockResolvedValue(listing());
+    const remove = vi.spyOn(WorkspaceApiService.prototype, 'deleteWorkspace').mockResolvedValue({ success: true, result: 1, messages: [], errors: [] });
+    const page = render(); await flushPromises(); await rowAction(page, 'deleteWorkspace').trigger('click');
+    page.getComponent(WorkspaceActionDialog).vm.$emit('delete', true); await flushPromises();
+    expect(remove).toHaveBeenCalledWith(1, expect.any(AbortSignal), true);
+    expect(page.findComponent(WorkspaceActionDialog).exists()).toBe(false);
+  });
+
   it.each([new ApiError('Workspace not found'), new Error('technical')])('keeps a failed deletion open for review or retry', async failure => {
     vi.spyOn(WorkspaceApiService.prototype, 'getWorkspaces').mockResolvedValue(listing());
     vi.spyOn(WorkspaceApiService.prototype, 'deleteWorkspace').mockRejectedValue(failure);

@@ -9,8 +9,9 @@ export class WorkspaceApiService extends ApiBaseService {
     return this.put<WorkspaceResponse>('/api/Workspace/UpdateWorkspace', request, signal);
   }
 
-  deleteWorkspace(id: number, signal?: AbortSignal) {
+  deleteWorkspace(id: number, signal?: AbortSignal, removeRepositories = false) {
     const query = new URLSearchParams({ id: String(id) });
+    if (removeRepositories) query.set('removeRepositories', 'true');
     return this.delete<number>('/api/Workspace/DeleteWorkspace?' + query, signal);
   }
 

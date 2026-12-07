@@ -21,6 +21,9 @@ public class WorkspaceService(IWorkspaceRepository workspaceRepository) : IWorks
     public Task<CustomResponse<int?>> DeleteAsync(int id, CancellationToken cancellationToken = default) =>
         _deleteUseCase.DeleteAsync(id, cancellationToken);
 
+    public Task<CustomResponse<int?>> DeleteWithRepositoriesAsync(int id, CancellationToken cancellationToken = default) =>
+        _deleteUseCase.DeleteAsync(id, true, cancellationToken);
+
     public Task<CustomResponse<WorkspaceResponse>> CreateAsync(CreateWorkspaceRequest request, CancellationToken cancellationToken = default) =>
         _createUseCase.CreateAsync(request, cancellationToken);
 

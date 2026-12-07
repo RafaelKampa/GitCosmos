@@ -77,6 +77,13 @@ public class RepositoryCatalogUseCase(IRepositoryCatalogRepository catalog, IRep
     private Task<RegisteredRepository> RegisterAsync(LocalGitRepository root, CancellationToken cancellationToken) =>
         catalog.RegisterAsync(new GitRepository { Name = root.Name, LocalPath = root.LocalPath, PathKey = root.PathKey }, cancellationToken);
 
+    public async Task<CustomResponse<int>> RemoveAsync(int repositoryId, CancellationToken cancellationToken = default)
+    {
+        if (repositoryId <= 0) throw new ValidationAppException(LocalizedText.Get("repository.invalid_id"));
+        if (!await catalog.RemoveAsync(repositoryId, cancellationToken)) throw new NotFoundAppException(LocalizedText.Get("repository.link_not_found"));
+        return CustomResponse<int>.Ok(repositoryId);
+    }
+
     private async Task<GitRepository> FindAsync(int id, CancellationToken cancellationToken)
     {
         if (id <= 0) throw new ValidationAppException(LocalizedText.Get("repository.invalid_id"));

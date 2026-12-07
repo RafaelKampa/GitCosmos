@@ -27,13 +27,15 @@ public class WorkspaceController(IWorkspaceService workspaceService) : Controlle
 
     [HttpDelete(Name = "Workspace_DeleteWorkspace")]
     [Route("DeleteWorkspace")]
-    [EndpointSummary("Delete a workspace and its links, preserving repository files")]
+    [EndpointSummary("Delete a workspace, optionally unregistering its repositories without deleting files")]
     [ProducesResponseType<CustomResponse<int?>>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> DeleteWorkspace([FromQuery] int id, CancellationToken cancellationToken)
+    public async Task<IActionResult> DeleteWorkspace([FromQuery] int id, CancellationToken cancellationToken, [FromQuery] bool removeRepositories = false)
     {
-        var response = await workspaceService.DeleteAsync(id, cancellationToken);
+        var response = removeRepositories
+            ? await workspaceService.DeleteWithRepositoriesAsync(id, cancellationToken)
+            : await workspaceService.DeleteAsync(id, cancellationToken);
         if (!response.Success) return BadRequest(response);
         return Ok(response);
     }

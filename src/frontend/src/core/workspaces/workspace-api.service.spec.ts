@@ -37,6 +37,8 @@ it('sends localized PUT and DELETE requests with their payload, query and cancel
     method: 'DELETE', headers: { 'Accept-Language': 'es', 'X-GitCosmos-Execution-ID': expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i) },
   }));
   const signal = fetchMock.mock.calls[1]![1].signal as AbortSignal;
+  await api.deleteWorkspace(4, controller.signal, true);
+  expect(fetchMock).toHaveBeenLastCalledWith('/api/Workspace/DeleteWorkspace?id=4&removeRepositories=true', expect.objectContaining({ method: 'DELETE' }));
   controller.abort();
   expect(signal.aborted).toBe(true);
 });

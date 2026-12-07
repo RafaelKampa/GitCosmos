@@ -18,6 +18,16 @@ public class RepositoryCatalogRepository(GitCosmosDbContext context) : IReposito
     public Task<GitRepository?> FindAsync(int id, CancellationToken cancellationToken = default) =>
         context.GitRepositories.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id, cancellationToken);
 
+    public async Task<bool> RemoveAsync(int repositoryId, CancellationToken cancellationToken = default)
+    {
+        // Registration and workspace links only. Never touch the working tree or .git.
+        await using var transaction = await context.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
+        await context.WorkspaceRepositories.Where(x => x.GitRepositoryId == repositoryId).ExecuteDeleteAsync(cancellationToken);
+        var removed = await context.GitRepositories.Where(x => x.Id == repositoryId).ExecuteDeleteAsync(cancellationToken) == 1;
+        await transaction.CommitAsync(cancellationToken);
+        return removed;
+    }
+
     public async Task<RegisteredRepository> RegisterAsync(GitRepository candidate, CancellationToken cancellationToken = default)
     {
         await using var transaction = await context.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);

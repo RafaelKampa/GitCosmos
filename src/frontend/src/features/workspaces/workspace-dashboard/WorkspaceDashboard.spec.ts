@@ -4,6 +4,7 @@ import { createPinia, setActivePinia } from 'pinia';
 import PrimeVue from 'primevue/config';
 import WorkspaceDashboard from './WorkspaceDashboard.vue';
 import RepositoryOverview from '../../explorer/repository-overview/RepositoryOverview.vue';
+import BatchOperationDialog from '../../repositories/batch-operation-dialog/BatchOperationDialog.vue';
 import WorkspaceRepositoriesDialog from '../workspace-repositories-dialog/WorkspaceRepositoriesDialog.vue';
 import GitContextSettingsDialog from '../../profiles/profile-context-settings/GitContextSettingsDialog.vue';
 import { WorkspaceDashboardApiService } from '../../../core/workspaces/workspace-dashboard-api.service';
@@ -11,6 +12,7 @@ import { useLanguageStore } from '../../../core/i18n/language.store';
 import { ApiError } from '../../../core/api/api-error';
 import { useExplorerStore } from '../../../core/catalog/explorer.store';
 import { useLoadingStore } from '../../../core/loading/loading.store';
+import { useRepositoryOrder } from '../../../core/preferences/repository-order.store';
 import type { CustomResponse } from '../../../shared/models/custom-response.model';
 import type { WorkspaceDashboardResponse } from '../../../core/workspaces/models/responses/workspace-dashboard-response.model';
 
@@ -43,11 +45,12 @@ describe('workspace dashboard', () => {
     const pending = deferred();
     const api = vi.spyOn(WorkspaceDashboardApiService.prototype, 'getDashboard').mockReturnValueOnce(pending.promise).mockResolvedValue(empty);
     const page = render();
-    expect(page.get('[role="status"]').text()).toContain('Consultando');
+    expect(page.get('.repository-overview .cosmic-loading-section[role="status"]').text()).toContain('Consultando');
     expect(page.get('button').attributes('disabled')).toBeDefined();
     expect(page.get('a').attributes('href')).toBe('/');
     pending.resolve(populated); await flushPromises();
     expect(page.get('h1').text()).toContain('Team');
+    expect(page.find('.repository-overview .cosmic-loading-section').exists()).toBe(false);
     expect(page.findComponent(GitContextSettingsDialog).exists()).toBe(false);
     await page.get('.context-settings-trigger').trigger('click'); await flushPromises();
     expect(page.getComponent(GitContextSettingsDialog).props()).toMatchObject({ kind: 'workspace', workspaceId: 1, visible: true });
@@ -137,12 +140,14 @@ describe('workspace dashboard', () => {
     const fetchMock = vi.fn().mockImplementation(async () => new globalThis.Response(JSON.stringify(empty)));
     vi.stubGlobal('fetch', fetchMock);
     const page = render(); await flushPromises();
-    expect(page.findAll('.workspace-git-action')[1]!.text()).toBe('Repositories');
+    expect(page.findAll('.workspace-git-action')[1]!.text()).toBe('Repositorios');
     expect(fetchMock).toHaveBeenCalledWith('/api/WorkspaceDashboard/GetDashboard?workspaceId=1', expect.objectContaining({ headers: { 'Accept-Language': 'es' } }));
     expect(page.get('h1').text()).toBe('Team');
     useLanguageStore().setLanguage('en'); await flushPromises();
     expect(page.findAll('.workspace-git-action')[1]!.text()).toBe('Repositories');
     expect(fetchMock).toHaveBeenLastCalledWith('/api/WorkspaceDashboard/GetDashboard?workspaceId=1', expect.objectContaining({ headers: { 'Accept-Language': 'en' } }));
+    useLanguageStore().setLanguage('pt-BR'); await flushPromises();
+    expect(page.findAll('.workspace-git-action')[1]!.text()).toBe('Repositórios');
   });
 
   it('aborts stale requests after a workspace change and ignores their results', async () => {
@@ -163,5 +168,27 @@ describe('workspace dashboard', () => {
     expect(api.mock.calls[0]![1]!.aborted).toBe(true);
     if (success) pending.resolve(empty); else pending.reject(new Error('cancelled'));
     await flushPromises();
+  });
+  it('opens Fetch All with every repository and the workspace profile context', async () => {
+    vi.spyOn(WorkspaceDashboardApiService.prototype, 'getDashboard').mockResolvedValue(populated);
+    const page = render(); await flushPromises();
+    const fetch = page.findAll('.workspace-git-action')[0]!; expect(fetch.attributes('disabled')).toBeUndefined();
+    await fetch.trigger('click');
+    const dialog = page.getComponent(BatchOperationDialog);
+    // Initial execution order is alphabetical (missing, repo), not the API array.
+    expect(dialog.props()).toMatchObject({ operation: 'fetch', workspaceId: 1, initialSelection: [2, 1] });
+    dialog.vm.$emit('close'); await flushPromises(); expect(page.findComponent(BatchOperationDialog).exists()).toBe(false);
+    useRepositoryOrder().move('workspace:1', [2, 1], [2, 1], 1, 2); await flushPromises();
+    await fetch.trigger('click');
+    expect(page.getComponent(BatchOperationDialog).props()).toMatchObject({ operation: 'fetch', workspaceId: 1, initialSelection: [1, 2] });
+  });
+  it('removes forgotten repositories from the visible workspace when the catalog confirms membership', async () => {
+    vi.spyOn(WorkspaceDashboardApiService.prototype, 'getDashboard').mockResolvedValue(populated);
+    const page = render(); await flushPromises();
+    const repo = populated.result!.repositories[0]!;
+    useExplorerStore().index = { workspaces: [{ id: 1, name: 'Team' }], repositories: [{ ...repo, workspaceIds: [1] }] };
+    await flushPromises(); expect(page.getComponent(RepositoryOverview).props('repositories').map((item: {id: number}) => item.id)).toEqual([repo.id]);
+    useExplorerStore().index = { workspaces: [{ id: 1, name: 'Team' }], repositories: [] };
+    await flushPromises(); expect(page.getComponent(RepositoryOverview).props('repositories')).toEqual([]);
   });
 });

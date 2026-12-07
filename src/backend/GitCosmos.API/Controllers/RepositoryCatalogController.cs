@@ -12,6 +12,18 @@ namespace GitCosmos.API.Controllers;
 [Route("api/[controller]")]
 public class RepositoryCatalogController(IRepositoryCatalogService service) : ControllerBase
 {
+    [HttpDelete(Name = "RepositoryCatalog_RemoveRepository")]
+    [Route("RemoveRepository")]
+    [ProducesResponseType<CustomResponse<int>>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> RemoveRepository([FromQuery] int repositoryId, CancellationToken cancellationToken)
+    {
+        var response = await service.RemoveAsync(repositoryId, cancellationToken);
+        if (!response.Success) return BadRequest(response);
+        return Ok(response);
+    }
+
     [HttpGet(Name = "RepositoryCatalog_GetStatus")]
     [Route("GetStatus")]
     [ProducesResponseType<CustomResponse<CatalogRepository>>(StatusCodes.Status200OK)]

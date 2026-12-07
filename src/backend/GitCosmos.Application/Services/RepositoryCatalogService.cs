@@ -17,6 +17,7 @@ public class RepositoryCatalogService(IRepositoryCatalogRepository catalog, IRep
     public Task<CustomResponse<CatalogRepository>> GetStatusAsync(int repositoryId, CancellationToken cancellationToken = default) => _useCase.GetStatusAsync(repositoryId, cancellationToken);
     public Task<CustomResponse<RepositoryCatalogResponse>> GetAsync(bool includeStatus, CancellationToken cancellationToken = default) => _useCase.GetAsync(includeStatus, cancellationToken);
     public Task<CustomResponse<RepositoryImportResponse>> AddAsync(CatalogAddRequest request, CancellationToken cancellationToken = default) => _useCase.AddAsync(request, cancellationToken);
+    public Task<CustomResponse<int>> RemoveAsync(int repositoryId, CancellationToken cancellationToken = default) => _useCase.RemoveAsync(repositoryId, cancellationToken);
     public Task<CustomResponse<RepositoryChangesResponse>> GetChangesAsync(int repositoryId, CancellationToken cancellationToken = default) => _useCase.GetChangesAsync(repositoryId, cancellationToken);
     public Task<CustomResponse<GitFileDiff>> GetDiffAsync(CatalogDiffRequest request, CancellationToken cancellationToken = default) => _useCase.GetDiffAsync(request, cancellationToken);
     public Task<CustomResponse<RepositoryClonePlan>> PreviewAsync(CatalogCloneRequest request, CancellationToken cancellationToken = default) => _useCase.PreviewAsync(request, cancellationToken);
