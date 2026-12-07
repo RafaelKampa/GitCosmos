@@ -8,7 +8,11 @@ As Milestones 1, 2, 3, 4 e 5 foram concluídas e validadas. A Milestone 6 — Op
 
 ## Roadmap
 
-Estado consolidado em **06/12/2026**. Itens marcados representam funcionalidades implementadas; a aprovação dos testes de cada incremento é registrada separadamente. As milestones mantêm a ordem do planejamento, mesmo quando uma funcionalidade foi antecipada. Não há prazo de entrega fixado.
+Estado consolidado em **07/12/2026**. Itens marcados representam funcionalidades implementadas; a aprovação dos testes de cada incremento é registrada separadamente. Não há prazo de entrega fixado.
+
+**Prioridade imediata: Milestone 6.5 — Contas e autenticação por contexto**, antes da Milestone 7 ou de qualquer outra nova funcionalidade. A seleção de uma conta deve determinar a autenticação real das operações Git, sem depender da conta global da máquina. Os perfis já implementados na Milestone 4 são a base desse incremento, não a conclusão do gerenciamento de contas.
+
+Sequência planejada: **6.5 → 7 → 9 → 10 → 11 → 8 (distribuição)**. A Milestone 8 mantém seu identificador, mas sua execução final fica após os incrementos do roadmap ampliado. As Milestones 9 a 11 incorporam as configurações e funcionalidades adicionais planejadas; contas e SSH foram antecipados integralmente para a 6.5.
 
 ### Milestone 1 — Fundação (validada)
 
@@ -135,6 +139,29 @@ Uma falha pausa o lote. **Continuar pendentes** executa somente os itens ainda p
 
 Respostas perdidas usam os recibos e a reconciliação do Cosmic Loading System. O lote para e não reenvia o comando; depois da reconciliação, **Conferir estado sem repetir** atualiza o repositório e registra resultado não confirmado, sem inventar sucesso. Não iniciar outra mutação enquanto existir execução incerta. Recarregar/fechar o navegador perde o lote em memória e não desfaz comandos já concluídos; conferir o estado local antes de outra ação. Fila de jobs, persistência e acompanhamento SignalR permanecem na Milestone 7.
 
+### Milestone 6.5 — Contas e autenticação por contexto (prioridade imediata)
+
+Objetivo: permitir usar várias contas na mesma máquina e escolher efetivamente a identidade e a autenticação de cada operação, sem trocar a configuração Git global nem aproveitar silenciosamente uma credencial de outra conta.
+
+- [x] Base existente: cadastro de perfis de autoria/autenticação e atribuição por workspace ou repositório, com recuperação após falha de permissão.
+- [ ] Gerenciar contas separadamente dos perfis de autoria: provedor, servidor, usuário, estado da conexão e associação entre conta e perfil.
+- [ ] Implementar login/autorização, atualização e desconexão de contas, começando por GitHub e Azure DevOps; distinguir desconexão local de revogação no provedor.
+- [ ] Incluir GitHub Enterprise, GitLab/GitLab Server, Bitbucket/Bitbucket Server e Gitea, respeitando autenticação e endereço de cada serviço.
+- [ ] Listar, pesquisar e paginar os repositórios acessíveis pela conta, com clonagem usando a conta selecionada.
+- [ ] Consultar estado da conta e oferecer notificações configuráveis, com eventos e periodicidade definidos explicitamente.
+- [ ] Gerenciar chaves SSH: descobrir/listar, gerar mediante ação explícita, copiar chave pública, associar ao perfil e diagnosticar agente/conexão.
+- [ ] Guardar tokens e segredos no mecanismo seguro do sistema operacional, nunca no SQLite, no navegador, em URLs persistidas ou em logs; não importar contas de outros clientes automaticamente.
+- [ ] Aplicar a conta selecionada à autenticação real de HTTPS/SSH em todos os caminhos: clone, fetch, pull, push, tags, remotes, submódulos e operações coletivas, incluindo as operações compostas.
+- [ ] Preservar a prioridade **workspace → repositório → máquina**, inclusive quando o workspace escolher explicitamente a configuração da máquina; fora de workspace, usar o perfil do repositório sem escolher um workspace implicitamente.
+- [ ] Impedir fallback silencioso para outra conta quando um perfil específico estiver selecionado; informar conta/perfil efetivo e oferecer correção quando faltar autorização.
+- [ ] Permitir configurar nome/e-mail específicos ou herdados nos dialogs do workspace/repositório; exibir os valores globais em modo somente leitura quando usados, distinguindo autoria de autenticação.
+- [ ] Preservar o contexto ao selecionar outra conta/perfil ou cadastrar um novo após falha, sem repetir operações automaticamente nem repetir etapas já concluídas.
+- [ ] Validar duas contas no mesmo provedor e repositórios com permissões distintas; o mesmo repositório em dois workspaces deve usar as respectivas contas sem sobrescrever configuração permanente ou interferir em operações concorrentes.
+- [ ] Validar autenticação HTTPS/SSH, credencial expirada/revogada, ausência de permissão, cancelamento, resultados parciais, isolamento entre perfis e remoção de segredos dos diagnósticos.
+- [ ] Consolidar testes unitários, cobertura mínima de 95% e validação manual antes de avançar para a Milestone 7.
+
+Exemplo de aceite: repositório com perfil A, Workspace 1 com perfil B e Workspace 2 com perfil C. Operações iniciadas no Workspace 1 usam B; no Workspace 2 usam C; fora de workspace usam A. A conta global só é usada quando a resolução do contexto assim determinar. Configurar nome/e-mail do commit não concede acesso ao remoto.
+
 ### Milestone 7 — Execução e observabilidade
 
 - [x] Cancelamento de requisições/processos e descarte de respostas antigas nos fluxos individuais implementados.
@@ -148,6 +175,7 @@ Respostas perdidas usam os recibos e a reconciliação do Cosmic Loading System.
 - [ ] Histórico de execução, consulta e política de retenção de logs operacionais.
 - [ ] Cancelamento de lotes e limite de paralelismo entre repositórios.
 - [ ] Validação integrada de concorrência, falhas e desempenho das operações coletivas.
+- [ ] Benchmark do repositório com tempos de leitura de status, referências e histórico, relatório copiável e níveis de diagnóstico configuráveis, sem expor credenciais.
 
 ### Milestone 8 — Distribuição v0.1.0
 
@@ -155,15 +183,57 @@ Respostas perdidas usam os recibos e a reconciliação do Cosmic Loading System.
 - [x] Build de produção do frontend e execução integrada com o backend.
 - [ ] Empacotamento Windows e build self-contained com runtime .NET incluído.
 - [ ] Fluxo de instalação/distribuição para o usuário final.
+- [ ] Detectar, selecionar e validar a instalação do Git utilizada pelo aplicativo.
 - [ ] Diagramas de arquitetura e documentação final da versão.
 - [ ] Validação final do MVP, cobertura, instalação e atualização.
 - [ ] Publicação da versão v0.1.0.
 
-### Revisões após concluir o roadmap atual
+### Milestone 9 — Central de configurações, preferências e navegação
+
+- [ ] Organizar configurações gerais em seções/cards; expandir os dialogs de workspace e repositório, indicando a origem e a herança de cada valor.
+- [ ] Manter ações Git e controles de visualização em menus próprios; engrenagens abrem configurações com animação discreta, acessível e compatível com movimento reduzido, sem deslocar o conteúdo da página.
+- [ ] Centralizar atalhos para abrir, inicializar e clonar; implementar busca rápida de repositórios, workspaces e comandos.
+- [ ] Definir e implementar navegação por abas internas, abertura/fechamento e restauração de abas, sem confundir fechar aba com remover cadastro.
+- [ ] Cadastrar pastas padrão para descoberta de repositórios e destino de clonagens.
+- [ ] Configurar fonte dos diffs, exibição opcional de sinais de adição/remoção (desativados por padrão), destaque de sintaxe e largura de tabulação.
+- [ ] Configurar ordem topológica/por data, indicadores de alterações, labels compactas e substituição de espaços em nomes de branches.
+- [ ] Configurar comprimento do assunto, guia de coluna e correção ortográfica das mensagens; templates globais/por contexto e opção de Signed-off-by.
+- [ ] Ler/editar explicitamente identidade Git global, diferenciando-a dos perfis por contexto, e oferecer configuração de avatares.
+- [ ] Cadastrar ferramentas externas de diff/merge e shell padrão, com caminhos e argumentos validados, preservando as ferramentas já detectadas.
+- [ ] Configurar links de issues globais e por contexto.
+- [ ] Adicionar controles para alterações locais/todos os commits, localizar HEAD, ocultar detalhes/tags/stashes, recolher merges e filtrar a branch ativa, preservando seleção e rolagem.
+- [ ] Configurar branch principal e preferência de merge sem fast-forward por contexto.
+- [ ] Integrar preferências de fetch automático ao executor da Milestone 7, separadas do monitoramento local e sem executar mutações de publicação implicitamente.
+- [ ] Validar persistência, herança, pt-BR/es/en, Cosmic Dark/Light, teclado e movimento reduzido, com testes e cobertura exigidos.
+
+### Milestone 10 — Operações Git avançadas
+
+- [ ] Inicializar Git Flow: detectar disponibilidade e configurar branches de produção/desenvolvimento e prefixos; planejar separadamente o ciclo completo de features/releases/hotfixes.
+- [ ] Git LFS: detectar disponibilidade, configurar padrões em .gitattributes, consultar locks e executar fetch/pull/prune/desinicialização com progresso, avisos e confirmações adequadas.
+- [ ] Aplicar patches com seleção, prévia, validação e tratamento de falhas; preservar a exportação já existente.
+- [ ] Bisect guiado com revisão boa/ruim, acompanhamento, resultado e encerramento.
+- [ ] Visualizar Reflog e commits não alcançáveis, distinguindo eventos do histórico comum.
+- [ ] Consultar histórico por primeiro pai com paginação e grafo consistentes, além do recolhimento visual existente.
+- [ ] Configurar atualização de submódulos após checkout e publicação após commit como opções explícitas, sem repetição automática e com resultado de cada etapa.
 
 - [ ] Clonagem: escolher branch inicial e incluir submódulos, com seus novos dialogs implementados nessa etapa. Referência visual: **Cosmic Dialog System v3**, operação **Clonar repositório**; reutilizar a base em `src/frontend/src/shared/components/cosmic-dialog`.
 - [ ] Revisar estratégias Merge/Rebase no Pull; até lá, preservar fast-forward only.
 - [ ] Revisar Fetch com Prune e todos os remotes; não habilitar antecipadamente.
+- [ ] Configurar inclusão de tags no fetch.
+- [ ] Validar os fluxos avançados, dependências ausentes, cancelamento, conflitos e efeitos parciais com testes e cobertura exigidos.
+
+### Milestone 11 — Estatísticas e exploração visual
+
+- [ ] Estatísticas por período: commits por mês/contributor, totais e participação, com filtros e métricas definidos.
+- [ ] Agregação opcional por workspace, distinguindo repositórios e evitando duplicidade de commits compartilhados.
+- [ ] Treemap navegável com referência selecionada, métrica explícita dos blocos e integração ao histórico/autores do arquivo; não substituir a File Tree existente.
+- [ ] Validar repositórios grandes, desempenho, estados vazios, cancelamento e acessibilidade das visualizações, com testes e cobertura exigidos.
+
+### Escopo adicional e exclusões
+
+- [ ] Integração opcional com OpenAI para sugerir mensagens de commit: subetapa futura com autorização explícita de envio, prévia dos dados e armazenamento seguro das credenciais, sem bloquear a prioridade de contas Git da 6.5.
+
+Custom Commands, Check for Updates/aba Updates, Exit e menu Window não fazem parte deste planejamento. Help Guide fica para evolução futura. As opções de contas previstas na 6.5 não devem ser adiadas para a central de configurações ou para integrações opcionais.
 
 ### Evoluções após o MVP
 
