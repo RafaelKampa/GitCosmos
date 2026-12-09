@@ -29,12 +29,19 @@ it('shows durable outcomes, progress and explicit controls without executing a j
   }
   expect(control.mock.calls).toEqual([['0','stop'],['0','cancel'],['2','continue']]);expect(refresh).toHaveBeenCalledOnce();expect(more).toHaveBeenCalledOnce();page.unmount();
 });
+it('offers the shared Git error dialog for a retained transient diagnostic',async()=>{
+  const store=useOperationStore();const show=vi.spyOn(store,'showDiagnostic').mockImplementation(()=>{});
+  const item={position:1,repositoryId:1,workspaceId:2,name:'Repo',operation:'fetch',state:'failed' as const,profile:'Work',code:'review',startedAt:null,finishedAt:'now',diagnostic:'could not restore untracked files'};
+  store.executions=[{id:'job',revision:2,state:'failed',createdAt:'today',finishedAt:'now',parallelism:1,items:[item,{...item,position:2,name:'Other',state:'cancelled',code:'interrupted',diagnostic:undefined}]}];
+  const page=mount(OperationHistoryList,{global});
+  await page.findAll('button').find(button=>button.text()===useLanguageStore().t('gitErrorDetails'))!.trigger('click');expect(show).toHaveBeenCalledWith(item);expect(page.text()).toContain(useLanguageStore().t('opsCancelledState'));expect(page.text()).not.toContain(useLanguageStore().t('opsUnknown'));page.unmount();
+});
 it('measures local reads and copies a sanitized report with diagnostic level',async()=>{
   const report={repositoryId:1,level:'detailed',measuredAt:'2026-12-08',measurements:[{name:'status',milliseconds:2}]};const api=vi.spyOn(OperationApiService.prototype,'benchmark').mockResolvedValue({success:true,result:report,errors:[],messages:[]});
   const copy=vi.fn().mockResolvedValue(undefined);vi.stubGlobal('navigator',{clipboard:{writeText:copy}});
   const page=mount(RepositoryBenchmark,{global});const selects=page.findAllComponents(Select);selects[0]!.vm.$emit('update:modelValue',1);selects[1]!.vm.$emit('update:modelValue','detailed');await flushPromises();
   await page.get('button').trigger('click');await flushPromises();expect(api).toHaveBeenCalledWith(1,0,'detailed',expect.any(AbortSignal));expect(page.get('pre').text()).toContain('milliseconds');
-  await page.findAll('button')[1]!.trigger('click');await flushPromises();expect(copy).toHaveBeenCalledWith(JSON.stringify(report,null,2));expect(page.get('[role=status]').text()).toBe(useLanguageStore().t('accountCopied'));
+  await page.findAll('button')[1]!.trigger('click');await flushPromises();expect(copy).toHaveBeenCalledWith(JSON.stringify(report,null,2));expect(page.get('[role=status]').text()).toBe(useLanguageStore().t('opsReportCopied'));
   copy.mockRejectedValueOnce(new Error('clipboard'));await page.findAll('button')[1]!.trigger('click');await flushPromises();expect(page.find('[role=alert]').exists()).toBe(true);page.unmount();
 });
 it('handles failed or empty measurements and cancels a read without presenting a late report',async()=>{
@@ -45,4 +52,24 @@ it('handles failed or empty measurements and cancels a read without presenting a
   expect(page.get('button').attributes('disabled')).toBeDefined();await page.findAll('button')[1]!.trigger('click');expect(api.mock.calls[2]![3]?.aborted).toBe(true);
   resolve({success:true,result:{repositoryId:1,level:'summary',measuredAt:'today',measurements:[]},errors:[],messages:[]});await flushPromises();expect(page.find('pre').exists()).toBe(false);
   api.mockImplementationOnce(async(_r,_w,_l,signal)=>{await new Promise((_resolve,reject)=>signal?.addEventListener('abort',()=>reject(new DOMException('cancelled','AbortError'))));throw new Error();});await page.get('button').trigger('click');page.unmount();expect(api.mock.calls[3]![3]?.aborted).toBe(true);await flushPromises();
+});
+it('ignores duplicate measurement and stale copy commands while a read is pending',async()=>{
+  const api=vi.spyOn(OperationApiService.prototype,'benchmark');const clipboard=vi.fn();vi.stubGlobal('navigator',{clipboard:{writeText:clipboard}});
+  const page=mount(RepositoryBenchmark,{global});
+  // Exercise late handlers as well as the disabled controls: neither may start work.
+  const commands=page.vm as unknown as {measure:()=>Promise<void>;copy:()=>Promise<void>};
+  await commands.measure();await commands.copy();expect(api).not.toHaveBeenCalled();expect(clipboard).not.toHaveBeenCalled();
+  let resolve!:(value:Awaited<ReturnType<OperationApiService['benchmark']>>)=>void;
+  api.mockImplementationOnce(()=>new Promise(done=>{resolve=done;}));page.findAllComponents(Select)[0]!.vm.$emit('update:modelValue',1);await flushPromises();
+  await page.get('button').trigger('click');await commands.measure();await commands.copy();expect(api).toHaveBeenCalledOnce();expect(clipboard).not.toHaveBeenCalled();
+  resolve({success:true,result:{repositoryId:1,level:'summary',measuredAt:'today',measurements:[]},errors:[],messages:[]});await flushPromises();
+  expect(page.find('pre').exists()).toBe(true);expect(page.get('button').attributes('disabled')).toBeUndefined();page.unmount();
+});
+it('sends the selected repository and current language through the real benchmark domain service',async()=>{
+  const report={repositoryId:2,level:'summary',measuredAt:'today',measurements:[{name:'status',milliseconds:1}]};
+  const fetch=vi.fn().mockImplementation(async()=>new Response(JSON.stringify({success:true,result:report,errors:[],messages:[]})));vi.stubGlobal('fetch',fetch);
+  const page=mount(RepositoryBenchmark,{global});page.findAllComponents(Select)[0]!.vm.$emit('update:modelValue',2);useLanguageStore().setLanguage('en');await flushPromises();
+  await page.get('button').trigger('click');await flushPromises();expect(fetch).toHaveBeenCalledOnce();
+  expect(fetch.mock.calls[0]![0]).toBe('/api/Operations/Benchmark');expect(fetch.mock.calls[0]![1].headers['Accept-Language']).toBe('en');
+  expect(JSON.parse(fetch.mock.calls[0]![1].body)).toEqual({repositoryId:2,workspaceId:0,level:'summary'});expect(page.get('pre').text()).toContain('milliseconds');page.unmount();
 });

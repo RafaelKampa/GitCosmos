@@ -1,4 +1,6 @@
 export default {
+  opsReportCopied: 'Report copied.',
+  opsCancelledState: 'Cancelled',
   opsCopyReport: 'Copy report',
   opsQueued: "Queued",
   opsStopping: "Stopping after in-flight operations",
@@ -141,7 +143,7 @@ export default {
   batchScope: 'Batch scope',
   batchAll: 'All',
   batchDiscard: 'Discard',
-  batchPolicy: "Sequential execution without rollback or automatic retries. Pull uses fast-forward only; Push uses the configured upstream without force. Checkout uses existing local branches and preserves changes. Fetch uses origin or the first remote shown in the review.",
+  batchPolicy: "Execution in the reviewed order with the selected parallelism, without rollback or automatic retries. Pull uses fast-forward only; Push uses the configured upstream without force. Checkout uses existing local branches and preserves changes. Fetch uses origin or the first remote shown in the review.",
   batchPendingOperation: "A Git operation is pending. Resolve or abort it before running the batch.",
   batchNoRemote: "No remote configured; no operation performed.",
   batchNeedsBranch: "A local branch with commits and an attached HEAD is required.",

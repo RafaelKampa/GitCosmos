@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using System.Collections.Concurrent;
 using System.Text.Json;
 using System.Threading.Channels;
 using GitCosmos.API.Hubs;
@@ -17,12 +18,13 @@ using GitCosmos.Application.Validators.Repository;
 namespace GitCosmos.API.Services;
 
 // Credentials are resolved inside a fresh scope for each item; only reviewed requests live in memory.
-public sealed class OperationQueue(IServiceScopeFactory scopes, IHubContext<OperationsHub> hub, ILogger<OperationQueue> logger) : BackgroundService, IOperationQueue
+public sealed class OperationQueue(IServiceScopeFactory scopes, IHubContext<OperationsHub> hub, ILogger<OperationQueue> logger, TimeProvider clock) : BackgroundService, IOperationQueue
 {
     private readonly Channel<Guid> pending = Channel.CreateUnbounded<Guid>();
     private readonly Dictionary<Guid, Job> jobs = [];
     private readonly SemaphoreSlim gate = new(1);
     private readonly SemaphoreSlim processes = new(3);
+    private readonly ConcurrentDictionary<(Guid Id, int Position), (DateTimeOffset CreatedAt, string Message)> diagnostics = new();
     private CancellationToken stopping;
     private const int MaximumActive = 16;
     private sealed class Job(QueueOperationRequest request, string hash, OperationSnapshot snapshot, string language)
@@ -37,6 +39,18 @@ public sealed class OperationQueue(IServiceScopeFactory scopes, IHubContext<Oper
     }
     private static Exception Invalid() => new ValidationAppException(LocalizedText.Get("operation.invalid"));
     private static Exception Missing() => new NotFoundAppException(LocalizedText.Get("operation.missing"));
+    private void CaptureDiagnostic(Guid id, int position, AppException error)
+    {
+        // Only GitFailure's bounded/redacted diagnostic is eligible. Never persist it or arbitrary exceptions.
+        if (error.ErrorCode != "git_operation_failed") return;
+        diagnostics[(id, position)] = (clock.GetUtcNow(), error.Message[..Math.Min(error.Message.Length, 12_000)]);
+        foreach (var entry in diagnostics.OrderByDescending(item => item.Value.CreatedAt).Skip(128)) diagnostics.TryRemove(entry.Key, out _);
+    }
+    private OperationSnapshot WithDiagnostics(OperationSnapshot snapshot)
+    {
+        foreach (var entry in diagnostics.Where(item => item.Value.CreatedAt < clock.GetUtcNow().AddMinutes(-30))) diagnostics.TryRemove(entry.Key, out _);
+        return snapshot with { Items = snapshot.Items.Select(item => diagnostics.TryGetValue((snapshot.Id, item.Position), out var diagnostic) ? item with { Diagnostic = diagnostic.Message } : item).ToArray() };
+    }
     private async Task<T> WithHistory<T>(Func<IOperationHistoryRepository, Task<T>> action)
     { await using var scope = scopes.CreateAsyncScope(); return await action(scope.ServiceProvider.GetRequiredService<IOperationHistoryRepository>()); }
     private async Task Save(Job job)
@@ -61,7 +75,7 @@ public sealed class OperationQueue(IServiceScopeFactory scopes, IHubContext<Oper
         {
             var existing = await WithHistory(history => history.FindAsync(request.Id, ct));
             if (existing is not null)
-            { if (existing.Value.Hash != hash) throw Invalid(); return existing.Value.Snapshot; }
+            { if (existing.Value.Hash != hash) throw Invalid(); return WithDiagnostics(existing.Value.Snapshot); }
             if (jobs.Count >= MaximumActive) throw new ConflictAppException(LocalizedText.Get("operation.full"));
             await using var scope = scopes.CreateAsyncScope();
             var catalog = scope.ServiceProvider.GetRequiredService<IRepositoryCatalogRepository>();
@@ -80,9 +94,9 @@ public sealed class OperationQueue(IServiceScopeFactory scopes, IHubContext<Oper
         finally { gate.Release(); }
     }
     public async Task<OperationSnapshot> GetAsync(Guid id, CancellationToken ct) =>
-        (await WithHistory(history => history.FindAsync(id, ct)))?.Snapshot ?? throw Missing();
-    public Task<IReadOnlyList<OperationSnapshot>> ListAsync(int page, CancellationToken ct)
-    { if (page is < 1 or > 10000) throw Invalid(); return WithHistory(history => history.ListAsync((page - 1) * 20, 20, ct)); }
+        WithDiagnostics((await WithHistory(history => history.FindAsync(id, ct)))?.Snapshot ?? throw Missing());
+    public async Task<IReadOnlyList<OperationSnapshot>> ListAsync(int page, CancellationToken ct)
+    { if (page is < 1 or > 10000) throw Invalid(); return (await WithHistory(history => history.ListAsync((page - 1) * 20, 20, ct))).Select(WithDiagnostics).ToArray(); }
     public async Task<OperationSnapshot> ControlAsync(OperationControlRequest request, CancellationToken ct)
     {
         await gate.WaitAsync(ct);
@@ -103,7 +117,7 @@ public sealed class OperationQueue(IServiceScopeFactory scopes, IHubContext<Oper
                 if (!job.Running) await Finish(job);
             }
             else throw Invalid();
-            return job.Snapshot;
+            return WithDiagnostics(job.Snapshot);
         }
         finally { gate.Release(); }
     }
@@ -165,7 +179,7 @@ public sealed class OperationQueue(IServiceScopeFactory scopes, IHubContext<Oper
                     if (!result.Success || result.Result is null) { state = "failed"; code = "failed"; }
                 }
                 catch (OperationCanceledException) { state = "uncertain"; code = "cancelled"; }
-                catch (AppException error) { state = error.ErrorCode.Contains("partial", StringComparison.Ordinal) ? "uncertain" : "failed"; code = error.ErrorCode.Contains("authentication", StringComparison.Ordinal) ? "authentication" : "review"; }
+                catch (AppException error) { CaptureDiagnostic(job.Snapshot.Id, index + 1, error); state = error.ErrorCode.Contains("partial", StringComparison.Ordinal) ? "uncertain" : "failed"; code = error.ErrorCode.Contains("authentication", StringComparison.Ordinal) ? "authentication" : "review"; }
                 catch (Exception) { state = "uncertain"; code = "unknown"; }
                 await gate.WaitAsync();
                 try { if (state != "success") job.Stop = true;

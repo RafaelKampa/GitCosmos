@@ -14,7 +14,8 @@ public class OperationHistoryRepository(GitCosmosDbContext db) : IOperationHisto
         if (row is null) { row = new OperationHistory { Id = snapshot.Id, RequestHash = requestHash }; db.OperationHistory.Add(row); }
         if (row.Revision > snapshot.Revision) return;
         row.Revision = snapshot.Revision; row.State = snapshot.State; row.CreatedAt = snapshot.CreatedAt; row.FinishedAt = snapshot.FinishedAt;
-        row.Snapshot = JsonSerializer.Serialize(snapshot); await db.SaveChangesAsync(ct);
+        var durable = snapshot with { Items = snapshot.Items.Select(item => item with { Diagnostic = null }).ToArray() };
+        row.Snapshot = JsonSerializer.Serialize(durable); await db.SaveChangesAsync(ct);
     }
     public async Task<(OperationSnapshot Snapshot, string Hash)?> FindAsync(Guid id, CancellationToken ct)
     {
@@ -35,7 +36,7 @@ public class OperationHistoryRepository(GitCosmosDbContext db) : IOperationHisto
             var snapshot = JsonSerializer.Deserialize<OperationSnapshot>(row.Snapshot)!;
             var now = DateTimeOffset.UtcNow;
             var next = snapshot with { Revision = snapshot.Revision + 1, State = "interrupted", FinishedAt = now,
-                Items = snapshot.Items.Select(item => item.State is "queued" or "running" ? item with { State = item.State == "running" ? "uncertain" : "cancelled", Code = "interrupted", FinishedAt = now } : item).ToArray() };
+                Items = snapshot.Items.Select(item => item.State is "queued" or "running" ? item with { State = item.State == "running" ? "uncertain" : "cancelled", Code = item.State == "running" ? "interrupted" : "cancelled", FinishedAt = now } : item).ToArray() };
             row.Revision = next.Revision; row.State = next.State; row.FinishedAt = now; row.Snapshot = JsonSerializer.Serialize(next);
         }
         await db.SaveChangesAsync(ct);

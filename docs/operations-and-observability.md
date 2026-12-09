@@ -1,6 +1,6 @@
 # Milestone 7 — Execução e observabilidade
 
-Implementação entregue em 08/12/2026. Builds verificados; testes, cobertura e validação integrada desta versão aguardam execução manual. O aceite informado pelo usuário antes deste incremento refere-se à versão anterior.
+Milestone concluída. Implementação entregue em 08/12/2026; validação funcional no Chrome e correções realizadas na sessão de 08–09/12/2026. O log manual de 09/12/2026 aprovou os 1.314 testes backend, com cobertura de 99,05% de linhas e 95,40% de branches. Após as correções e os testes complementares do frontend, o usuário confirmou em 09/12/2026 a aprovação dos testes e da cobertura mínima de 95%. Nenhuma suíte foi repetida pelo agente para registrar esse aceite.
 
 ## Como utilizar
 
@@ -33,7 +33,7 @@ O limite global é de **3 processos do executor coletivo**, até **16 lotes ativ
 - O hub `/hubs/operations` comunica somente ID/revisão. O frontend consulta a API e ignora revisões antigas. Reconexão não reexecuta comandos.
 - Sem SignalR há consultas de leitura a cada 5 segundos; conectado, há conferência a cada 30 segundos. Essas consultas não fazem Fetch nem reabrem páginas/diffs. A visualização de páginas antigas continua consultando a primeira página para descobrir novas execuções.
 - A fila não oferece retomada automática após reinício. Isso evita executar revisões antigas ou repetir efeitos parciais. Após a retenção, um registro deixa de ser consultável.
-- Este histórico operacional não substitui os dialogs de diagnóstico Git das operações individuais nem um log bruto de comandos.
+- As falhas nativas de Git do executor também abrem o dialog padrão de erro, com operação/repositório e diagnóstico sanitizado. **Detalhes do erro do Git** permite reabri-lo pelo item. A API mantém até 128 diagnósticos, limitados a 12.000 caracteres e por até 30 minutos, somente em memória. Eles não são gravados no SQLite, não são enviados pelo hub e desaparecem após reinício. Outros tipos de exception não são usados como saída Git. Esse recurso não é um log bruto persistente de comandos.
 
 ## Benchmark local
 
@@ -43,21 +43,45 @@ O relatório copiável contém ID do repositório, data, nível e tempos em mili
 
 ## Checklist de validação manual
 
-Usar somente o workspace **Teste**, com **GitCosmosTest1** e **GitCosmosTest2**. Para testes de publicação, preferir remotos locais descartáveis. Não alterar repositórios de trabalho.
+Usar somente o workspace de testes (atualmente **GitCosmos Tests**, ID 2), com **GitCosmosTest1** e **GitCosmosTest2**. Para testes de publicação, preferir remotos locais descartáveis. Não alterar repositórios de trabalho.
 
-- [ ] Com paralelismo 1, revisar um lote de Fetch nos dois repositórios. Executar e conferir ordem de início, destino e perfil por contexto; nenhum comando deve ocorrer apenas ao abrir o dialog ou revisar.
-- [ ] Repetir com paralelismo 2. Conferir contagem concluída/total, horários independentes e conclusão de ambos. Conclusão fora de ordem é permitida. O teste unitário preparado verifica o limite global de 3 com dois lotes concorrentes.
-- [ ] Durante um lote, fechar o dialog e abrir Operações. Conferir que a execução continua e os resultados anteriores permanecem. Recarregar a página e conferir que o mesmo ID reaparece, sem nova submissão.
-- [ ] Em uma operação suficientemente longa, usar Parar após comandos em andamento. Conferir que os já iniciados terminam e os pendentes ficam pausados. Continuar e conferir que nenhum item bem-sucedido é repetido.
-- [ ] Cancelar um lote com itens pendentes. Conferir que eles não executam; se algum Git já estava em andamento, conferir seu estado real e o aviso de resultado não confirmado. Não esperar desfazer alterações anteriores.
-- [ ] Preparar uma revisão, mudar a branch em um console dos repositórios de teste e executar. Conferir falha de revalidação, preservação dos sucessos e ausência de repetição automática.
-- [ ] Com um remoto local inválido em repositório descartável, provocar falha de Fetch. Conferir pausa dos pendentes e mensagem para revisar; corrigir a configuração e criar nova revisão para o item que falhou.
-- [ ] No DevTools, interromper a conexão durante uma execução e restaurá-la. Conferir retorno do acompanhamento por leitura do mesmo ID e ausência de segunda execução. Perder a resposta de submissão deve levar à reconciliação, não ao reenvio.
-- [ ] Reiniciar a API durante uma operação de teste. Conferir histórico como interrompido, sem retomada automática. Conferir arquivos e índice antes de iniciar outro lote.
-- [ ] Abrir Operações em outra aba e conferir atualização dos estados e horários. Carregar uma página antiga do histórico e iniciar um novo lote na primeira aba; a segunda deve descobrir o novo registro.
-- [ ] Executar Benchmark nos dois níveis e copiar relatório. Conferir status/referências/histórico, tempos não negativos, total apenas no detalhado e ausência de caminhos, URLs e credenciais. Cancelar uma leitura e conferir ausência de relatório tardio.
-- [ ] Conferir o painel e os novos controles em pt-BR, es e en, nos temas Cosmic Dark e Light e com redução de movimento do sistema.
-- [ ] Executar as suítes completas abaixo, confirmar testes aprovados e cobertura mínima de 95%. Os cenários automatizados preparados incluem persistência SQLite, retenção, recuperação, identidade da submissão, concorrência, falhas, cancelamento, eventos, UI e benchmark.
+- [x] Com paralelismo 1, revisar um lote de Fetch nos dois repositórios. Executar e conferir ordem de início, destino e perfil por contexto; nenhum comando deve ocorrer apenas ao abrir o dialog ou revisar.
+- [x] Repetir com paralelismo 2. Conferir contagem concluída/total, horários independentes e conclusão de ambos. Conclusão fora de ordem é permitida. O teste unitário preparado verifica o limite global de 3 com dois lotes concorrentes.
+- [x] Durante um lote, fechar o dialog e abrir Operações. Conferir que a execução continua e os resultados anteriores permanecem. Recarregar a página e conferir que o mesmo ID reaparece, sem nova submissão.
+- [x] Em uma operação suficientemente longa, usar Parar após comandos em andamento. Conferir que os já iniciados terminam e os pendentes ficam pausados. Continuar e conferir que nenhum item bem-sucedido é repetido.
+- [x] Cancelar um lote com itens pendentes. Conferir que eles não executam; se algum Git já estava em andamento, conferir seu estado real e o aviso de resultado não confirmado. Não esperar desfazer alterações anteriores.
+- [x] Preparar uma revisão, mudar temporariamente o HEAD limpo de GitCosmosTest1 para detached no mesmo commit e executar. Conferir falha de revalidação e ausência de repetição automática; restaurar main.
+- [x] Com um remoto local inválido em GitCosmosTest1, provocar falha de Fetch. Conferir pausa dos pendentes e diagnóstico real no dialog padrão; reabrir o diagnóstico, cancelar pendentes e restaurar a configuração original.
+- [x] Interromper e restaurar a API, conferindo aviso de desconexão, histórico preservado e reconexão. Em outra execução, usar limitação 3G no DevTools e recarregar imediatamente após submeter; conferir um único lote aceito, recuperado e concluído sem reenvio.
+- [x] Reiniciar a API durante uma operação de teste. Conferir histórico como interrompido, sem retomada automática. Conferir arquivos e índice antes de iniciar outro lote.
+- [x] Abrir Operações em outra aba e conferir atualização dos estados e horários. Exercitar Mais histórico e descobrir um novo lote após paginar. Nesta sessão havia menos de 20 registros; paginação com múltiplas páginas cheias permanece coberta pelos testes preparados.
+- [x] Executar Benchmark nos dois níveis e copiar relatório. Conferir tempos não negativos, total apenas no detalhado e ausência de caminhos, URLs e credenciais. Cancelar uma leitura sob limitação 3G e conferir ausência de relatório tardio.
+- [x] Conferir painel/controles em pt-BR, es e en, nos temas Cosmic Dark e Light; restaurar português/escuro ao terminar. Inspeção estática confirmou reutilização do CosmicProgressSpinner e sua regra prefers-reduced-motion; a preferência do Windows não foi alterada.
+- [x] Executar os testes backend de retenção, limites da fila, concorrência, expiração e limitação dos diagnósticos, recuperação e idempotência. Aprovados no log manual de 09/12/2026, incluindo OperationQueueTests e OperationHistoryTests.
+- [x] Confirmar suíte backend aprovada e cobertura mínima de 95%: 1.314 testes, linhas 99,05% e branches 95,40%.
+- [x] Confirmar suíte frontend: o novo log manual de 09/12/2026 aprovou 144 arquivos e 1.695 testes, incluindo a integração de ordem/escopo do RepositoryOverview com o executor backend.
+- [x] Confirmar testes e cobertura frontend mínima de 95% após os testes complementares. O usuário confirmou a aprovação em 09/12/2026. Os cenários complementares cobrem encerramento/reconexão com falha, leitura tardia de paginação, códigos de diagnóstico e isolamento de lotes, preservação de perfis, idioma real das requisições e comandos duplicados de benchmark. Limiares e exclusões preservados.
+
+## Resultado da validação no Chrome
+
+Somente os dois repositórios autorizados receberam operações Git. Nenhum commit, push ou publicação foi executado. O workspace usa o perfil **Pessoal**, identificado nos itens com contexto de workspace 2. Foram preservados os dois arquivos não rastreados que já existiam em GitCosmosTest2. Origin/uploadpack e main de GitCosmosTest1 foram restaurados; sua referência origin/main foi sincronizada novamente com o remoto original após os cenários de transporte local.
+
+| Cenário | ID do lote | Resultado observado |
+|---|---|---|
+| Sequencial, dialog fechado e reload | `81bff932-78e2-419c-97c8-7ade721f0a23` | Dois sucessos, segundo iniciado após o primeiro terminar; mesmo ID recuperado |
+| Paralelismo 2 | `14c7df5c-b4d9-4689-8817-b05a2001580d` | Inícios separados por cerca de 36 ms; dois sucessos |
+| Parar e continuar | `789a4741-89f3-452b-908d-551ddfd53bf4` | Primeiro sucesso e segundo pendente; continuação executou somente o segundo |
+| Cancelar durante Git | `62088e01-2604-4a1b-8095-6fdd76ae62b5` | Primeiro não confirmado, segundo cancelado; sem rollback ou retry |
+| Reiniciar API durante Git | `3ab74e96-2e04-45f2-8300-422b9921097f` | Interrompido recuperado do SQLite; primeiro não confirmado, segundo cancelado |
+| Revisão desatualizada | `9c089706-4468-462d-84f1-9c3573a98618` | Falha de revisão, pendente cancelado; contador do transporte lento não aumentou |
+| Falha Git local e diagnóstico | `a04ada48-efd1-44ca-8b1f-a7f224d82a57` | Diagnóstico real do caminho inexistente exibido/reaberto no dialog padrão |
+| Resposta de submissão interrompida sob 3G | `4d97e351-e7e3-4351-a476-846cb1753b56` | Um único lote novo, recuperado após reload e concluído com dois sucessos |
+
+O histórico ficou com 10 registros de teste e zero ativos ao encerrar os cenários; os registros adicionais de falha pertencem à preparação/restauração do transporte de teste. Consulta SQLite somente de leitura confirmou zero snapshots contendo o diagnóstico nativo. Os diagnósticos permaneceram transitórios. A limitação de rede foi removida, DevTools e a aba adicional foram fechados, e o Chrome foi devolvido maximizado.
+
+Benchmark: GitCosmosTest1 teve medidas de aproximadamente 110–123 ms por leitura no resumo e total detalhado de 359,19 ms. GitCosmosTest2 teve total detalhado de 705,40 ms. Os relatórios copiáveis continham somente ID, data, nível e medidas; a mensagem de sucesso agora diz **Relatório copiado**.
+
+Correções desta validação: diagnóstico Git perdido pelo executor coletivo; texto do paralelismo; confirmação da cópia do relatório; rótulo de itens cancelados e mensagem de recuperação para itens que nunca iniciaram. A proteção para históricos antigos também trata item cancelado como cancelado mesmo quando o código antigo era interrupted. Os testes dessas correções foram executados manualmente pelo usuário, que confirmou a aprovação das suítes e da cobertura da versão corrigida. Esse aceite conclui a Milestone 7.
 
 Validação completa:
 
@@ -74,4 +98,4 @@ Set-Location 'C:\Repos\GitCosmos'
 dotnet run --project .\src\backend\GitCosmos.API
 ```
 
-Abrir [GitCosmos local](http://127.0.0.1:5210/). A compilação não comprova testes nem cobertura. A Milestone 7.5 permanece como próxima implementação após validar esta etapa.
+Abrir [GitCosmos local](http://127.0.0.1:5210/). A compilação não comprova testes nem cobertura. Com o aceite da Milestone 7 registrado, a próxima etapa planejada é a Milestone 7.5.

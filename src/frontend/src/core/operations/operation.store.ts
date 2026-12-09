@@ -1,12 +1,13 @@
 import { computed,ref } from 'vue';
 import { defineStore } from 'pinia';
 import { OperationApiService } from './operation-api.service';
-import type { OperationSnapshot,QueueOperation } from './operation.model';
+import type { OperationSnapshot,QueueOperation,OperationItem } from './operation.model';
 import { operationEvents } from './operation-events';
 import { useLanguageStore } from '../i18n/language.store';
 import { useLoadingStore } from '../loading/loading.store';
 import { useRepositoryActions } from '../repositories/repository-actions.store';
 import { ApiError } from '../api/api-error';
+import { gitOperationErrorEvent } from '../api/git-operation-error';
 
 export const useOperationStore=defineStore('operations',()=>{
   const i18n=useLanguageStore();const loading=useLoadingStore();const actions=useRepositoryActions();
@@ -16,6 +17,7 @@ export const useOperationStore=defineStore('operations',()=>{
   const tokens=new Map<string,string>();const terminal=new Set<string>();let controller:AbortController|undefined;let events:ReturnType<typeof operationEvents>|undefined;
   let timer:ReturnType<typeof setTimeout>|undefined;let running=false;let dirty=false;
   function message(cause:unknown){return cause instanceof ApiError?cause.message:i18n.t('networkError');}
+  function showDiagnostic(item:OperationItem){if(item.diagnostic)window.dispatchEvent(new CustomEvent(gitOperationErrorEvent,{detail:{message:item.diagnostic,repository:item.name,operation:item.operation}}));}
   function merge(snapshot:OperationSnapshot){
     const old=executions.value.find(item=>item.id===snapshot.id);if(old&&old.revision>=snapshot.revision)return;
     executions.value=[snapshot,...executions.value.filter(item=>item.id!==snapshot.id)].sort((a,b)=>b.createdAt.localeCompare(a.createdAt)).slice(0,520);
@@ -26,7 +28,7 @@ export const useOperationStore=defineStore('operations',()=>{
       if(item.finishedAt&&!terminal.has(key)){
         terminal.add(key);
         // Only refresh known transitions, not every historical entry on startup.
-        if(old?.items.some(previous=>previous.position===item.position&&!previous.finishedAt))void actions.invalidate(item.repositoryId).catch(()=>{error.value=i18n.t('batchRefreshFailed');});
+        if(old?.items.some(previous=>previous.position===item.position&&!previous.finishedAt)){showDiagnostic(item);void actions.invalidate(item.repositoryId).catch(()=>{error.value=i18n.t('batchRefreshFailed');});}
       }
     }
   }
@@ -58,5 +60,5 @@ export const useOperationStore=defineStore('operations',()=>{
   async function start(){if(running)return;running=true;controller=new AbortController();await refresh();if(!running)return;await connect();schedule();}
   function stop(){running=false;controller?.abort();clearTimeout(timer);void events?.stop().catch(()=>{});events=undefined;connected.value=false;for(const token of tokens.values())loading.finish(token);tokens.clear();}
   async function more(){page.value++;await refresh();}
-  return {executions,active,error,connected,reading,page,merge,refresh,submit,control,start,stop,more};
+  return {executions,active,error,connected,reading,page,merge,refresh,submit,control,start,stop,more,showDiagnostic};
 });

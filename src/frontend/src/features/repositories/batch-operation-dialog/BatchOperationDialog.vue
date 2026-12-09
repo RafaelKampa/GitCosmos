@@ -15,7 +15,7 @@ const i18n = useLanguageStore(); const batch = useBatchOperationStore(); const s
 const titles = { fetch: 'cosmicBatchFetch', pull: 'cosmicBatchPull', push: 'cosmicBatchPush', checkout: 'cosmicBatchCheckout' } as const;
 const title = computed(() => i18n.t(titles[batch.rows.length ? batch.operation : props.operation]));
 const dialogIcon = computed(() => ({ fetch: 'fetch', pull: 'pull', push: 'push', checkout: 'branch' } as const)[batch.rows.length ? batch.operation : props.operation]);
-const states = { pending: 'batchPending', reviewing: 'batchReviewing', ready: 'batchReady', skipped: 'batchSkipped', invalid: 'batchInvalid', running: 'loadingOperation', success: 'batchSuccess', failed: 'batchFailed', uncertain: 'loadingUncertainShort',cancelled:'cancelled' } as const;
+const states = { pending: 'batchPending', reviewing: 'batchReviewing', ready: 'batchReady', skipped: 'batchSkipped', invalid: 'batchInvalid', running: 'loadingOperation', success: 'batchSuccess', failed: 'batchFailed', uncertain: 'loadingUncertainShort',cancelled:'opsCancelledState' } as const;
 const canReview = computed(() => selected.value.some(id => props.repositories.some(repo => repo.id === id)) && (props.operation !== 'checkout' || !!branch.value.trim()));
 async function review() { await batch.review(props.repositories.filter(repo => selected.value.includes(repo.id)).map(repo => ({ ...repo, workspaceId: props.workspaceId })), props.operation, branch.value); }
 function close() { batch.visible = false; emit('close'); }

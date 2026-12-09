@@ -12,6 +12,7 @@ import type { CatalogRepository } from '../../../core/catalog/catalog.model';
 import { useLoadingStore } from '../../../core/loading/loading.store';
 import { useRepositoryActions } from '../../../core/repositories/repository-actions.store';
 import { BatchOperationService } from '../../../core/repositories/batch-operation.service';
+import { OperationApiService } from '../../../core/operations/operation-api.service';
 import { useRepositoryOrder } from '../../../core/preferences/repository-order.store';
 import chevronDown from '../../../shared/assets/icons/git/git-chevron-down.svg';
 let wrapper: VueWrapper | undefined;
@@ -206,8 +207,23 @@ it('previews only visible slots and restores the saved sequence when filters cha
   expect(rowIds(page)).toEqual([1, 2]); expect(document.querySelector('.repository-drag-preview')).toBeNull();
 });
 it('keeps hidden repository slots and sends selected/all batches in the displayed execution order with workspace scope', async () => {
-  const prepare = vi.spyOn(BatchOperationService.prototype, 'prepare').mockResolvedValue({ state: 'ready', message: '' });
+  const prepare = vi.spyOn(BatchOperationService.prototype, 'prepare').mockImplementation(async (repo, operation) => ({
+    state: 'ready', message: '',
+    request: { repositoryId: repo.id, workspaceId: repo.workspaceId, operation, name: 'origin', newName: '', remote: 'origin' },
+    plan: { operation, name: 'origin', newName: '', sha: 'a'.repeat(40), currentBranch: 'main', token: String(repo.id).repeat(64) },
+  }));
   const execute = vi.spyOn(BatchOperationService.prototype, 'execute').mockResolvedValue();
+  const submit = vi.spyOn(OperationApiService.prototype, 'start').mockImplementation(async request => ({
+    success: true, errors: [], messages: [],
+    result: {
+      id: request.id, revision: 1, state: 'queued', createdAt: '2026-12-09T12:00:00Z', finishedAt: null, parallelism: request.parallelism,
+      items: request.items.map((item, index) => ({
+        position: index + 1, repositoryId: item.execution.request.repositoryId, workspaceId: item.execution.request.workspaceId,
+        name: repositories.find(repo => repo.id === item.execution.request.repositoryId)!.name,
+        operation: item.execution.request.operation, state: 'queued', profile: 'Work', code: '', startedAt: null, finishedAt: null,
+      })),
+    },
+  }));
   vi.spyOn(useRepositoryActions(), 'invalidate').mockResolvedValue();
   const page = render(); await page.setProps({ workspaceId: 5 }); const preferences = useExplorerPreferences();
   preferences.favorites = [1, 3]; preferences.scope('all').favoritesOnly = true; await page.vm.$nextTick();
@@ -222,8 +238,20 @@ it('keeps hidden repository slots and sends selected/all batches in the displaye
   await flushPromises();
   await page.getComponent(BatchOperationDialog).get('.batch-review').trigger('click'); await flushPromises();
   expect(prepare.mock.calls.map(call => [call[0].id, call[0].workspaceId])).toEqual([[3, 5], [1, 5]]);
+  expect(submit).not.toHaveBeenCalled();
+  expect(execute).not.toHaveBeenCalled();
   await page.getComponent(BatchOperationDialog).get('.batch-run').trigger('click'); await flushPromises();
-  expect(execute.mock.calls.map(call => call[0].id)).toEqual([3, 1]);
+  expect(submit).toHaveBeenCalledOnce();
+  expect(submit.mock.calls[0]![0]).toEqual({
+    id: useBatchOperationStore().executionId, parallelism: 1,
+    items: [3, 1].map(id => ({
+      execution: { request: { repositoryId: id, workspaceId: 5, operation: 'fetch', name: 'origin', newName: '', remote: 'origin' }, token: String(id).repeat(64) },
+      profileId: null,
+    })),
+  });
+  expect(useBatchOperationStore().rows.map(item => item.id)).toEqual([3, 1]);
+  expect(useBatchOperationStore().phase).toBe('running');
+  expect(execute).not.toHaveBeenCalled();
 });
 it('uses the saved order for the exposed workspace Fetch All action even when repositories are filtered', async () => {
   const page = render(); await page.setProps({ workspaceId: 5 });

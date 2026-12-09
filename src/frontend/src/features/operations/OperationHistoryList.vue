@@ -5,7 +5,7 @@ import CosmicButton from '../../shared/components/cosmic-loading/CosmicButton.vu
 import CosmicProgressSpinner from '../../shared/components/cosmic-loading/CosmicProgressSpinner.vue';
 import type { TranslationKey } from '../../core/i18n/language.store';
 const operations=useOperationStore();const i18n=useLanguageStore();
-const stateKeys:Record<string,TranslationKey>={queued:'opsQueued',running:'loadingOperation',stopping:'opsStopping',paused:'batchPaused',done:'batchResults',failed:'batchFailed',cancelled:'cancelled',interrupted:'opsInterrupted',uncertain:'loadingUncertainShort',success:'batchSuccess'};
+const stateKeys:Record<string,TranslationKey>={queued:'opsQueued',running:'loadingOperation',stopping:'opsStopping',paused:'batchPaused',done:'batchResults',failed:'batchFailed',cancelled:'opsCancelledState',interrupted:'opsInterrupted',uncertain:'loadingUncertainShort',success:'batchSuccess'};
 const codeKeys:Record<string,TranslationKey>={authentication:'opsAuthentication',review:'opsReview',unknown:'opsUnknown',interrupted:'opsUnknown',cancelled:'opsCancelled',failed:'opsReview'};
 </script>
 <template>
@@ -19,7 +19,7 @@ const codeKeys:Record<string,TranslationKey>={authentication:'opsAuthentication'
     <small>{{ execution.createdAt }} · {{ i18n.t('opsParallelism') }}: {{ execution.parallelism }}</small>
     <p role="status"><CosmicProgressSpinner v-if="['queued','running','stopping'].includes(execution.state)" variant="ring" size="xs" /> {{ execution.items.filter(item=>item.finishedAt).length }} / {{ execution.items.length }}</p>
     <progress :value="execution.items.filter(item=>item.finishedAt).length" :max="execution.items.length" :aria-label="i18n.t('opsProgress')" />
-    <ul><li v-for="item in execution.items" :key="item.position"><strong>{{ item.position }}. {{ item.name }}</strong> · {{ item.operation }} · {{ i18n.t(stateKeys[item.state]!) }}<small>{{ i18n.t('opsProfile') }}: {{ item.profile }} · workspace {{ item.workspaceId || '—' }}</small><small v-if="item.startedAt">{{ item.startedAt }} → {{ item.finishedAt || '—' }}</small><p v-if="item.code">{{ i18n.t(codeKeys[item.code]!) }}</p></li></ul>
+    <ul><li v-for="item in execution.items" :key="item.position"><strong>{{ item.position }}. {{ item.name }}</strong> · {{ item.operation }} · {{ i18n.t(stateKeys[item.state]!) }}<small>{{ i18n.t('opsProfile') }}: {{ item.profile }} · workspace {{ item.workspaceId || '—' }}</small><small v-if="item.startedAt">{{ item.startedAt }} → {{ item.finishedAt || '—' }}</small><p v-if="item.code">{{ i18n.t(codeKeys[item.state === 'cancelled' ? 'cancelled' : item.code]!) }}</p><CosmicButton v-if="item.diagnostic" severity="secondary" cosmic-icon="error" :label="i18n.t('gitErrorDetails')" @click="operations.showDiagnostic(item)" /></li></ul>
     <div class="operation-controls">
       <CosmicButton v-if="['queued','running'].includes(execution.state)" severity="secondary" cosmic-icon="abort" :label="i18n.t('opsStop')" @click="operations.control(execution.id,'stop')" />
       <CosmicButton v-if="!execution.finishedAt" severity="danger" cosmic-icon="abort" :label="i18n.t('opsCancel')" @click="operations.control(execution.id,'cancel')" />

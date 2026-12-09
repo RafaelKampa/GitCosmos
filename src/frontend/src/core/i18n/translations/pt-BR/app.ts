@@ -1,4 +1,6 @@
 export default {
+  opsReportCopied: 'Relatório copiado.',
+  opsCancelledState: 'Cancelado',
   opsCopyReport: 'Copiar relatório',
   opsQueued: "Na fila",
   opsStopping: "Parando após as operações em andamento",
@@ -141,7 +143,7 @@ export default {
   batchScope: 'Escopo do lote',
   batchAll: 'Todos',
   batchDiscard: 'Descartar',
-  batchPolicy: "Execução sequencial, sem rollback ou repetição automática. Pull usa fast-forward only; Push usa o upstream configurado, sem force. Checkout usa somente branches locais existentes e preserva alterações. Fetch usa origin ou o primeiro remoto listado na revisão.",
+  batchPolicy: "Execução na ordem revisada, com o paralelismo escolhido, sem rollback ou repetição automática. Pull usa fast-forward only; Push usa o upstream configurado, sem force. Checkout usa somente branches locais existentes e preserva alterações. Fetch usa origin ou o primeiro remoto listado na revisão.",
   batchPendingOperation: "Existe uma operação Git pendente. Resolva ou aborte antes de executar o lote.",
   batchNoRemote: "Sem remoto configurado; nenhuma operação executada.",
   batchNeedsBranch: "É necessário um branch local com commits e HEAD não destacado.",

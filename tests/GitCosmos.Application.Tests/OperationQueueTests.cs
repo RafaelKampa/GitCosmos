@@ -21,6 +21,11 @@ namespace GitCosmos.Application.Tests;
 
 public class OperationQueueTests
 {
+    private sealed class Clock : TimeProvider
+    {
+        public DateTimeOffset Now { get; set; } = DateTimeOffset.UtcNow;
+        public override DateTimeOffset GetUtcNow() => Now;
+    }
     private sealed class History : IOperationHistoryRepository
     {
         public ConcurrentDictionary<Guid, (OperationSnapshot Snapshot, string Hash)> Rows { get; } = new();
@@ -37,6 +42,7 @@ public class OperationQueueTests
         public Mock<IGitProfileService> Profiles { get; } = new();
         public Mock<IRepositoryCatalogRepository> Catalog { get; } = new();
         public Mock<IClientProxy> Proxy { get; } = new();
+        public Clock Clock { get; } = new();
         public OperationQueue Queue { get; }
         private readonly ServiceProvider provider;
         public Fixture()
@@ -48,7 +54,7 @@ public class OperationQueueTests
             Proxy.Setup(x => x.SendCoreAsync(It.IsAny<string>(), It.IsAny<object?[]>(), It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
             var hub = new Mock<IHubContext<OperationsHub>>(); hub.SetupGet(x => x.Clients).Returns(clients.Object);
             provider = new ServiceCollection().AddSingleton<IOperationHistoryRepository>(History).AddSingleton(Branch.Object).AddSingleton(Profiles.Object).AddSingleton(Catalog.Object).BuildServiceProvider();
-            Queue = new(provider.GetRequiredService<IServiceScopeFactory>(), hub.Object, NullLogger<OperationQueue>.Instance);
+            Queue = new(provider.GetRequiredService<IServiceScopeFactory>(), hub.Object, NullLogger<OperationQueue>.Instance, Clock);
         }
         public Task Start() => Queue.StartAsync(default);
         public async ValueTask DisposeAsync() { await Queue.StopAsync(new CancellationTokenSource(TimeSpan.FromSeconds(10)).Token); Queue.Dispose(); await provider.DisposeAsync(); }
@@ -127,9 +133,9 @@ public class OperationQueueTests
     [Fact]
     public async Task BoundsConcurrentProcessesAcrossDistinctBatches()
     {
-        await using var f = new Fixture(); await f.Start(); var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously); var reached = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously); var active = 0; var maximum = 0;
+        await using var f = new Fixture(); await f.Start(); var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously); var reached = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously); var active = 0; var maximum = 0; var counterGate = new object();
         f.Branch.Setup(x => x.ExecuteAsync(It.IsAny<ExecuteRepositoryBranchRequest>(), It.IsAny<CancellationToken>())).Returns(async (ExecuteRepositoryBranchRequest _, CancellationToken ct) =>
-        { var current = Interlocked.Increment(ref active); Interlocked.Exchange(ref maximum, Math.Max(maximum, current)); if (current == 3) reached.TrySetResult(); await release.Task.WaitAsync(ct); Interlocked.Decrement(ref active); return CustomResponse<string>.Ok("ok"); });
+        { lock (counterGate) { active++; maximum = Math.Max(maximum, active); if (active == 3) reached.TrySetResult(); } try { await release.Task.WaitAsync(ct); return CustomResponse<string>.Ok("ok"); } finally { lock (counterGate) active--; } });
         var first = Request(3, 3); var second = Request(3, 3); await f.Queue.EnqueueAsync(first, default); await f.Queue.EnqueueAsync(second, default);
         await reached.Task.WaitAsync(TimeSpan.FromSeconds(10)); Assert.Equal(3, maximum); release.SetResult();
         await f.Wait(first.Id, value => value.FinishedAt != null); await f.Wait(second.Id, value => value.FinishedAt != null); Assert.Equal(3, maximum);
@@ -183,5 +189,37 @@ public class OperationQueueTests
         await f.Queue.StopAsync(new CancellationTokenSource(TimeSpan.FromSeconds(10)).Token);
         Assert.Equal("interrupted", (await f.Queue.GetAsync(second.Id, default)).State);
         f.Branch.Verify(x => x.ExecuteAsync(It.IsAny<ExecuteRepositoryBranchRequest>(), It.IsAny<CancellationToken>()), Times.Exactly(2));
+    }
+
+    [Fact]
+    public async Task ReturnsRedactedGitDiagnosticTemporarilyWithoutPersistingItOrReexecutingTheItem()
+    {
+        await using var f = new Fixture(); await f.Start();
+        var error = GitCosmos.Infrastructure.Git.GitFailure.FromCommand(new GitCosmos.Application.Interfaces.Git.GitCommandResult(1, "fatal: could not restore untracked files\npassword=private-secret"));
+        f.Branch.Setup(x => x.ExecuteAsync(It.IsAny<ExecuteRepositoryBranchRequest>(), It.IsAny<CancellationToken>())).ThrowsAsync(error);
+        var request = Request(1); await f.Queue.EnqueueAsync(request, default); var final = await f.Wait(request.Id, value => value.FinishedAt != null);
+        Assert.Contains("could not restore", final.Items[0].Diagnostic); Assert.DoesNotContain("private-secret", final.Items[0].Diagnostic);
+        Assert.Null(f.History.Rows[request.Id].Snapshot.Items[0].Diagnostic);
+        Assert.Contains("could not restore", (await f.Queue.ListAsync(1, default))[0].Items[0].Diagnostic);
+        Assert.Equal(final.Items[0].Diagnostic, (await f.Queue.EnqueueAsync(request, default)).Items[0].Diagnostic);
+        f.Branch.Verify(x => x.ExecuteAsync(It.IsAny<ExecuteRepositoryBranchRequest>(), It.IsAny<CancellationToken>()), Times.Once);
+        f.Clock.Now = f.Clock.Now.AddMinutes(31);
+        Assert.Null((await f.Queue.GetAsync(request.Id, default)).Items[0].Diagnostic);
+    }
+
+    [Fact]
+    public async Task BoundsTransientDiagnosticsIndependentlyOfDurableExecutionHistory()
+    {
+        await using var f = new Fixture(); await f.Start(); var ids = new List<Guid>();
+        f.Branch.Setup(x => x.ExecuteAsync(It.IsAny<ExecuteRepositoryBranchRequest>(), It.IsAny<CancellationToken>())).ThrowsAsync(new OperationFailedAppException(new string('x', 13_000), "git_operation_failed"));
+        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        for (var index = 0; index < 129; index++)
+        {
+            limit.Token.ThrowIfCancellationRequested(); f.Clock.Now = f.Clock.Now.AddSeconds(1);
+            var request = Request(1); await f.Queue.EnqueueAsync(request, limit.Token); await f.Wait(request.Id, value => value.FinishedAt != null); ids.Add(request.Id);
+        }
+        Assert.Null((await f.Queue.GetAsync(ids[0], default)).Items[0].Diagnostic);
+        Assert.Equal(12_000, (await f.Queue.GetAsync(ids[^1], default)).Items[0].Diagnostic!.Length);
+        Assert.Equal(ids.Order(), f.History.Rows.Keys.Order()); Assert.All(f.History.Rows.Values, row => Assert.Null(row.Snapshot.Items[0].Diagnostic));
     }
 }

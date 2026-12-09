@@ -8,9 +8,9 @@ As Milestones 1, 2, 3, 4 e 5 foram concluídas e validadas. A Milestone 6 — Op
 
 ## Roadmap
 
-Estado consolidado em **08/12/2026**. Itens marcados representam funcionalidades implementadas; a aprovação dos testes de cada incremento é registrada separadamente. Não há prazo de entrega fixado.
+Estado consolidado em **09/12/2026**. Itens marcados representam funcionalidades implementadas; a aprovação dos testes de cada incremento é registrada separadamente. Não há prazo de entrega fixado.
 
-**Milestone 7 — Execução e observabilidade implementada, aguardando validação manual e cobertura da versão atual.** A Milestone 6.5 foi concluída e validada conforme confirmação do usuário em 08/12/2026. A seleção da conta determina a autenticação das operações Git, preservando a prioridade do workspace sobre o repositório e a configuração da máquina.
+**Milestone 7 — Execução e observabilidade concluída, com validação funcional, testes e cobertura mínima de 95% aprovados.** O backend foi aprovado em 1.314 testes, com cobertura de 99,05% de linhas e 95,40% de branches; o aceite final dos testes e da cobertura do frontend foi confirmado pelo usuário em 09/12/2026. Os cenários funcionais foram executados somente em GitCosmosTest1/GitCosmosTest2, no workspace de testes. Evidências e limites: [guia de validação](docs/operations-and-observability.md#resultado-da-validação-no-chrome). A próxima etapa planejada é a Milestone 7.5. A Milestone 6.5 foi concluída e validada conforme confirmação do usuário em 08/12/2026.
 
 Sequência restante: **7 → 7.5 → 9 → 10 → 11 → 8 (distribuição)**. A Milestone 7.5 reúne a visão unificada do workspace e as novas operações em lote na mesma tela, apoiadas pelo executor da 7. A Milestone 8 mantém seu identificador, mas sua execução final fica após os incrementos do roadmap ampliado. As Milestones 9 a 11 incorporam as configurações e funcionalidades adicionais planejadas; contas e SSH foram antecipados para a 6.5, agora validada. O login por navegador do GitHub.com usa Device Flow com registro próprio do GitCosmos; OAuth para Azure DevOps e outros provedores permanece futuro. Tokens pessoais/API tokens e perfis SSH continuam disponíveis.
 
@@ -177,7 +177,7 @@ Na seção **Contas Git** das configurações, o botão **?** abre a ajuda de co
 
 Exemplo de aceite: repositório com perfil A, Workspace 1 com perfil B e Workspace 2 com perfil C. Operações iniciadas no Workspace 1 usam B; no Workspace 2 usam C; fora de workspace usam A. A conta global só é usada quando a resolução do contexto assim determinar. Configurar nome/e-mail do commit não concede acesso ao remoto.
 
-### Milestone 7 — Execução e observabilidade (implementada; validação pendente)
+### Milestone 7 — Execução e observabilidade (concluída)
 
 - [x] Cancelamento de requisições/processos e descarte de respostas antigas nos fluxos individuais implementados.
 - [x] Bloqueio de mutações pelo diretório Git compartilhado, inclusive entre worktrees/workspaces.
@@ -189,11 +189,15 @@ Exemplo de aceite: repositório com perfil A, Workspace 1 com perfil B e Workspa
 - [x] Painel de operações com fila no backend, progresso por repositório e resultados.
 - [x] Histórico de execução em SQLite, consulta paginada e retenção de até 500 execuções concluídas por até 30 dias; somente metadados seguros.
 - [x] Cancelamento de lotes, parada após comandos em andamento e paralelismo de 1 a 3 repositórios, limitado globalmente a 3 processos do executor coletivo.
-- [ ] Validação integrada de concorrência, falhas e desempenho das operações coletivas.
+- [x] Validação funcional no Chrome de execução sequencial/paralela nos dois repositórios de teste, parada/continuação, cancelamento, falhas, revisão desatualizada, reload, reconexão, reinício e benchmark. Testes backend de limites globais, retenção e expiração aprovados no log manual de 09/12/2026.
 - [x] Benchmark local com tempos de leitura de status, referências e até 100 commits, relatório copiável e diagnóstico resumido/detalhado, sem caminhos, saída Git ou credenciais.
-- [ ] Executar os testes novos e a suíte completa, confirmando cobertura mínima de 95% para esta implementação.
+- [x] Executar a suíte backend: 1.314 testes aprovados, cobertura de 99,05% de linhas e 95,40% de branches, conforme log manual de 09/12/2026.
+- [x] Executar a suíte frontend: 144 arquivos e 1.695 testes aprovados, conforme log manual de 09/12/2026.
+- [x] Confirmar testes e cobertura mínima de 95% do frontend após complementar os cenários de reconexão, cancelamento, reconciliação de lotes e benchmark. Aprovação final informada pelo usuário em 09/12/2026, incluindo os testes complementares.
 
 O executor aceita os lotes existentes de Fetch, Pull, Push e Checkout. A revisão continua obrigatória por repositório e os tokens são revalidados na execução. O padrão permanece sequencial e segue a ordem escolhida; com paralelismo, a conclusão pode ocorrer em outra ordem. Falha conhecida pausa os pendentes; resultado incerto cancela os pendentes. Não há rollback coletivo. Novas operações coletivas pertencem à Milestone 7.5.
+
+Falhas nativas de Git nos lotes usam o dialog padrão de erro e podem ser reabertas pelo item do painel. O diagnóstico sanitizado é transitório (até 128 falhas por até 30 minutos na API), não entra no SQLite e deixa de estar disponível após reinício. O histórico conserva somente o estado/código/horários da falha.
 
 ### Milestone 7.5 — Workspace unificado e novas operações em lote
 
@@ -774,7 +778,7 @@ Os botões primários preenchidos seguem o [Cosmic Button System](docs/cosmic-bu
 
 O feedback de processamento segue o [Cosmic Loading System](docs/cosmic-loading-system.md): Triple Planet em páginas/dialogs e Cosmic Ring em ações/estados individuais. Cargas bloqueantes usam overlay fosco com bloqueio de teclado, foco e interação; operações independentes mantêm feedback por repositório. Toda nova funcionalidade assíncrona deve implementar o indicador apropriado até a conclusão e a atualização da interface.
 
-Mutações individuais possuem recibos transitórios consultáveis após perda de conexão, sem repetição automática. Na Milestone 7, os lotes passam ao executor do backend e ao histórico SQLite. O SignalR comunica alterações; a recuperação consulta snapshots e não repete comandos. A fila aceita até 16 lotes ativos/pausados e 100 repositórios por submissão. Cancelamento não desfaz efeitos já concluídos. Os testes e a cobertura deste incremento aguardam execução manual de `scripts/Test.ps1`.
+Mutações individuais possuem recibos transitórios consultáveis após perda de conexão, sem repetição automática. Na Milestone 7, os lotes passam ao executor do backend e ao histórico SQLite. O SignalR comunica alterações; a recuperação consulta snapshots e não repete comandos. A fila aceita até 16 lotes ativos/pausados e 100 repositórios por submissão. Cancelamento não desfaz efeitos já concluídos. Os testes e a cobertura deste incremento foram aprovados, com aceite final informado pelo usuário em 09/12/2026.
 
 Todos os dialogs existentes usam a base Vue compartilhada sobre PrimeVue, com variantes **Cosmic Dialog** e **Cosmic Dialog Extended**. Cabeçalhos com ícones contextuais, ações alinhadas à direita, foco visível, rolagem interna e dimensões responsivas seguem a biblioteca visual oficial v3. Tokens e preferências Cosmic Dark/Light permanecem centralizados e preservados.
 

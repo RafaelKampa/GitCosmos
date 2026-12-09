@@ -46,7 +46,7 @@ export const useBatchOperationStore = defineStore('batch-operations', () => {
   }
   watch(()=>operations.executions,()=>{
     const current=operations.executions.find(item=>item.id===executionId.value);if(!current)return;
-    for(const item of current.items){const row=rows.value.find(value=>value.id===item.repositoryId);if(!row)continue;row.state=item.state==='queued'?'ready':item.state;row.message=item.code?i18n.t(item.code==='authentication'?'opsAuthentication':item.code==='review'?'opsReview':item.code==='cancelled'?'opsCancelled':'opsUnknown'):'';}
+    for(const item of current.items){const row=rows.value.find(value=>value.id===item.repositoryId);if(!row)continue;row.state=item.state==='queued'?'ready':item.state;row.message=item.state==='cancelled'?i18n.t('opsCancelled'):item.code?i18n.t(item.code==='authentication'?'opsAuthentication':item.code==='review'?'opsReview':item.code==='cancelled'?'opsCancelled':'opsUnknown'):'';}
     stopRequested.value=current.state==='stopping';phase.value=current.state==='paused'?'paused':current.finishedAt?'done':'running';
   },{flush:'sync'});
   async function run() {
