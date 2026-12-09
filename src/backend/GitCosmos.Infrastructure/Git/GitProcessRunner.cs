@@ -62,7 +62,7 @@ public class GitProcessRunner(string executable, TimeSpan timeout) : IGitProcess
             await process.WaitForExitAsync(linked.Token);
             await Task.WhenAll(output, errors);
             var captured = await output;
-            return new(process.ExitCode, captured.Text, captured.Truncated) { Error = process.ExitCode == 0 ? "" : (await errors).Text };
+            return new(process.ExitCode, GitProfileProcess.Redact(captured.Text), captured.Truncated) { Error = process.ExitCode == 0 ? "" : GitProfileProcess.Redact((await errors).Text) };
         }
         catch (OperationCanceledException)
         {

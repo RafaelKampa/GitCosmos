@@ -137,6 +137,17 @@ public class GitRepositoryTests
         Assert.Equal(0, result.ExitCode);
         Assert.Empty(result.Output);
     }
+    [Fact]
+    public async Task Fixture_DisablesInheritedSigningWithoutRewritingTheRepositoryConfiguration()
+    {
+        await using var fixture = await GitTestDirectory.CreateAsync();
+        await fixture.RunAsync(fixture.RepositoryPath, "config", "--local", "commit.gpgSign", "true");
+        await fixture.RunAsync(fixture.RepositoryPath, "config", "--local", "tag.gpgSign", "true");
+        Assert.Equal("false", (await fixture.RunAsync(fixture.RepositoryPath, "config", "--get", "commit.gpgSign")).Trim());
+        Assert.Equal("false", (await fixture.RunAsync(fixture.RepositoryPath, "config", "--get", "tag.gpgSign")).Trim());
+        Assert.Equal("true", (await fixture.RunAsync(fixture.RepositoryPath, "config", "--local", "--get", "commit.gpgSign")).Trim());
+        Assert.Equal("true", (await fixture.RunAsync(fixture.RepositoryPath, "config", "--local", "--get", "tag.gpgSign")).Trim());
+    }
 }
 
 internal sealed class GitTestDirectory : IAsyncDisposable
@@ -144,12 +155,32 @@ internal sealed class GitTestDirectory : IAsyncDisposable
     public string Root { get; } = Directory.CreateTempSubdirectory("GitCosmos-repositories-").FullName;
     public string RepositoryPath => Path.Combine(Root, "repo espaço ' sample");
 
-    public static async Task<GitTestDirectory> CreateAsync()
+    public static async Task<GitTestDirectory> CreateAsync(string? initialBranch = null)
     {
         var fixture = new GitTestDirectory();
         try
         {
-            await fixture.RunAsync(fixture.Root, "init", "--quiet", "--template=", "--object-format=sha1", fixture.RepositoryPath);
+            var arguments = new List<string> { "init", "--quiet", "--template=", "--object-format=sha1" };
+            if (initialBranch != null) arguments.Add("--initial-branch=" + initialBranch);
+            arguments.Add(fixture.RepositoryPath);
+            await fixture.RunAsync(fixture.Root, arguments.ToArray());
+            // Isolate adapter calls too, not just commands issued through this helper.
+            // Avoid extra fsmonitor/maintenance processes inherited from the developer's config.
+            await File.AppendAllTextAsync(Path.Combine(fixture.RepositoryPath, ".git", "config"),
+                "\n[core]\n\tfsmonitor = false\n[gc]\n\tauto = 0\n[maintenance]\n\tauto = false\n");
+            return fixture;
+        }
+        catch { await fixture.DisposeAsync(); throw; }
+    }
+
+    public static async Task<GitTestDirectory> CreateConfiguredAsync()
+    {
+        var fixture = await CreateAsync("main");
+        try
+        {
+            var hooks = Path.Combine(fixture.Root, "no-hooks").Replace('\\', '/').Replace("\"", "\\\"");
+            await File.AppendAllTextAsync(Path.Combine(fixture.RepositoryPath, ".git", "config"),
+                $"\n[user]\n\tname = Tests\n\temail = tests@example.invalid\n[core]\n\tautocrlf = false\n\teol = lf\n\thooksPath = \"{hooks}\"\n[commit]\n\tgpgSign = false\n[tag]\n\tgpgSign = false\n");
             return fixture;
         }
         catch { await fixture.DisposeAsync(); throw; }
@@ -165,13 +196,28 @@ internal sealed class GitTestDirectory : IAsyncDisposable
         } };
         foreach (var variable in new[] { "GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES" })
             process.StartInfo.Environment.Remove(variable);
-        foreach (var argument in new[] { "-c", "core.hooksPath=" + Path.Combine(Root, "no-hooks"), "-c", "core.fsmonitor=false" }.Concat(arguments))
+        process.StartInfo.Environment["GIT_TERMINAL_PROMPT"] = "0";
+        process.StartInfo.Environment["GCM_INTERACTIVE"] = "Never";
+        foreach (var argument in new[] { "-c", "core.hooksPath=" + Path.Combine(Root, "no-hooks"), "-c", "core.fsmonitor=false", "-c", "commit.gpgSign=false", "-c", "tag.gpgSign=false" }.Concat(arguments))
             process.StartInfo.ArgumentList.Add(argument);
         process.Start();
         process.StandardInput.Close();
         var output = process.StandardOutput.ReadToEndAsync();
         var error = process.StandardError.ReadToEndAsync();
-        await process.WaitForExitAsync();
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        try
+        {
+            await process.WaitForExitAsync(timeout.Token);
+            await Task.WhenAll(output, error).WaitAsync(timeout.Token);
+        }
+        catch (OperationCanceledException) when (timeout.IsCancellationRequested)
+        {
+            try { if (!process.HasExited) process.Kill(entireProcessTree: true); }
+            catch (InvalidOperationException) { /* The fixture process exited while cancellation was delivered. */ }
+            try { await Task.WhenAll(process.WaitForExitAsync(), output, error).WaitAsync(TimeSpan.FromSeconds(5)); }
+            catch (TimeoutException) { /* The test-session watchdog provides a final boundary for native cleanup. */ }
+            throw new Xunit.Sdk.XunitException($"Git fixture command '{arguments.FirstOrDefault() ?? "unknown"}' exceeded 60 seconds. Its process tree was stopped; no retry was performed.");
+        }
         Assert.True(process.ExitCode == 0, await error);
         return await output;
     }

@@ -11,10 +11,24 @@ public class GitCosmosDbContext(DbContextOptions<GitCosmosDbContext> options) : 
 
     public DbSet<GitProfile> GitProfiles => Set<GitProfile>();
     public DbSet<GitProfileBinding> GitProfileBindings => Set<GitProfileBinding>();
+    public DbSet<GitAccount> GitAccounts => Set<GitAccount>();
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        modelBuilder.Entity<GitAccount>(entity =>
+        {
+            entity.ToTable("git_accounts");
+            entity.Property(x => x.Name).HasColumnName("name").HasMaxLength(100);
+            entity.Property(x => x.Provider).HasColumnName("provider");
+            entity.Property(x => x.ServerUrl).HasColumnName("server_url");
+            entity.Property(x => x.Username).HasColumnName("username");
+            entity.Property(x => x.SecretKey).HasColumnName("secret_key");
+            entity.Property(x => x.Revision).HasColumnName("revision").IsConcurrencyToken();
+            entity.HasIndex(x => x.SecretKey).IsUnique();
+        });
         modelBuilder.Entity<GitProfile>(entity =>
         {
+            entity.Property(x => x.GitAccountId).HasColumnName("git_account_id");
+            entity.HasOne<GitAccount>().WithMany().HasForeignKey(x => x.GitAccountId).OnDelete(DeleteBehavior.Restrict);
             entity.ToTable("git_profiles");
             entity.Property(x=>x.Name).HasColumnName("name");
             entity.Property(x=>x.NameKey).HasColumnName("name_key");

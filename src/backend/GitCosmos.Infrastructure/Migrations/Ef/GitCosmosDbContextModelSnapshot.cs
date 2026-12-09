@@ -17,6 +17,69 @@ namespace GitCosmos.Infrastructure.Migrations.Ef
 #pragma warning disable 612, 618
             modelBuilder.HasAnnotation("ProductVersion", "10.0.8");
 
+            modelBuilder.Entity("GitCosmos.Domain.Entities.GitAccount", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("Active")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("active");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("name");
+
+                    b.Property<string>("Provider")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("provider");
+
+                    b.Property<string>("Revision")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("revision");
+
+                    b.Property<string>("SecretKey")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("secret_key");
+
+                    b.Property<string>("ServerUrl")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("server_url");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("Username")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("username");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SecretKey")
+                        .IsUnique();
+
+                    b.ToTable("git_accounts", (string)null);
+                });
+
             modelBuilder.Entity("GitCosmos.Domain.Entities.GitProfile", b =>
                 {
                     b.Property<int>("Id")
@@ -50,6 +113,10 @@ namespace GitCosmos.Infrastructure.Migrations.Ef
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("TEXT")
                         .HasColumnName("deleted_at");
+
+                    b.Property<int?>("GitAccountId")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("git_account_id");
 
                     b.Property<string>("Host")
                         .IsRequired()
@@ -89,6 +156,8 @@ namespace GitCosmos.Infrastructure.Migrations.Ef
                         .HasColumnName("username");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("GitAccountId");
 
                     b.HasIndex("NameKey")
                         .IsUnique()
@@ -267,6 +336,14 @@ namespace GitCosmos.Infrastructure.Migrations.Ef
                     b.HasIndex("GitRepositoryId");
 
                     b.ToTable("workspace_repositories", (string)null);
+                });
+
+            modelBuilder.Entity("GitCosmos.Domain.Entities.GitProfile", b =>
+                {
+                    b.HasOne("GitCosmos.Domain.Entities.GitAccount", null)
+                        .WithMany()
+                        .HasForeignKey("GitAccountId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("GitCosmos.Domain.Entities.GitProfileBinding", b =>

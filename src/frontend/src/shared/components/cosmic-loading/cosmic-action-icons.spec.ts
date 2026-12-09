@@ -3,11 +3,12 @@ import { cosmicActionIconUrl, type CosmicActionIcon } from './cosmic-action-icon
 
 const existing: CosmicActionIcon[] = ['branch', 'commit', 'console', 'error', 'fetch', 'help', 'merge', 'orbit', 'orbit-planet', 'pull', 'pull-request', 'push', 'rebase', 'rebase-edit', 'remotes', 'search', 'settings', 'stashes', 'submodules', 'tags', 'warning', 'chevron-down'];
 const additions: CosmicActionIcon[] = ['abort', 'add', 'checkout', 'cherry-pick', 'close', 'continue', 'copy', 'delete', 'discard', 'drop', 'edit', 'fast-forward', 'fixup', 'folder', 'ignore', 'move', 'next', 'previous', 'rename', 'reset', 'revert', 'save', 'squash', 'upstream-set', 'upstream-unset'];
+const profileIcons: CosmicActionIcon[] = ['profile', 'profiles', 'profile-add', 'profile-remove', 'profile-edit', 'profile-check', 'login', 'logout'];
 const whiteSources = import.meta.glob<string>('../../assets/icons/white/*.svg', { eager: true, query: '?raw', import: 'default' });
 const newSources = import.meta.glob<string>('../../assets/icons/actions/*.svg', { eager: true, query: '?raw', import: 'default' });
 import originalChevron from '../../assets/icons/git/git-chevron-down.svg?raw';
 
-it.each([...existing, ...additions])('resolves real colored and white assets for %s without modifying their geometry', icon => {
+it.each([...existing, ...additions, ...profileIcons])('resolves real colored and white assets for %s without modifying their geometry', icon => {
   const color = cosmicActionIconUrl(icon); const white = cosmicActionIconUrl(icon, 'white');
   expect(color).toBeTruthy(); expect(white).toBeTruthy(); expect(white).not.toBe(color);
   const source = whiteSources[`../../assets/icons/white/git-${icon}-cosmic-white.svg`]!;
@@ -15,9 +16,9 @@ it.each([...existing, ...additions])('resolves real colored and white assets for
   expect(svg.querySelector('parsererror, linearGradient, script, foreignObject, image')).toBeNull();
   expect([...svg.querySelectorAll('[stroke]')].every(element => ['#FFFFFF', 'none'].includes(element.getAttribute('stroke')!))).toBe(true);
 });
-it('imports exactly 47 white and 25 new colored icons while preserving their Cosmic gradient', () => {
-  expect(Object.keys(whiteSources)).toHaveLength(47);
-  for (const icon of additions) {
+it('stores all 55 white icons and preserves the original Cosmic gradients, including future profile assets', () => {
+  expect(Object.keys(whiteSources)).toHaveLength(55);
+  for (const icon of [...additions, ...profileIcons]) {
     const source = newSources[`../../assets/icons/actions/git-${icon}-cosmic-violet.svg`]!;
     expect(source).toBeTruthy(); const svg = new DOMParser().parseFromString(source, 'image/svg+xml');
     expect(svg.querySelector('parsererror, script, foreignObject, image')).toBeNull();

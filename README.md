@@ -8,11 +8,11 @@ As Milestones 1, 2, 3, 4 e 5 foram concluídas e validadas. A Milestone 6 — Op
 
 ## Roadmap
 
-Estado consolidado em **07/12/2026**. Itens marcados representam funcionalidades implementadas; a aprovação dos testes de cada incremento é registrada separadamente. Não há prazo de entrega fixado.
+Estado consolidado em **08/12/2026**. Itens marcados representam funcionalidades implementadas; a aprovação dos testes de cada incremento é registrada separadamente. Não há prazo de entrega fixado.
 
-**Prioridade imediata: Milestone 6.5 — Contas e autenticação por contexto**, antes da Milestone 7 ou de qualquer outra nova funcionalidade. A seleção de uma conta deve determinar a autenticação real das operações Git, sem depender da conta global da máquina. Os perfis já implementados na Milestone 4 são a base desse incremento, não a conclusão do gerenciamento de contas.
+**Milestone 6.5 — Contas e autenticação por contexto concluída e validada**, conforme confirmação do usuário em 08/12/2026. A próxima etapa é a **Milestone 7 — Execução e observabilidade**. A seleção da conta determina a autenticação das operações Git, preservando a prioridade do workspace sobre o repositório e a configuração da máquina.
 
-Sequência planejada: **6.5 → 7 → 9 → 10 → 11 → 8 (distribuição)**. A Milestone 8 mantém seu identificador, mas sua execução final fica após os incrementos do roadmap ampliado. As Milestones 9 a 11 incorporam as configurações e funcionalidades adicionais planejadas; contas e SSH foram antecipados integralmente para a 6.5.
+Sequência restante: **7 → 7.5 → 9 → 10 → 11 → 8 (distribuição)**. A Milestone 7.5 reúne a visão unificada do workspace e as novas operações em lote na mesma tela, apoiadas pelo executor da 7. A Milestone 8 mantém seu identificador, mas sua execução final fica após os incrementos do roadmap ampliado. As Milestones 9 a 11 incorporam as configurações e funcionalidades adicionais planejadas; contas e SSH foram antecipados para a 6.5, agora validada. O login por navegador do GitHub.com usa Device Flow com registro próprio do GitCosmos; OAuth para Azure DevOps e outros provedores permanece futuro. Tokens pessoais/API tokens e perfis SSH continuam disponíveis.
 
 ### Milestone 1 — Fundação (validada)
 
@@ -139,26 +139,41 @@ Uma falha pausa o lote. **Continuar pendentes** executa somente os itens ainda p
 
 Respostas perdidas usam os recibos e a reconciliação do Cosmic Loading System. O lote para e não reenvia o comando; depois da reconciliação, **Conferir estado sem repetir** atualiza o repositório e registra resultado não confirmado, sem inventar sucesso. Não iniciar outra mutação enquanto existir execução incerta. Recarregar/fechar o navegador perde o lote em memória e não desfaz comandos já concluídos; conferir o estado local antes de outra ação. Fila de jobs, persistência e acompanhamento SignalR permanecem na Milestone 7.
 
-### Milestone 6.5 — Contas e autenticação por contexto (prioridade imediata)
+### Milestone 6.5 — Contas e autenticação por contexto (concluída e validada)
 
-Objetivo: permitir usar várias contas na mesma máquina e escolher efetivamente a identidade e a autenticação de cada operação, sem trocar a configuração Git global nem aproveitar silenciosamente uma credencial de outra conta.
+Aceite final confirmado pelo usuário em **08/12/2026**, incluindo testes funcionais, suítes unitárias e cobertura mínima de 95%. As marcações registram a confirmação do usuário, sem nova execução de testes pelo agente ou novos percentuais publicados. O [guia](docs/git-accounts-and-profiles.md) preserva o histórico da inspeção no Chrome:
+
+- [X] Conexão e listagem de repositórios com duas contas GitHub e uma Azure já conectadas pelo usuário.
+- [X] Cancelamento do dialog GitHub antes/depois de gerar código, sem cadastrar outra conta.
+- [X] Falha de rede navegador–backend no login (Offline somente na aba), mensagem de erro sem cadastro/repetição e restauração da conexão. A validação complementar de queda backend–provedor foi incluída no aceite do usuário.
+- [X] Perfil HTTPS temporário associado a uma conta, identidade efetiva no workspace Teste e Fetch no GitCosmosTest1 sem erro exibido; restauração do vínculo original e remoção do perfil temporário.
+- [X] Configuração explícita da máquina no workspace de teste, com mudança visível da identidade efetiva.
+- [X] Textos de contas em pt-BR/es/en, alternância Light/Dark e fotos circulares Gravatar dos perfis, com indicação da origem e link.
+
+Os testes agregados de permissões exclusivas, concorrência, renovação/revogação, SSH e cobertura abaixo foram marcados como concluídos por confirmação do usuário. Conectar uma conta não associa automaticamente os perfis existentes: selecione-a em um perfil HTTPS para usar sua autenticação.
+
+Objetivo: permitir usar várias contas na mesma máquina e escolher efetivamente a identidade e a autenticação de cada operação, sem trocar a configuração Git global nem aproveitar silenciosamente uma credencial de outra conta. Implementação por token pessoal/API token, SSH e login GitHub.com por Device Flow concluída; validação funcional e cobertura aprovadas pelo usuário. Consulte o [guia de contas e checklist manual](docs/git-accounts-and-profiles.md).
+
+Na seção **Contas Git** das configurações, o botão **?** abre a ajuda de conexão. Os tópicos expansíveis explicam GitHub por navegador/PAT, GitHub Enterprise, Azure DevOps, GitLab, Gitea, Bitbucket Cloud/Server/Data Center e SSH, incluindo permissões, expiração, configuração de perfis por contexto e links oficiais. A ajuda está disponível em pt-BR/es/en e não inicia autenticação ou altera credenciais.
 
 - [x] Base existente: cadastro de perfis de autoria/autenticação e atribuição por workspace ou repositório, com recuperação após falha de permissão.
-- [ ] Gerenciar contas separadamente dos perfis de autoria: provedor, servidor, usuário, estado da conexão e associação entre conta e perfil.
-- [ ] Implementar login/autorização, atualização e desconexão de contas, começando por GitHub e Azure DevOps; distinguir desconexão local de revogação no provedor.
-- [ ] Incluir GitHub Enterprise, GitLab/GitLab Server, Bitbucket/Bitbucket Server e Gitea, respeitando autenticação e endereço de cada serviço.
-- [ ] Listar, pesquisar e paginar os repositórios acessíveis pela conta, com clonagem usando a conta selecionada.
-- [ ] Consultar estado da conta e oferecer notificações configuráveis, com eventos e periodicidade definidos explicitamente.
-- [ ] Gerenciar chaves SSH: descobrir/listar, gerar mediante ação explícita, copiar chave pública, associar ao perfil e diagnosticar agente/conexão.
-- [ ] Guardar tokens e segredos no mecanismo seguro do sistema operacional, nunca no SQLite, no navegador, em URLs persistidas ou em logs; não importar contas de outros clientes automaticamente.
-- [ ] Aplicar a conta selecionada à autenticação real de HTTPS/SSH em todos os caminhos: clone, fetch, pull, push, tags, remotes, submódulos e operações coletivas, incluindo as operações compostas.
-- [ ] Preservar a prioridade **workspace → repositório → máquina**, inclusive quando o workspace escolher explicitamente a configuração da máquina; fora de workspace, usar o perfil do repositório sem escolher um workspace implicitamente.
-- [ ] Impedir fallback silencioso para outra conta quando um perfil específico estiver selecionado; informar conta/perfil efetivo e oferecer correção quando faltar autorização.
-- [ ] Permitir configurar nome/e-mail específicos ou herdados nos dialogs do workspace/repositório; exibir os valores globais em modo somente leitura quando usados, distinguindo autoria de autenticação.
-- [ ] Preservar o contexto ao selecionar outra conta/perfil ou cadastrar um novo após falha, sem repetir operações automaticamente nem repetir etapas já concluídas.
-- [ ] Validar duas contas no mesmo provedor e repositórios com permissões distintas; o mesmo repositório em dois workspaces deve usar as respectivas contas sem sobrescrever configuração permanente ou interferir em operações concorrentes.
-- [ ] Validar autenticação HTTPS/SSH, credencial expirada/revogada, ausência de permissão, cancelamento, resultados parciais, isolamento entre perfis e remoção de segredos dos diagnósticos.
-- [ ] Consolidar testes unitários, cobertura mínima de 95% e validação manual antes de avançar para a Milestone 7.
+- [x] Gerenciar contas separadamente dos perfis de autoria: provedor, servidor, usuário, estado da conexão e associação entre conta e perfil.
+- [x] Validar/autenticar contas por token pessoal/API token, atualizar credenciais, desconectar e remover cadastros locais, começando por GitHub e Azure DevOps; distinguir desconexão local de revogação no provedor.
+- [x] Login GitHub.com pelo navegador com Device Flow, código temporário, cancelamento e reconexão da conta selecionada; acesso e refresh token ficam no cofre do Windows, com renovação antes do uso quando necessário.
+- [ ] Evolução futura, fora do aceite da 6.5: login OAuth para Azure DevOps e outros provedores: depende dos registros de aplicativo e fluxos específicos, sem bloquear o uso por token/SSH.
+- [x] Incluir GitHub Enterprise, GitLab/GitLab Server, Bitbucket/Bitbucket Server e Gitea, respeitando autenticação e endereço de cada serviço.
+- [x] Listar, pesquisar e paginar os repositórios acessíveis pela conta, com clonagem usando a conta selecionada.
+- [x] Consultar estado da conta e oferecer notificações configuráveis, com eventos de falha/recuperação de conexão a cada 5/15/60 minutos, desativados por padrão e sem reload ou fetch. Não são notificações de issues/PRs.
+- [x] Gerenciar chaves SSH: descobrir/listar pares, gerar Ed25519 sem senha mediante consentimento explícito, copiar chave pública/caminho para o perfil e diagnosticar o agente; conexão Git validada nas operações. Chaves com senha exigem agente já carregado.
+- [x] Guardar tokens e segredos no mecanismo seguro do sistema operacional, nunca no SQLite, no armazenamento persistente do navegador, em URLs persistidas ou em logs; não importar contas de outros clientes automaticamente.
+- [x] Aplicar a conta selecionada à autenticação real de HTTPS/SSH em todos os caminhos: clone, fetch, pull, push, tags, remotes, submódulos e operações coletivas, incluindo as operações compostas.
+- [x] Preservar a prioridade **workspace → repositório → máquina**, inclusive quando o workspace escolher explicitamente a configuração da máquina; fora de workspace, usar o perfil do repositório sem escolher um workspace implicitamente.
+- [x] Impedir fallback silencioso para outra conta quando uma conta específica estiver associada ao perfil; informar conta/perfil efetivo e oferecer correção quando faltar autorização. Perfis HTTPS antigos sem associação mantêm o Credential Manager da máquina, indicado explicitamente no formulário.
+- [x] Permitir configurar nome/e-mail específicos ou herdados nos dialogs do workspace/repositório; exibir os valores globais em modo somente leitura quando usados, distinguindo autoria de autenticação.
+- [x] Preservar o contexto ao selecionar outra conta/perfil ou cadastrar um novo após falha, sem repetir operações automaticamente nem repetir etapas já concluídas.
+- [x] Validar duas contas no mesmo provedor e repositórios com permissões distintas; o mesmo repositório em dois workspaces deve usar as respectivas contas sem sobrescrever configuração permanente ou interferir em operações concorrentes.
+- [x] Validar autenticação HTTPS/SSH, credencial expirada/revogada, ausência de permissão, cancelamento, resultados parciais, isolamento entre perfis e remoção de segredos dos diagnósticos.
+- [x] Consolidar testes unitários, cobertura mínima de 95% e validação manual antes de avançar para a Milestone 7.
 
 Exemplo de aceite: repositório com perfil A, Workspace 1 com perfil B e Workspace 2 com perfil C. Operações iniciadas no Workspace 1 usam B; no Workspace 2 usam C; fora de workspace usam A. A conta global só é usada quando a resolução do contexto assim determinar. Configurar nome/e-mail do commit não concede acesso ao remoto.
 
@@ -176,6 +191,25 @@ Exemplo de aceite: repositório com perfil A, Workspace 1 com perfil B e Workspa
 - [ ] Cancelamento de lotes e limite de paralelismo entre repositórios.
 - [ ] Validação integrada de concorrência, falhas e desempenho das operações coletivas.
 - [ ] Benchmark do repositório com tempos de leitura de status, referências e histórico, relatório copiável e níveis de diagnóstico configuráveis, sem expor credenciais.
+
+### Milestone 7.5 — Workspace unificado e novas operações em lote
+
+Etapa planejada após a Milestone 7. Uma única tela do workspace reunirá as abas **Histórico** e **Alterações locais**, com acesso às operações coletivas de **Commit, Stash, Merge, Rebase e criação de tags**. Cada repositório mantém seu histórico, índice, arquivos e operações Git independentes.
+
+- [ ] Histórico unificado: listar cronologicamente os commits dos repositórios do workspace, identificando a origem de cada entrada, com filtros e paginação; não criar relações de ancestralidade entre repositórios independentes.
+- [ ] Abrir os detalhes do commit selecionado nessa tela, reutilizando as visualizações Commit, Changes e File Tree do respectivo repositório.
+- [ ] Alterações locais unificadas: agrupar arquivos por repositório, identificar conflitos e separar Staged/Unstaged, preservando seleção e rolagem quando nada mudar.
+- [ ] Exibir o diff do arquivo selecionado e permitir Stage/Unstage por arquivo, bloco ou linha, com seleção múltipla e revisão de descarte conforme os fluxos individuais existentes.
+- [ ] Commit em lote nessa mesma tela: escolher repositórios e usar mensagem compartilhada ou individual, respeitando o Stage de cada um e informando o SHA e o resultado de cada commit.
+- [ ] Stash em lote nessa mesma tela: guardar alterações com mensagem compartilhada ou individual e aplicar entradas explicitamente selecionadas por repositório, preservando as escolhas de manter/remover o stash após sucesso e os diagnósticos de conflitos/falhas.
+- [ ] Merge em lote nessa mesma tela: selecionar origem/destino e estratégia por repositório, revisar conflitos previstos e encaminhar conflitos reais ao resolvedor existente.
+- [ ] Rebase em lote nessa mesma tela: selecionar a base por repositório, pré-validar cada operação e permitir a recuperação individual com Continuar/Abortar quando necessária.
+- [ ] Criação de tags em lote nessa mesma tela: definir nome, mensagem e referência de destino por repositório, com preenchimento compartilhado opcional e publicação remota somente quando solicitada explicitamente.
+- [ ] Reutilizar seleção, ordem de execução, revisão por repositório e o executor da Milestone 7, mostrando progresso, logs e resultados na própria tela e no painel de operações.
+- [ ] Preservar o perfil efetivo do workspace, os locks e a revalidação do estado de cada repositório; tratar falhas parciais, cancelamento e respostas perdidas sem repetir mutações nem desfazer automaticamente operações já concluídas.
+- [ ] Validar cenários com históricos, branches e remotes diferentes, conflitos, contas por contexto, grandes workspaces, acessibilidade, pt-BR/es/en, Cosmic Dark/Light e cobertura mínima exigida.
+
+O Stash em lote opera entradas independentes de cada repositório. O snapshot de conjunto com registro de SHAs e restauração protegida continua previsto para a v0.3.
 
 ### Milestone 8 — Distribuição v0.1.0
 
@@ -617,6 +651,14 @@ Set-Location C:\Repos\GitCosmos
 Os testes unitários devem atingir no mínimo 95% de linhas e branches em backend e frontend. Os catálogos estáticos em `src/core/i18n/translations` são omitidos do relatório de cobertura porque não possuem itens executáveis contabilizados (0/0). Os testes de idiomas, consistência das chaves e mensagens dos componentes continuam ativos; os limiares de cobertura não foram reduzidos. O script falha se os testes ou a cobertura não passarem. Relatórios: `artifacts/coverage/backend` e `src/frontend/coverage`. A CI usa os mesmos scripts e publica os relatórios.
 
 Por preferência do responsável, agentes devem fornecer esses comandos para execução manual, sem iniciar testes automaticamente. A CI continua validando builds e cobertura nos pushes e pull requests.
+
+O backend serializa as coleções/classes do xUnit por configuração explícita em `xunit.runner.json` e no assembly, com um único worker. O `-m:1` controla somente o MSBuild e não substitui esse limite. Isso evita disputar recursos entre os muitos processos das fixtures com Git real durante a instrumentação de cobertura. Os testes que iniciam operações concorrentes explicitamente dentro do próprio caso continuam verificando concorrência; os timeouts da aplicação não são ampliados.
+
+O script mostra os casos concluídos no console e salva `artifacts/coverage/backend/backend.trx`. O [diagnóstico do xUnit](https://xunit.net/docs/config-xunit-runner-json) avisa quando um caso fica em execução por mais de 30 segundos; isso é um aviso, não uma falha automática. Se a execução ficar bloqueada por três minutos, o [watchdog do VSTest](https://learn.microsoft.com/dotnet/core/tools/dotnet-test-vstest) encerra a sessão e gera `*Sequence*.xml` sob `artifacts/coverage/backend`, sem coletar dump de memória. Envie o aviso e esse arquivo para identificar o caso interrompido. Uma suíte serial pode demorar mais, e ausência de erros no console antigo não comprovava ausência de testes em execução.
+
+Os comandos de preparação executados pela fixture compartilhada têm limite de 60 segundos, não abrem prompts de credenciais e desativam assinatura somente por processo. Um timeout encerra a árvore do processo e informa a operação, sem retry nem modificação da configuração global. Esses limites pertencem ao ambiente de testes e não alteram os timeouts do produto.
+
+Os cenários com Git real de branches, worktrees, rebase, recuperação de merge e edição de commits estão separados por comportamento, em repositórios temporários independentes. As fixtures configuradas gravam identidade, finais de linha e assinatura diretamente na configuração do próprio repositório temporário, evitando vários subprocessos de preparação. FSMonitor e manutenção automática ficam desativados nesses repositórios para impedir interferência de configurações globais da máquina. Nenhuma dessas configurações altera os repositórios cadastrados no aplicativo.
 
 O frontend usa o pool `threads` do Vitest com um único worker, sem paralelismo entre arquivos e com isolamento por arquivo. Essa configuração evita depender da inicialização de um processo Node separado para cada arquivo no Windows. Se um worker não iniciar, a execução está incompleta: os percentuais de cobertura dessa rodada não representam a suíte inteira.
 

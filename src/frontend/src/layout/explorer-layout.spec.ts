@@ -7,6 +7,7 @@ import ExplorerSidebar from './explorer-sidebar/ExplorerSidebar.vue';
 import OperationsDrawer from './operations-drawer/OperationsDrawer.vue';
 import ApplicationLayout from './application-layout/ApplicationLayout.vue';
 import SettingsPage from '../features/settings/SettingsPage.vue';
+import PrimeVue from 'primevue/config';
 import { useExplorerStore } from '../core/catalog/explorer.store';
 import { useExplorerPreferences } from '../core/preferences/explorer-preferences.store';
 import { CatalogApiService } from '../core/catalog/catalog-api.service';
@@ -14,7 +15,7 @@ let wrapper: VueWrapper | undefined;
 beforeEach(()=>{localStorage.clear();setActivePinia(createPinia());});afterEach(()=>wrapper?.unmount());
 const links={RouterLink:{props:['to'],template:'<a :href="to"><slot /></a>'}};
 it('keeps the existing transparent logo and allows collapsing Explorer',async()=>{
-  wrapper=mount(AppHeader,{global:{stubs:links}});expect(wrapper.get('img').attributes('src')).toContain('Logo_GitCosmos.png');await wrapper.get('.explorer-toggle').trigger('click');expect(useExplorerPreferences().collapsed).toBe(true);expect(wrapper.get('.settings-link').attributes('href')).toBe('/settings');
+  wrapper=mount(AppHeader,{global:{plugins:[PrimeVue],stubs:links}});expect(wrapper.get('img').attributes('src')).toContain('Logo_GitCosmos.png');await wrapper.get('.explorer-toggle').trigger('click');expect(useExplorerPreferences().collapsed).toBe(true);expect(wrapper.get('.settings-link').attributes('href')).toBe('/settings');
 });
 it('expands workspaces, shows ungrouped repositories and offers retry and operations',async()=>{
   const store=useExplorerStore();store.index={workspaces:[{id:1,name:'Team'}],repositories:[{id:2,name:'Repo',localPath:'C:/repo',workspaceIds:[1],state:'unknown',status:null,error:null},{id:3,name:'Solo',localPath:'C:/solo',workspaceIds:[],state:'unknown',status:null,error:null}]};
@@ -27,14 +28,17 @@ it('expands workspaces, shows ungrouped repositories and offers retry and operat
 it('does not fabricate operation results and can close the route-independent drawer',async()=>{
   const preferences=useExplorerPreferences();wrapper=mount(OperationsDrawer);expect(wrapper.find('section').exists()).toBe(false);preferences.operationsOpen=true;await flushPromises();expect(wrapper.text()).toContain('Nenhuma operação em lote');await wrapper.get('button').trigger('click');expect(preferences.operationsOpen).toBe(false);
 });
-it('offers actual theme, language, width and connection settings',async()=>{
-  wrapper=mount(SettingsPage,{global:{stubs:{...links,ProfileSettings:true}}});await wrapper.get('input[type="range"]').setValue('320');expect(useExplorerPreferences().sidebarWidth).toBe(320);expect(wrapper.get('a').attributes('href')).toBe('/connection');
+it('keeps settings focused on accounts and profiles without duplicate appearance controls',async()=>{
+  useExplorerPreferences().sidebarWidth=320;
+  wrapper=mount(SettingsPage,{global:{stubs:{...links,ProfileSettings:true,AccountSettings:true,SshKeySettings:true}}});
+  expect(wrapper.find('.appearance-controls').exists()).toBe(false);expect(wrapper.find('.theme-switcher').exists()).toBe(false);expect(wrapper.find('.language-switcher').exists()).toBe(false);
+  expect(wrapper.find('input[type="range"]').exists()).toBe(false);expect(wrapper.find('a[href="/connection"]').exists()).toBe(false);expect(useExplorerPreferences().sidebarWidth).toBe(320);
 });
 it('resolves breadcrumbs from actual catalog data and preserves shell state across routes',async()=>{
   const index={workspaces:[{id:1,name:'Team'}],repositories:[{id:2,name:'Repo',localPath:'C:/repo',workspaceIds:[1],state:'unknown' as const,status:null,error:null}]};
   vi.spyOn(CatalogApiService.prototype,'getExplorer').mockResolvedValue({success:true,result:index,errors:[],messages:[]});
   const blank={emits:['catalog-changed'],template:'<button class="catalog-change-probe" @click="$emit(\'catalog-changed\')">change</button>'};const router=createRouter({history:createMemoryHistory(),routes:[{path:'/',component:blank},{path:'/repositories',component:blank},{path:'/repositories/:repositoryId',component:blank},{path:'/workspaces',component:blank},{path:'/workspaces/:id',component:blank},{path:'/workspaces/:workspaceId/repositories/:repositoryId',component:blank},{path:'/settings',component:blank},{path:'/connection',component:blank}]});
-  await router.push('/');await router.isReady();wrapper=mount(ApplicationLayout,{global:{plugins:[router]}});await flushPromises();expect(wrapper.get('.breadcrumbs').text()).toContain('Mission Control');
+  await router.push('/');await router.isReady();wrapper=mount(ApplicationLayout,{global:{plugins:[router,PrimeVue]}});await flushPromises();expect(wrapper.get('.breadcrumbs').text()).toContain('Mission Control');
   useExplorerPreferences().collapsed = false; await flushPromises();
   await wrapper.get('.sidebar-resize').trigger('keydown', { key: 'ArrowRight' });
   expect(useExplorerPreferences().sidebarWidth).toBe(276);

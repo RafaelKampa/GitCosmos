@@ -142,23 +142,30 @@ public class FoundationTests
         Assert.Equal(400, error.StatusCode); Assert.Equal("required", Assert.Single(error.Errors));
     }
 
-    public static TheoryData<AppException, int, string> ApplicationErrors => new()
-    {
-        { new ValidationAppException("invalid"), 400, "validation_error" },
-        { new ValidationAppException(["first", "second"]), 400, "validation_error" },
-        { new ValidationAppException(Array.Empty<string>()), 400, "validation_error" },
-        { new AuthenticationFailedAppException("invalid"), 401, "authentication_failed" },
-        { new AccessDeniedAppException("invalid"), 403, "access_denied" },
-        { new NotFoundAppException("invalid"), 404, "not_found" },
-        { new ConflictAppException("invalid"), 409, "conflict" },
-        { new OperationFailedAppException("invalid"), 500, "operation_failed" },
-        { new ExternalServiceAppException(["remote"], 502, "remote_failure"), 502, "remote_failure" }
-    };
-
     [Theory]
-    [MemberData(nameof(ApplicationErrors))]
-    public async Task ExceptionMiddleware_UsesApplicationErrorContract(AppException exception, int status, string code)
+    [InlineData("validation", 400, "validation_error")]
+    [InlineData("validation-many", 400, "validation_error")]
+    [InlineData("validation-empty", 400, "validation_error")]
+    [InlineData("authentication", 401, "authentication_failed")]
+    [InlineData("denied", 403, "access_denied")]
+    [InlineData("missing", 404, "not_found")]
+    [InlineData("conflict", 409, "conflict")]
+    [InlineData("operation", 500, "operation_failed")]
+    [InlineData("external", 502, "remote_failure")]
+    public async Task ExceptionMiddleware_UsesApplicationErrorContract(string kind, int status, string code)
     {
+        AppException exception = kind switch
+        {
+            "validation" => new ValidationAppException("invalid"),
+            "validation-many" => new ValidationAppException(["first", "second"]),
+            "validation-empty" => new ValidationAppException(Array.Empty<string>()),
+            "authentication" => new AuthenticationFailedAppException("invalid"),
+            "denied" => new AccessDeniedAppException("invalid"),
+            "missing" => new NotFoundAppException("invalid"),
+            "conflict" => new ConflictAppException("invalid"),
+            "operation" => new OperationFailedAppException("invalid"),
+            _ => new ExternalServiceAppException(["remote"], 502, "remote_failure")
+        };
         var body = await InvokeError(exception, status, code);
         Assert.Equal(exception.Errors, body.GetProperty("errors").EnumerateArray().Select(x => x.GetString()));
     }

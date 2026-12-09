@@ -8,9 +8,9 @@ using GitCosmos.Application.UseCases.Profiles;
 using GitCosmos.Domain.Interfaces.Repositories;
 namespace GitCosmos.Application.Services;
 
-public class GitProfileService(IGitProfileRepository profiles, IRepositoryCatalogRepository catalog, IWorkspaceRepository workspaces, IRepositoryLinkRepository links, IGitGlobalIdentity global) : IGitProfileService
+public class GitProfileService(IGitProfileRepository profiles, IRepositoryCatalogRepository catalog, IWorkspaceRepository workspaces, IRepositoryLinkRepository links, IGitGlobalIdentity global, IGitAccountRepository? accounts = null, IGitSecretStore? secrets = null, IGitAccountTokens? tokens = null) : IGitProfileService
 {
-    private readonly GitProfileUseCase useCase = new(profiles, catalog, workspaces, links, global);
+    private readonly GitProfileUseCase useCase = new(profiles, catalog, workspaces, links, global, accounts, secrets, tokens);
     public Task<CustomResponse<IReadOnlyList<GitProfileResponse>>> GetAllAsync(CancellationToken ct = default) => useCase.GetAllAsync(ct);
     public Task<CustomResponse<GitProfileResponse>> SaveAsync(SaveGitProfileRequest request, CancellationToken ct = default) => useCase.SaveAsync(request, ct);
     public Task<CustomResponse<int>> DeleteAsync(int id, string revision, CancellationToken ct = default) => useCase.DeleteAsync(id, revision, ct);

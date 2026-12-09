@@ -14,11 +14,11 @@ import type { RepositoryClonePlan } from '../../../core/workspaces/models/reques
 import { useLanguageStore } from '../../../core/i18n/language.store';
 import { ApiError } from '../../../core/api/api-error';
 
-const props = defineProps<{ workspaceId: number; disabled: boolean }>();
+const props = defineProps<{ workspaceId: number; disabled: boolean; initialRemoteUrl?: string; profileId?: number }>();
 const emit = defineEmits<{ busy: [value: boolean]; changed: [] }>();
 const i18n = useLanguageStore();
 const api = props.workspaceId === 0 ? new CatalogApiService(() => i18n.language, i18n.t) : new RepositoryCloneApiService(() => i18n.language, i18n.t);
-const remoteUrl = ref('');
+const remoteUrl = ref(props.initialRemoteUrl ?? '');
 const parentPath = ref('');
 const plan = ref<RepositoryClonePlan | null>(null);
 const reviewing = ref(false);
@@ -40,7 +40,7 @@ async function review() {
   previewRequest = request;
   reviewing.value = true; error.value = ''; message.value = ''; plan.value = null;
   try {
-    const response = await api.preview({ workspaceId: props.workspaceId, remoteUrl: remoteUrl.value.trim(), parentPath: parentPath.value.trim() }, request.signal);
+    const response = await api.preview({ workspaceId: props.workspaceId, remoteUrl: remoteUrl.value.trim(), parentPath: parentPath.value.trim(), ...(props.profileId ? { profileId: props.profileId } : {}) }, request.signal);
     if (!request.signal.aborted) {
       if (!response.result) throw new ApiError(i18n.t('cloneError'));
       plan.value = response.result;
@@ -56,7 +56,7 @@ async function confirm() {
   cloning.value = true; error.value = ''; message.value = '';
   try {
     const response = await api.clone({ workspaceId: props.workspaceId, remoteUrl: confirmed.remoteUrl,
-      parentPath: confirmed.parentPath, destinationPath: confirmed.destinationPath }, request.signal);
+      parentPath: confirmed.parentPath, destinationPath: confirmed.destinationPath, ...(props.profileId ? { profileId: props.profileId } : {}) }, request.signal);
     if (!request.signal.aborted) { message.value = response.messages.join(' '); plan.value = null; emit('changed'); }
     else if (!disposed) message.value = i18n.t('cloneCancelled');
   } catch (cause: unknown) {
@@ -71,7 +71,7 @@ useLoadingScope(() => reviewing.value || cloning.value || selecting.value, { lab
 
 <template>
 <CosmicLoadingStatus :active="reviewing || cloning" />
-  <ProfileScopePanel :disabled="busy || disabled" :workspace-id="workspaceId" />
+  <ProfileScopePanel v-if="!profileId" :disabled="busy || disabled" :workspace-id="workspaceId" />
   <div class="repository-clone-form">
     <form @submit.prevent="review">
       <label for="clone-repository-url">{{ i18n.t('cloneUrl') }}</label>

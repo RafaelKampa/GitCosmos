@@ -216,20 +216,14 @@ public class RepositoryBranchesTests
         await first; Assert.Equal(1, (await waiting).FileCount);
     }
     [Fact]
-    public async Task RealGitCreatesRenamesSwitchesAndDeletesOnlyMergedLocalBranchesAndPreservesFiles()
+    public async Task RealGitBranchLifecyclePreservesFilesAndOnlyDeletesMergedBranches()
     {
-        await using var fixture = await GitTestDirectory.CreateAsync(); var root = fixture.RepositoryPath;
-        // Keep exact content assertions independent of the machine's Git line-ending settings.
-        await fixture.RunAsync(root, "config", "--local", "core.autocrlf", "false");
-        await fixture.RunAsync(root, "config", "--local", "core.eol", "lf");
-        await fixture.RunAsync(root, "config", "user.name", "Tests"); await fixture.RunAsync(root, "config", "user.email", "test@example.invalid");
-        await fixture.RunAsync(root, "config", "commit.gpgSign", "false"); await fixture.RunAsync(root, "config", "core.hooksPath", Path.Combine(fixture.Root, "no-hooks"));
-        var runner = new GitProcessRunner("git", TimeSpan.FromSeconds(10)); var inspector = new GitRepositoryInspector(runner);
-        var branches = new RepositoryBranches(runner, new GitMutationRunner(), inspector, new RepositoryChangesReader(runner, inspector));
+        await using var fixture = await GitTestDirectory.CreateConfiguredAsync(); var root = fixture.RepositoryPath;
+        var branches = RealBranches();
+        async Task Apply(RepositoryBranchRequest request) { var plan = await branches.PrepareAsync(root, request); await branches.ExecuteAsync(root, new(request, plan.Token)); }
         Assert.Empty((await branches.ReadAsync(root)).Branches);
         File.WriteAllText(Path.Combine(root, "file.txt"), "preserved\n"); await fixture.RunAsync(root, "add", "--all"); await fixture.RunAsync(root, "commit", "--quiet", "-m", "initial");
         var original = (await branches.ReadAsync(root)).CurrentBranch;
-        async Task Apply(RepositoryBranchRequest request) { var plan = await branches.PrepareAsync(root, request); await branches.ExecuteAsync(root, new(request, plan.Token)); }
         await Apply(Request() with { Name = original, NewName = "feature/á-new" });
         Assert.Equal(original, (await branches.ReadAsync(root)).CurrentBranch);
         await Apply(Request("rename", "feature/á-new") with { NewName = "feature/renamed" });
@@ -242,6 +236,16 @@ public class RepositoryBranchesTests
         await fixture.RunAsync(root, "merge", "--ff-only", "feature/renamed"); await Apply(Request("delete", "feature/renamed"));
         Assert.DoesNotContain((await branches.ReadAsync(root)).Branches, branch => branch.Name == "feature/renamed");
         Assert.Equal("feature\n", File.ReadAllText(Path.Combine(root, "file.txt")));
+    }
+
+    [Fact]
+    public async Task RealGitRenameCurrentBranchAndFailedCheckoutPreserveIgnoredFiles()
+    {
+        await using var fixture = await GitTestDirectory.CreateConfiguredAsync(); var root = fixture.RepositoryPath;
+        await File.WriteAllTextAsync(Path.Combine(root, "file.txt"), "base\n");
+        await fixture.RunAsync(root, "add", "--all"); await fixture.RunAsync(root, "commit", "-qm", "Base");
+        const string original = "main"; var branches = RealBranches();
+        async Task Apply(RepositoryBranchRequest request) { var plan = await branches.PrepareAsync(root, request); await branches.ExecuteAsync(root, new(request, plan.Token)); }
         await Apply(Request("rename", original) with { NewName = "renamed-current" });
         Assert.Equal("renamed-current", (await branches.ReadAsync(root)).CurrentBranch);
         await Apply(Request() with { Name = "renamed-current", NewName = "protected-target" });
@@ -254,5 +258,11 @@ public class RepositoryBranchesTests
         var protectedRequest = Request("checkout", "protected-target"); var protectedPlan = await branches.PrepareAsync(root, protectedRequest);
         await Assert.ThrowsAsync<OperationFailedAppException>(() => branches.ExecuteAsync(root, new(protectedRequest, protectedPlan.Token)));
         Assert.Equal("local ignored content\n", File.ReadAllText(ignored));
+    }
+
+    private static RepositoryBranches RealBranches()
+    {
+        var runner = new GitProcessRunner("git", TimeSpan.FromSeconds(10)); var inspector = new GitRepositoryInspector(runner);
+        return new(runner, new GitMutationRunner(), inspector, new RepositoryChangesReader(runner, inspector));
     }
 }

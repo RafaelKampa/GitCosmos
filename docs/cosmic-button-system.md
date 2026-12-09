@@ -51,7 +51,7 @@ Origem: pacote fornecido pelo usuário `GitCosmos-Cosmic-Icons-72.zip`.
 - Os arquivos coloridos anteriores em `dialogs`, `git` e `actions` foram preservados; o registro prioriza a arte existente. Não aplicar filtros CSS para converter suas cores e não substituir os cabeçalhos por versões brancas.
 - O `chevron-down` branco foi ajustado ao original colorido em `icons/git`: `viewBox="0 0 16 16"`, caminho `m4 6 4 4 4-4`, traço 1,8. Apenas a cor do traço muda para branco. Os outros 71 arquivos mantêm o conteúdo recebido.
 
-As 47 chaves disponíveis são:
+As 47 chaves do pacote original são:
 
 ```text
 abort, add, branch, checkout, cherry-pick, chevron-down, close, commit,
@@ -64,9 +64,11 @@ upstream-set, upstream-unset, warning
 
 As 25 chaves coloridas adicionais são `abort`, `add`, `checkout`, `cherry-pick`, `close`, `continue`, `copy`, `delete`, `discard`, `drop`, `edit`, `fast-forward`, `fixup`, `folder`, `ignore`, `move`, `next`, `previous`, `rename`, `reset`, `revert`, `save`, `squash`, `upstream-set` e `upstream-unset`. Não há pendências da lista de 72 arquivos solicitada.
 
+Em 08/12/2026, o pacote `GitCosmos-Profile-Icons-16.zip` acrescentou oito pares originais: `profile`, `profiles`, `profile-add`, `profile-remove`, `profile-edit`, `profile-check`, `login` e `logout`. O registro passa a oferecer **55 pares**, com **55 arquivos brancos** e os oito novos coloridos em `actions`. Todos os 16 SVGs foram armazenados, inclusive os reservados para uso futuro. Nas configurações, botões de perfil/conta usam ícones com nome acessível e dica traduzida; os dialogs preservam seus rótulos de confirmação.
+
 ## Validação e execução
 
-Testes preparados verificam os 47 pares de assets, a geometria do chevron, as cores preservadas, variantes primárias/neutras/semânticas, a alternância com um único Ring e o retorno do ícone após falha. A preferência do projeto continua sendo executar testes manualmente; o build não comprova aprovação nem cobertura. O mínimo permanece 95% de linhas e branches por arquivo, sem novas exclusões.
+Testes preparados verificam os 55 pares de assets, a geometria do chevron, as cores preservadas, variantes primárias/neutras/semânticas, a alternância com um único Ring e o retorno do ícone após falha. A preferência do projeto continua sendo executar testes manualmente; o build não comprova aprovação nem cobertura. O mínimo permanece 95% de linhas e branches por arquivo, sem novas exclusões.
 
 ```powershell
 Set-Location 'C:\Repos\GitCosmos\src\frontend'

@@ -1,24 +1,16 @@
 <script setup lang="ts">
 import ProfileSettings from '../profiles/profile-settings/ProfileSettings.vue';
-import { RouterLink } from 'vue-router';
+import AccountSettings from '../profiles/account-settings/AccountSettings.vue';
+import SshKeySettings from '../profiles/account-settings/SshKeySettings.vue';
 import { useLanguageStore } from '../../core/i18n/language.store';
-import { useExplorerPreferences } from '../../core/preferences/explorer-preferences.store';
-import ThemeSwitcher from '../../shared/components/theme-switcher/ThemeSwitcher.vue';
-import LanguageSwitcher from '../../shared/components/language-switcher/LanguageSwitcher.vue';
-const i18n = useLanguageStore(); const preferences = useExplorerPreferences();
+const i18n = useLanguageStore();
 </script>
 <template>
 <section class="settings-page">
 <h1>{{ i18n.t('settings') }}</h1>
 <p class="page-description">{{ i18n.t('settingsDescription') }}</p>
-<div class="settings-panel">
-<h2>{{ i18n.t('appearance') }}</h2>
-<ThemeSwitcher />
-<LanguageSwitcher />
-<label>{{ i18n.t('explorerWidth') }}<input v-model.number="preferences.sidebarWidth" type="range" min="220" max="380" step="10" />
-</label>
-<RouterLink to="/connection">{{ i18n.t('statusTitle') }}</RouterLink>
-</div>
+<AccountSettings />
+<SshKeySettings />
 <ProfileSettings />
 </section>
 </template>

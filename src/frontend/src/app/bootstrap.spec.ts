@@ -29,9 +29,14 @@ it('boots Cosmic Explorer, preserves branding, switches themes and languages and
   document.querySelector<HTMLButtonElement>('.theme-switcher')!.click(); await flushPromises();
   expect(document.documentElement.dataset.theme).toBe('cosmic-light');
   expect(localStorage.getItem('gitcosmos.theme')).toBe('light');
-  const selector = document.querySelector<HTMLSelectElement>('.language-switcher select')!;
-  selector.value = 'es'; selector.dispatchEvent(new Event('change', { bubbles: true })); await flushPromises();
+  const selector = document.querySelector<HTMLElement>('.language-switcher [role="combobox"], .language-switcher[role="combobox"]')!;
+  expect(document.querySelector('.language-switcher select')).toBeNull();selector.click();await flushPromises();
+  const spanish = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find(option=>option.textContent?.trim()==='Español')!;
+  expect(spanish).toBeDefined();spanish.dispatchEvent(new MouseEvent('mousedown', { bubbles:true, button:0 }));await flushPromises();
   expect(document.documentElement.lang).toBe('es');
+  expect(localStorage.getItem('gitcosmos.language')).toBe('es');
+  expect(selector.getAttribute('aria-label')).toBe('Idioma');
+  expect(selector.textContent).toBe('Español');
   expect(document.querySelector('.explorer-sidebar')!.textContent).toContain('Sin workspace');
   await router.push('/workspaces'); await flushPromises(); expect(document.querySelector('h1')!.textContent).toBe('Workspaces');
   await router.push('/workspaces/1'); await flushPromises(); expect(document.querySelector('h1')!.textContent).toBe('Team');

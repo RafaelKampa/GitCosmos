@@ -220,38 +220,60 @@ public class RepositoryEditorTests
     }
 
     [Fact]
-    public async Task RealGitStageUnstageCommitAndAmendPreserveWorkingFilesIncludingUnbornRepositories()
+    public async Task RealGitStageAndUnstagePreserveWorkingBytesBeforeAndAfterTheFirstCommit()
     {
-        await using var fixture = await GitTestDirectory.CreateAsync(); var root = fixture.RepositoryPath;
-        await fixture.RunAsync(root, "config", "user.name", "Tests"); await fixture.RunAsync(root, "config", "user.email", "test@example.invalid");
-        await fixture.RunAsync(root, "config", "commit.gpgSign", "false"); await fixture.RunAsync(root, "config", "core.hooksPath", Path.Combine(fixture.Root, "no-hooks"));
-        var runner = new GitProcessRunner("git", TimeSpan.FromSeconds(10));
-        var editor = new RepositoryEditor(runner, new GitMutationRunner(), new GitRepositoryInspector(runner), new RepositoryChangesReader(runner, new GitRepositoryInspector(runner)));
-        const string path = "[file] ç.txt"; File.WriteAllText(Path.Combine(root, path), "original\n");
-        async Task<RepositoryEditResult> Apply(RepositoryEditRequest request)
-        {
-            var plan = await editor.PrepareAsync(root, request); return await editor.ExecuteAsync(root, new(request, plan.Token));
-        }
+        await using var fixture = await GitTestDirectory.CreateConfiguredAsync(); var root = fixture.RepositoryPath; var editor = RealEditor();
+        const string path = "[file] ç.txt"; await File.WriteAllTextAsync(Path.Combine(root, path), "original\n");
         var stage = Request() with { Paths = [path] };
-        await Apply(stage); await Apply(stage with { Operation = "unstage" });
-        Assert.True(File.Exists(Path.Combine(root, path)));
-        await Apply(stage); var commit = await Apply(Request("commit")); Assert.True(GitHistoryParser.IsSha(commit.Head));
-        File.WriteAllText(Path.Combine(root, path), "changed\n"); await Apply(stage);
-        await Apply(stage with { Operation = "unstage" }); Assert.Equal("changed\n", File.ReadAllText(Path.Combine(root, path)));
-        await Apply(stage); var amended = await Apply(Request("commit", amend: true)); Assert.NotEqual(commit.Head, amended.Head);
-        Assert.Equal("changed\n", File.ReadAllText(Path.Combine(root, path)));
-        File.Delete(Path.Combine(root, path)); await Apply(stage); var deleted = await Apply(Request("commit")); Assert.True(deleted.Committed); Assert.False(File.Exists(Path.Combine(root, path)));
-        var remote = Path.Combine(fixture.Root, "remote.git");
-        await fixture.RunAsync(fixture.Root, "init", "--bare", "--quiet", "--template=", remote);
+        await ApplyReal(editor, root, stage); await ApplyReal(editor, root, stage with { Operation = "unstage" });
+        Assert.Equal("original\n", await File.ReadAllTextAsync(Path.Combine(root, path))); Assert.Empty(await fixture.RunAsync(root, "ls-files"));
+        await ApplyReal(editor, root, stage); var commit = await ApplyReal(editor, root, Request("commit")); Assert.True(GitHistoryParser.IsSha(commit.Head));
+        await File.WriteAllTextAsync(Path.Combine(root, path), "changed\n"); await ApplyReal(editor, root, stage);
+        await ApplyReal(editor, root, stage with { Operation = "unstage" });
+        Assert.Equal("changed\n", await File.ReadAllTextAsync(Path.Combine(root, path)));
+        Assert.Equal("original\n", await fixture.RunAsync(root, "show", ":" + path));
+    }
+
+    [Fact]
+    public async Task RealGitAmendAndDeletionCommitPreserveTheExpectedWorkingTree()
+    {
+        await using var fixture = await GitTestDirectory.CreateConfiguredAsync(); var root = fixture.RepositoryPath; var editor = RealEditor();
+        const string path = "[file] ç.txt"; await File.WriteAllTextAsync(Path.Combine(root, path), "original\n");
+        await fixture.RunAsync(root, "add", "--all"); await fixture.RunAsync(root, "commit", "-qm", "Base");
+        var original = (await fixture.RunAsync(root, "rev-parse", "HEAD")).Trim(); var stage = Request() with { Paths = [path] };
+        await File.WriteAllTextAsync(Path.Combine(root, path), "changed\n"); await ApplyReal(editor, root, stage);
+        var amended = await ApplyReal(editor, root, Request("commit", amend: true)); Assert.NotEqual(original, amended.Head);
+        Assert.Equal("changed\n", await File.ReadAllTextAsync(Path.Combine(root, path)));
+        File.Delete(Path.Combine(root, path)); await ApplyReal(editor, root, stage); var deleted = await ApplyReal(editor, root, Request("commit"));
+        Assert.True(deleted.Committed); Assert.False(File.Exists(Path.Combine(root, path)));
+    }
+
+    [Fact]
+    public async Task RealGitCommitAndPushReportsSuccessOrRetainsTheLocalCommitOnPushFailure()
+    {
+        await using var fixture = await GitTestDirectory.CreateConfiguredAsync(); var root = fixture.RepositoryPath; var editor = RealEditor();
+        const string path = "[file] ç.txt"; await File.WriteAllTextAsync(Path.Combine(root, path), "base\n");
+        await fixture.RunAsync(root, "add", "--all"); await fixture.RunAsync(root, "commit", "-qm", "Base");
+        var remote = Path.Combine(fixture.Root, "remote.git"); await fixture.RunAsync(fixture.Root, "init", "--bare", "--quiet", "--template=", remote);
         await fixture.RunAsync(root, "remote", "add", "origin", remote); await fixture.RunAsync(root, "push", "--quiet", "-u", "origin", "HEAD");
-        File.WriteAllText(Path.Combine(root, path), "push this\n"); await Apply(stage);
-        var pushed = await Apply(Request("commit", push: true)); Assert.True(pushed.PushSucceeded);
-        var branch = (await runner.RunAsync(root, ["symbolic-ref", "--short", "HEAD"])).Output.Trim();
-        Assert.Equal(pushed.Head, (await runner.RunAsync(remote, ["rev-parse", "refs/heads/" + branch])).Output.Trim());
+        var stage = Request() with { Paths = [path] };
+        await File.WriteAllTextAsync(Path.Combine(root, path), "push this\n"); await ApplyReal(editor, root, stage);
+        var pushed = await ApplyReal(editor, root, Request("commit", push: true)); Assert.True(pushed.PushSucceeded);
+        Assert.Equal(pushed.Head, (await fixture.RunAsync(remote, "rev-parse", "refs/heads/main")).Trim());
         await fixture.RunAsync(root, "remote", "set-url", "origin", Path.Combine(fixture.Root, "missing-remote"));
-        File.WriteAllText(Path.Combine(root, path), "local commit only\n"); await Apply(stage);
-        var partial = await Apply(Request("commit", push: true)); Assert.True(partial.Committed); Assert.False(partial.PushSucceeded); Assert.NotNull(partial.Warning);
-        Assert.Equal(partial.Head, (await runner.RunAsync(root, ["rev-parse", "HEAD"])).Output.Trim());
+        await File.WriteAllTextAsync(Path.Combine(root, path), "local commit only\n"); await ApplyReal(editor, root, stage);
+        var partial = await ApplyReal(editor, root, Request("commit", push: true)); Assert.True(partial.Committed); Assert.False(partial.PushSucceeded); Assert.NotNull(partial.Warning);
+        Assert.Equal(partial.Head, (await fixture.RunAsync(root, "rev-parse", "HEAD")).Trim());
+    }
+
+    private static RepositoryEditor RealEditor()
+    {
+        var runner = new GitProcessRunner("git", TimeSpan.FromSeconds(10)); var inspector = new GitRepositoryInspector(runner);
+        return new(runner, new GitMutationRunner(), inspector, new RepositoryChangesReader(runner, inspector));
+    }
+    private static async Task<RepositoryEditResult> ApplyReal(RepositoryEditor editor, string root, RepositoryEditRequest request)
+    {
+        var plan = await editor.PrepareAsync(root, request); return await editor.ExecuteAsync(root, new(request, plan.Token));
     }
 
     [Fact]

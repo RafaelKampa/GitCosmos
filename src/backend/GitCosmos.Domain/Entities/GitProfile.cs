@@ -2,6 +2,7 @@ namespace GitCosmos.Domain.Entities;
 
 public class GitProfile : BaseEntity
 {
+    public int? GitAccountId { get; set; }
     public string Name { get; set; } = "";
     public string NameKey { get; set; } = "";
     public string AuthorName { get; set; } = "";
