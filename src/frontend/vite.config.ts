@@ -7,7 +7,7 @@ export default defineConfig({
     port: 5173,
     strictPort: true,
     // Preserve the browser Host so the API can validate Origin through the dev proxy.
-    proxy: { '/api': { target: 'http://127.0.0.1:5210', changeOrigin: false } },
+    proxy: { '/api': { target: 'http://127.0.0.1:5210', changeOrigin: false }, '/hubs': { target: 'http://127.0.0.1:5210', changeOrigin: false, ws:true } },
   },
   test: {
     environment: 'jsdom',

@@ -273,6 +273,40 @@ namespace GitCosmos.Infrastructure.Migrations.Ef
                     b.ToTable("git_repositories", (string)null);
                 });
 
+            modelBuilder.Entity("GitCosmos.Domain.Entities.OperationHistory", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("CreatedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long?>("FinishedAt")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("RequestHash")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("Revision")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Snapshot")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedAt");
+
+                    b.ToTable("operation_history", (string)null);
+                });
+
             modelBuilder.Entity("GitCosmos.Domain.Entities.Workspace", b =>
                 {
                     b.Property<int>("Id")

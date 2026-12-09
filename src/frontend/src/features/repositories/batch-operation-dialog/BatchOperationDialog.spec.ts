@@ -7,19 +7,21 @@ import { useBatchOperationStore } from '../../../core/repositories/batch-operati
 import { BatchOperationService } from '../../../core/repositories/batch-operation.service';
 import { useRepositoryActions } from '../../../core/repositories/repository-actions.store';
 import { useLanguageStore } from '../../../core/i18n/language.store';
+import PrimeVue from 'primevue/config';
+import { useOperationStore } from '../../../core/operations/operation.store';
 afterEach(() => vi.restoreAllMocks());
 beforeEach(() => { localStorage.clear(); setActivePinia(createPinia()); });
 it.each(['fetch','pull','push','checkout'] as const)('selects repositories for %s and never mutates before review and execution', async operation => {
-  const view = mount(BatchOperationDialog, { props: { operation, repositories: [{id:1,name:'Repo',localPath:'C:/repo'}], initialSelection: [1] }, global: { stubs: { CosmicDialog: { props:['header'], template:'<section><h2>{{header}}</h2><slot/><slot name="footer"/></section>' } } } });
+  const view = mount(BatchOperationDialog, { props: { operation, repositories: [{id:1,name:'Repo',localPath:'C:/repo'}], initialSelection: [1] }, global: { plugins:[PrimeVue], stubs: { CosmicDialog: { props:['header'], template:'<section><h2>{{header}}</h2><slot/><slot name="footer"/></section>' } } } });
   expect(view.text()).toContain('sem rollback'); expect(view.get('.batch-review').attributes('disabled') !== undefined).toBe(operation === 'checkout'); expect(view.get<HTMLInputElement>('input[type=checkbox]').element.checked).toBe(true);
   await view.get('input[type=checkbox]').setValue(false); if (operation === 'checkout') await view.get('input:not([type=checkbox])').setValue('develop');
   expect(view.get('.batch-review').attributes('disabled')).toBeDefined();
   await view.findAll('button')[0]!.trigger('click'); expect(view.emitted('close')).toHaveLength(1);
   view.getComponent(CosmicDialog).vm.$emit('update:visible', false); expect(view.emitted('close')).toHaveLength(2); view.unmount();
-  const empty = mount(BatchOperationDialog, { props: { operation, repositories: [] }, global: { stubs: { CosmicDialog: { template:'<section><slot/><slot name="footer"/></section>' } } } }); expect(empty.find('input[type=checkbox]').exists()).toBe(false); empty.unmount();
+  const empty = mount(BatchOperationDialog, { props: { operation, repositories: [] }, global: { plugins:[PrimeVue], stubs: { CosmicDialog: { template:'<section><slot/><slot name="footer"/></section>' } } } }); expect(empty.find('input[type=checkbox]').exists()).toBe(false); empty.unmount();
 });
 
-function render() { return mount(BatchOperationDialog, { props: { operation: 'fetch', workspaceId: 5, repositories: [{ id: 1, name: 'One', localPath: 'C:/one' }], initialSelection: [1] }, global: { stubs: { CosmicDialog: { props: ['header'], template: '<section><h2>{{header}}</h2><slot/><slot name="footer"/></section>' } } } }); }
+function render() { return mount(BatchOperationDialog, { props: { operation: 'fetch', workspaceId: 5, repositories: [{ id: 1, name: 'One', localPath: 'C:/one' }], initialSelection: [1] }, global: { plugins: [PrimeVue], stubs: { CosmicDialog: { props: ['header'], template: '<section><h2>{{header}}</h2><slot/><slot name="footer"/></section>' } } } }); }
 it.each(['fetch', 'checkout'] as const)('shows the reviewed %s destination without inventing a remote branch', operation => {
   const batch = useBatchOperationStore(); batch.operation = operation; batch.phase = 'review'; batch.branch = 'feature';
   batch.rows = [{
@@ -38,7 +40,12 @@ it.each(['fetch', 'checkout'] as const)('shows the reviewed %s destination witho
 });
 it('shows reviewed branch, target and commands then executes explicitly and retains results after close', async () => {
   const prepare = vi.spyOn(BatchOperationService.prototype, 'prepare').mockResolvedValue({ state: 'ready', message: '', request: { repositoryId: 1, workspaceId: 5, operation: 'fetch', name: 'origin', remote: 'origin', remoteBranch: 'main', newName: '' }, plan: { operation: 'fetch', name: 'origin', newName: '', sha: '', currentBranch: 'main', token: 'token', commands: ['git fetch origin'] } });
-  const execute = vi.spyOn(BatchOperationService.prototype, 'execute').mockResolvedValue(); vi.spyOn(useRepositoryActions(), 'invalidate').mockResolvedValue();
+  const operations=useOperationStore();
+  const execute=vi.spyOn(operations,'submit').mockImplementation(async request=>{
+    const snapshot={id:request.id,revision:2,state:'done' as const,createdAt:'2026-12-08T12:00:00Z',finishedAt:'2026-12-08T12:01:00Z',parallelism:1,items:[{position:1,repositoryId:1,workspaceId:5,name:'One',operation:'fetch',state:'success' as const,profile:'Machine',code:'',startedAt:'2026-12-08T12:00:01Z',finishedAt:'2026-12-08T12:01:00Z'}]};
+    operations.merge(snapshot);return snapshot;
+  });
+  vi.spyOn(useRepositoryActions(), 'invalidate').mockResolvedValue();
   const page = render(); await page.get('.batch-review').trigger('click'); await flushPromises();
   expect(prepare).toHaveBeenCalledWith(expect.objectContaining({ id: 1, workspaceId: 5 }), 'fetch', '', expect.any(AbortSignal));
   expect(page.text()).toContain('git fetch origin'); expect(page.text()).toContain('main → origin/main'); expect(execute).not.toHaveBeenCalled();

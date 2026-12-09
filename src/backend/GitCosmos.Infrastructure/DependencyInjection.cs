@@ -13,6 +13,8 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, string connectionString) =>
         services.AddDbContext<GitCosmosDbContext>(options => options.UseSqlite(connectionString))
+            .AddScoped<GitCosmos.Application.Interfaces.Repositories.IOperationHistoryRepository, Repositories.OperationHistoryRepository>()
+            .AddScoped<GitCosmos.Application.Interfaces.Services.IRepositoryBenchmarkRunner, RepositoryBenchmarkRunner>()
             .AddSingleton<GitCosmos.Application.Interfaces.Repositories.IExecutionRepository, Repositories.ExecutionRepository>()
             .AddScoped<IRepositoryInitializer, RepositoryInitializer>()
             .AddScoped<IGitProfileRepository, Repositories.GitProfileRepository>()

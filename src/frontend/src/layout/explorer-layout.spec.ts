@@ -26,7 +26,7 @@ it('expands workspaces, shows ungrouped repositories and offers retry and operat
   store.loading=false;store.error='';store.index={workspaces:[],repositories:[]};useExplorerPreferences().collapsed=true;await flushPromises();expect(wrapper.text()).toContain('Nenhum workspace cadastrado');expect(wrapper.text()).toContain('Nenhum repositório sem workspace');
 });
 it('does not fabricate operation results and can close the route-independent drawer',async()=>{
-  const preferences=useExplorerPreferences();wrapper=mount(OperationsDrawer);expect(wrapper.find('section').exists()).toBe(false);preferences.operationsOpen=true;await flushPromises();expect(wrapper.text()).toContain('Nenhuma operação em lote');await wrapper.get('button').trigger('click');expect(preferences.operationsOpen).toBe(false);
+  const preferences=useExplorerPreferences();wrapper=mount(OperationsDrawer,{global:{plugins:[PrimeVue]}});expect(wrapper.find('section').exists()).toBe(false);preferences.operationsOpen=true;await flushPromises();expect(wrapper.text()).toContain('Nenhuma operação em lote');await wrapper.get('button').trigger('click');expect(preferences.operationsOpen).toBe(false);
 });
 it('keeps settings focused on accounts and profiles without duplicate appearance controls',async()=>{
   useExplorerPreferences().sidebarWidth=320;
@@ -38,7 +38,7 @@ it('resolves breadcrumbs from actual catalog data and preserves shell state acro
   const index={workspaces:[{id:1,name:'Team'}],repositories:[{id:2,name:'Repo',localPath:'C:/repo',workspaceIds:[1],state:'unknown' as const,status:null,error:null}]};
   vi.spyOn(CatalogApiService.prototype,'getExplorer').mockResolvedValue({success:true,result:index,errors:[],messages:[]});
   const blank={emits:['catalog-changed'],template:'<button class="catalog-change-probe" @click="$emit(\'catalog-changed\')">change</button>'};const router=createRouter({history:createMemoryHistory(),routes:[{path:'/',component:blank},{path:'/repositories',component:blank},{path:'/repositories/:repositoryId',component:blank},{path:'/workspaces',component:blank},{path:'/workspaces/:id',component:blank},{path:'/workspaces/:workspaceId/repositories/:repositoryId',component:blank},{path:'/settings',component:blank},{path:'/connection',component:blank}]});
-  await router.push('/');await router.isReady();wrapper=mount(ApplicationLayout,{global:{plugins:[router,PrimeVue]}});await flushPromises();expect(wrapper.get('.breadcrumbs').text()).toContain('Mission Control');
+  await router.push('/');await router.isReady();wrapper=mount(ApplicationLayout,{global:{plugins:[router,PrimeVue],stubs:{OperationMonitor:true}}});await flushPromises();expect(wrapper.get('.breadcrumbs').text()).toContain('Mission Control');
   useExplorerPreferences().collapsed = false; await flushPromises();
   await wrapper.get('.sidebar-resize').trigger('keydown', { key: 'ArrowRight' });
   expect(useExplorerPreferences().sidebarWidth).toBe(276);

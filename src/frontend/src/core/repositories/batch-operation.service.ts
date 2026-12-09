@@ -2,13 +2,14 @@ import { RepositoryBranchApiService } from './repository-branch-api.service';
 import type { RepositoryBranchPlan, RepositoryBranchRequest } from './models/repository-branch.model';
 import type { TranslationKey } from '../i18n/language.store';
 import { ApiError } from '../api/api-error';
+import { profileHeaders } from '../profiles/profile-transport';
 
 export type BatchOperation = 'fetch' | 'pull' | 'push' | 'checkout';
 export interface BatchRepository { id: number; name: string; localPath?: string; workspaceId: number; }
-export type BatchState = 'pending' | 'reviewing' | 'ready' | 'skipped' | 'invalid' | 'running' | 'success' | 'failed' | 'uncertain';
+export type BatchState = 'pending' | 'reviewing' | 'ready' | 'skipped' | 'invalid' | 'running' | 'success' | 'failed' | 'uncertain' | 'cancelled';
 export interface BatchRow extends BatchRepository {
   state: BatchState; message: string; request?: RepositoryBranchRequest; plan?: RepositoryBranchPlan;
-  refreshed?: boolean; refreshing?: boolean;
+  profileId?:number|null; refreshed?: boolean; refreshing?: boolean;
 }
 
 // Each request retains the original repository/workspace scope. Existing APIs
@@ -44,7 +45,8 @@ export class BatchOperationService {
     }
     const plan = (await this.api.prepare(request, signal)).result;
     if (!plan) throw new ApiError(this.t('branchError'));
-    return { state: 'ready', message: '', request, plan: { ...plan, currentBranch: plan.currentBranch || resources.currentBranch } };
+    const alternative=profileHeaders('/api/RepositoryBranch/Execute',JSON.stringify({request}))['X-GitCosmos-Profile'];
+    return { state: 'ready', message: '', request, profileId:alternative==='machine'?0:alternative?Number(alternative):null, plan: { ...plan, currentBranch: plan.currentBranch || resources.currentBranch } };
   }
   async execute(row: BatchRow, signal: AbortSignal) {
     if (!row.request || !row.plan) throw new ApiError(this.t('batchReviewRequired'));

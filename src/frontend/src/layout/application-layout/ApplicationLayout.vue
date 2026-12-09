@@ -6,6 +6,7 @@ import { useLoadingScope } from '../../shared/composables/use-loading-scope';
 import { RouterLink, RouterView, useRoute } from 'vue-router';
 import AuthenticationRecovery from '../../features/profiles/authentication-recovery/AuthenticationRecovery.vue';
 import AccountConnectionMonitor from '../../features/profiles/account-settings/AccountConnectionMonitor.vue';
+import OperationMonitor from '../../features/operations/OperationMonitor.vue';
 import AppHeader from '../app-header/AppHeader.vue';
 import ExplorerSidebar from '../explorer-sidebar/ExplorerSidebar.vue';
 import OperationsDrawer from '../operations-drawer/OperationsDrawer.vue';
@@ -53,6 +54,7 @@ onMounted(explorer.startAutoRefresh);
     <OperationsDrawer />
     <AuthenticationRecovery />
     <AccountConnectionMonitor />
+    <OperationMonitor />
     <footer class="app-status-bar">
 <span :class="{ offline: explorer.error }">
 <CosmicProgressSpinner v-if="loadingState.operations.some(item => !item.uncertain)" variant="ring" size="xs" />

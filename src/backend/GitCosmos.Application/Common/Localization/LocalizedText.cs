@@ -8,6 +8,10 @@ public static class LocalizedText
     {
         ["pt-BR"] = new()
         {
+            ["operation.invalid"] = "Informe um lote válido com até 100 repositórios e paralelismo de 1 a 3.",
+            ["operation.missing"] = "A execução não está disponível no histórico.",
+            ["operation.full"] = "A fila está cheia. Aguarde uma execução terminar.",
+            ["operation.benchmark_failed"] = "Não foi possível medir este repositório. Atualize o estado local.",
             ["oauth.invalid"] = "Informe um nome de conta válido. O login por navegador está disponível para GitHub.com.",
             ["oauth.limit"] = "Existem muitas autorizações em andamento. Cancele uma sessão ou aguarde sua expiração.",
             ["oauth.expired"] = "O código de autorização expirou ou a sessão foi cancelada. Inicie um novo login.",
@@ -159,6 +163,10 @@ public static class LocalizedText
         },
         ["es"] = new()
         {
+            ["operation.invalid"] = "Indica un lote válido de hasta 100 repositorios y un paralelismo de 1 a 3.",
+            ["operation.missing"] = "La ejecución no está disponible en el historial.",
+            ["operation.full"] = "La cola está llena. Espera a que termine una ejecución.",
+            ["operation.benchmark_failed"] = "No se pudo medir este repositorio. Actualiza el estado local.",
             ["oauth.invalid"] = "Introduzca un nombre de cuenta válido. El acceso por navegador está disponible para GitHub.com.",
             ["oauth.limit"] = "Hay demasiadas autorizaciones pendientes. Cancele una sesión o espere a que expire.",
             ["oauth.expired"] = "El código ha expirado o la sesión se ha cancelado. Inicie sesión de nuevo.",
@@ -310,6 +318,10 @@ public static class LocalizedText
         },
         ["en"] = new()
         {
+            ["operation.invalid"] = "Provide a valid batch of up to 100 repositories and parallelism from 1 to 3.",
+            ["operation.missing"] = "The execution is not available in history.",
+            ["operation.full"] = "The queue is full. Wait for an execution to finish.",
+            ["operation.benchmark_failed"] = "Could not measure this repository. Refresh the local state.",
             ["oauth.invalid"] = "Enter a valid account name. Browser sign-in is available for GitHub.com.",
             ["oauth.limit"] = "Too many pending authorizations. Cancel a session or wait for it to expire.",
             ["oauth.expired"] = "The authorization code expired or the session was cancelled. Start a new sign-in.",

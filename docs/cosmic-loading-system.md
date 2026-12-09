@@ -72,7 +72,7 @@ Sem resposta válida, o frontend mantém o recibo incerto fora do escopo do dial
 
 Falhas HTTP/Git preservam os mecanismos anteriores, incluindo Cosmic Git Error e saída técnica original. Uma resposta perdida não pode ser reconstruída a partir do recibo, que contém somente o estado; o aviso não inventa diagnóstico técnico.
 
-SignalR continua somente registrado. A Milestone 6 coordena lotes sequenciais no cliente sobre as APIs individuais, com estado e resultados em Pinia durante a sessão. Hubs de acompanhamento, fila de jobs e histórico persistente continuam na Milestone 7. O painel Operations não simula essas funcionalidades.
+Na Milestone 7, os lotes revisados são submetidos ao executor do backend. O hub `/hubs/operations` transmite somente ID/revisão; o cliente relê snapshots persistidos e ignora revisões antigas. O monitor pertence ao layout da aplicação, não ao dialog. Cada item em execução possui loading próprio por repositório; as leituras de recuperação do histórico não ativam overlays de mutação. A reconexão faz apenas leituras, com fallback de consulta de 5 segundos sem SignalR e conferência de 30 segundos quando conectado. Esses intervalos não fazem Fetch nem recarregam páginas. Interrupção ou resultado desconhecido não autoriza repetição automática. Ver [guia operacional](operations-and-observability.md).
 
 ## Auditoria de integração
 

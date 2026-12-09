@@ -8,13 +8,14 @@ import CosmicRepositoryList from '../../../shared/components/cosmic-dialog/Cosmi
 import { useLanguageStore } from '../../../core/i18n/language.store';
 import { useBatchOperationStore } from '../../../core/repositories/batch-operation.store';
 import type { BatchOperation } from '../../../core/repositories/batch-operation.service';
+import Select from 'primevue/select';
 const props = withDefaults(defineProps<{ operation: BatchOperation; repositories: readonly { id: number; name: string; localPath?: string }[]; workspaceId?: number; initialSelection?: readonly number[] }>(), { workspaceId: 0 });
 const emit = defineEmits<{ close: [] }>();
 const i18n = useLanguageStore(); const batch = useBatchOperationStore(); const selected = ref([...(props.initialSelection ?? [])]); const branch = ref('');
 const titles = { fetch: 'cosmicBatchFetch', pull: 'cosmicBatchPull', push: 'cosmicBatchPush', checkout: 'cosmicBatchCheckout' } as const;
 const title = computed(() => i18n.t(titles[batch.rows.length ? batch.operation : props.operation]));
 const dialogIcon = computed(() => ({ fetch: 'fetch', pull: 'pull', push: 'push', checkout: 'branch' } as const)[batch.rows.length ? batch.operation : props.operation]);
-const states = { pending: 'batchPending', reviewing: 'batchReviewing', ready: 'batchReady', skipped: 'batchSkipped', invalid: 'batchInvalid', running: 'loadingOperation', success: 'batchSuccess', failed: 'batchFailed', uncertain: 'loadingUncertainShort' } as const;
+const states = { pending: 'batchPending', reviewing: 'batchReviewing', ready: 'batchReady', skipped: 'batchSkipped', invalid: 'batchInvalid', running: 'loadingOperation', success: 'batchSuccess', failed: 'batchFailed', uncertain: 'loadingUncertainShort',cancelled:'cancelled' } as const;
 const canReview = computed(() => selected.value.some(id => props.repositories.some(repo => repo.id === id)) && (props.operation !== 'checkout' || !!branch.value.trim()));
 async function review() { await batch.review(props.repositories.filter(repo => selected.value.includes(repo.id)).map(repo => ({ ...repo, workspaceId: props.workspaceId })), props.operation, branch.value); }
 function close() { batch.visible = false; emit('close'); }
@@ -26,6 +27,7 @@ function discard() { batch.reset(); close(); }
       <CosmicRepositoryList v-model="selected" :items="repositories" :label="i18n.t('cosmicBatchRepositories')" />
       <label v-if="operation === 'checkout'" class="batch-branch">{{ i18n.t('cosmicTargetBranch') }}<input v-model="branch" maxlength="255" /></label>
       <p>{{ i18n.t('batchPolicy') }}</p>
+      <label class="batch-parallelism">{{ i18n.t('opsParallelism') }}<Select v-model="batch.parallelism" :options="[1,2,3]" :aria-label="i18n.t('opsParallelism')" /></label>
     </template>
     <template v-else>
       <p>{{ i18n.t('batchPolicy') }}</p>

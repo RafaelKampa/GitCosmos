@@ -30,6 +30,9 @@ it.each(['Prepare','Preview','SelectFolder','GetFiles','TestConnection','Read'])
 it('excludes idle long polling and reconciliation from request indicators', () => {
   expect(requestLoading('/api/RepositoryWatch/GetUpdates?cursor=0', {}, translate)).toBeUndefined();
   expect(requestLoading('/api/Execution/GetStatus?id=1', {}, translate)).toBeUndefined();
+  for(const action of ['List?page=1','Get?id=1','Start','Control'])expect(requestLoading('/api/Operations/'+action,{method:action.includes('?')?'GET':'POST'},translate)).toBeUndefined();
+  expect(useLoadingStore().operations).toEqual([]);
+  const benchmark=requestLoading('/api/Operations/Benchmark',{method:'POST',body:'{"repositoryId":2}'},translate)!;expect(benchmark.mutation).toBe(false);benchmark.uncertain();expect(useLoadingStore().operations).toEqual([]);
 });
 it('works without active application state and handles clone and initialization labels', () => {
   for (const action of ['CloneRepository','Initialize']) { const request = requestLoading('/api/Repository/' + action, { method: 'POST' }, translate)!; expect(useLoadingStore().operations.at(-1)?.label).toBe(action === 'Initialize' ? 'initializeRepository' : 'cloningRepository'); request.finish(); }

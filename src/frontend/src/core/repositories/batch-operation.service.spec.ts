@@ -4,6 +4,7 @@ import { BatchOperationService } from './batch-operation.service';
 import { RepositoryBranchApiService } from './repository-branch-api.service';
 import { useLanguageStore } from '../i18n/language.store';
 import type { BranchResources, LocalGitBranches } from './models/repository-branch.model';
+import {selectAlternative,clearAlternative} from '../profiles/profile-transport';
 const ok = <T,>(result: T | null) => ({ success: true, result, errors: [], messages: [] });
 const repo = { id: 2, workspaceId: 5, name: 'Repo' };
 const resources: BranchResources = { currentBranch: 'main', operationState: '', remotes: ['backup', 'origin'], branches: [] };
@@ -68,4 +69,9 @@ it('skips checkout of the current branch and rejects execution without a complet
   await expect(f.service.execute({ ...row, request: { repositoryId: 2, workspaceId: 5, operation: 'fetch', name: 'origin', newName: '' } }, f.signal)).rejects.toThrow();
   const result = await f.service.prepare(repo, 'fetch', '', f.signal);
   f.execute.mockResolvedValueOnce(ok<string>(null)); await expect(f.service.execute({ ...row, ...result }, f.signal)).rejects.toThrow();
+});
+it.each(['machine','7'])('carries an explicitly reviewed %s profile alternative to the queued request',async alternative=>{
+  const f=setup();const scope={repositoryId:2,workspaceId:5};selectAlternative(scope,alternative,['RepositoryBranch:fetch']);
+  try{const result=await f.service.prepare(repo,'fetch','',f.signal);expect(result.profileId).toBe(alternative==='machine'?0:7);expect(f.execute).not.toHaveBeenCalled();}
+  finally{clearAlternative(scope);}
 });

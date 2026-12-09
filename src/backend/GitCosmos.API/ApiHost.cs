@@ -18,7 +18,10 @@ public static class ApiHost
         builder.Services.Configure<ApiBehaviorOptions>(options => options.InvalidModelStateResponseFactory = ApiConfiguration.InvalidModelState);
         builder.Services.AddOpenApi();
         builder.Services.AddSignalR();
+        builder.Services.AddSingleton<Services.OperationQueue>();
+        builder.Services.AddSingleton<GitCosmos.Application.Interfaces.Services.IOperationQueue>(provider => provider.GetRequiredService<Services.OperationQueue>());
         builder.Services.AddHostedService<Services.DatabaseMigrationService>();
+        builder.Services.AddHostedService(provider => provider.GetRequiredService<Services.OperationQueue>());
         builder.Services.AddApplication();
         builder.Services.AddInfrastructure(builder.Configuration.GetConnectionString("GitCosmos") ?? "Data Source=gitcosmos.db");
         var app = builder.Build();
@@ -32,6 +35,7 @@ public static class ApiHost
         app.MapOpenApi();
         app.MapScalarApiReference();
         app.MapControllers();
+        app.MapHub<Hubs.OperationsHub>("/hubs/operations");
         app.MapFallbackToFile("index.html");
         return app;
     }

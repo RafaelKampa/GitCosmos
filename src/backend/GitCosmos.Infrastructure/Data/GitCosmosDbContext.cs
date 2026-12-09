@@ -5,6 +5,7 @@ namespace GitCosmos.Infrastructure.Data;
 
 public class GitCosmosDbContext(DbContextOptions<GitCosmosDbContext> options) : DbContext(options)
 {
+    public DbSet<OperationHistory> OperationHistory => Set<OperationHistory>();
     public DbSet<Workspace> Workspaces => Set<Workspace>();
     public DbSet<GitRepository> GitRepositories => Set<GitRepository>();
     public DbSet<Domain.Entities.WorkspaceRepository> WorkspaceRepositories => Set<Domain.Entities.WorkspaceRepository>();
@@ -14,6 +15,13 @@ public class GitCosmosDbContext(DbContextOptions<GitCosmosDbContext> options) : 
     public DbSet<GitAccount> GitAccounts => Set<GitAccount>();
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        modelBuilder.Entity<OperationHistory>(entity =>
+        {
+            entity.ToTable("operation_history"); entity.HasKey(x => x.Id);
+            entity.Property(x => x.CreatedAt).HasConversion<long>();
+            entity.Property(x => x.FinishedAt).HasConversion<long>();
+            entity.HasIndex(x => x.CreatedAt);
+        });
         modelBuilder.Entity<GitAccount>(entity =>
         {
             entity.ToTable("git_accounts");

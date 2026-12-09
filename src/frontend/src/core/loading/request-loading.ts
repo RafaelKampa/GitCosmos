@@ -15,10 +15,10 @@ export function requestRepository(body?: BodyInit | null): number | undefined {
   try { return find(JSON.parse(body)); } catch { return undefined; }
 }
 export function requestLoading(path: string, init: RequestInit, translate: (key: TranslationKey) => string) {
-  if (/\/RepositoryWatch\/GetUpdates|\/Execution\/GetStatus|\/GitAccount\/ConnectionStatus|^\/api\/GitHubLogin\/(Begin|Poll|Cancel)$/.test(path)) return undefined;
+  if (/\/RepositoryWatch\/GetUpdates|\/Execution\/GetStatus|\/GitAccount\/ConnectionStatus|^\/api\/Operations\/(List|Get|Start|Control)(?:\?|$)|^\/api\/GitHubLogin\/(Begin|Poll|Cancel)$/.test(path)) return undefined;
   const id = crypto.randomUUID(); const pinia = getActivePinia(); const store = pinia ? useLoadingStore(pinia) : undefined;
   const action = path.split('/').pop()?.split('?')[0] ?? '';
-  const mutation = !!init.method && init.method !== 'GET' && !/^(Prepare|Preview|SelectFolder|Get|Test|Read)/i.test(action);
+  const mutation = !!init.method && init.method !== 'GET' && !/^(Prepare|Preview|SelectFolder|Get|Test|Read|Benchmark)/i.test(action);
   const labels: Record<string, TranslationKey> = { CloneRepository: 'cloningRepository', Initialize: 'initializeRepository' };
   const queryId = Number(new URL(path, window.location.origin).searchParams.get('repositoryId'));
   const repositoryId = requestRepository(init.body) ?? (queryId > 0 ? queryId : undefined);

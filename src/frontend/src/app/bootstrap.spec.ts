@@ -2,6 +2,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { flushPromises } from '@vue/test-utils';
 import type { App } from 'vue';
 let app: App | undefined;
+vi.mock('../core/operations/operation-events',()=>({operationEvents:()=>({start:async()=>{},stop:async()=>{}})}));
 afterEach(() => { app?.unmount(); app = undefined; vi.unstubAllGlobals(); localStorage.clear(); document.body.replaceChildren(); window.history.replaceState({}, '', '/'); });
 
 it('boots Cosmic Explorer, preserves branding, switches themes and languages and loads each real route', async () => {
@@ -15,6 +16,7 @@ it('boots Cosmic Explorer, preserves branding, switches themes and languages and
     if (url.includes('GetDashboard')) result = { workspaceId: 1, name: 'Team', checkedAt: '2026-11-22T12:00:00Z', repositories: [] };
     if (url.includes('GetChanges')) result = { id: 2, name: 'Repo details', localPath: 'C:/repo', status, files: [] };
     if (url.includes('/GitProfile/GetAll')) result=[];
+    if (url.includes('/Operations/List')) result=[];
     if (url.includes('/GitProfile/GetEffective')) result={profileId:null,source:'machine',name:'machine',authorName:'',authorEmail:'',mode:'machine',fingerprint:''};
     if (url.includes('GetStatus')) { result = { name: 'GitCosmos' }; messages = ['Ready']; }
     return new Response(JSON.stringify({ success: true, errors: [], messages, result }));

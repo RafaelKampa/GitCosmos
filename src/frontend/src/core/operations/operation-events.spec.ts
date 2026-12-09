@@ -1,0 +1,9 @@
+import {beforeEach,expect,it,vi} from 'vitest';
+const fake=vi.hoisted(()=>({on:vi.fn(),off:vi.fn(),onreconnected:vi.fn(),onreconnecting:vi.fn(),onclose:vi.fn(),start:vi.fn(),stop:vi.fn(),withUrl:vi.fn(),configureLogging:vi.fn(),withAutomaticReconnect:vi.fn()}));
+vi.mock('@microsoft/signalr',()=>({LogLevel:{None:6},HubConnectionBuilder:class{withUrl(...args:unknown[]){fake.withUrl(...args);return this;}configureLogging(...args:unknown[]){fake.configureLogging(...args);return this;}withAutomaticReconnect(...args:unknown[]){fake.withAutomaticReconnect(...args);return this;}build(){return fake;}}}));
+import {operationEvents} from './operation-events';
+beforeEach(()=>{vi.clearAllMocks();fake.start.mockResolvedValue(undefined);fake.stop.mockResolvedValue(undefined);});
+it('subscribes to invalidations, reconciles on reconnect and unregisters without replaying commands',async()=>{
+  const changed=vi.fn(),connected=vi.fn();const events=operationEvents(changed,connected);expect(fake.withUrl).toHaveBeenCalledWith('/hubs/operations');expect(fake.configureLogging).toHaveBeenCalledWith(6);await events.start();expect(connected).toHaveBeenLastCalledWith(true);fake.on.mock.calls[0]![1]();expect(changed).toHaveBeenCalledTimes(1);fake.onreconnecting.mock.calls[0]![0]();expect(connected).toHaveBeenLastCalledWith(false);fake.onreconnected.mock.calls[0]![0]();expect(changed).toHaveBeenCalledTimes(2);fake.onclose.mock.calls[0]![0]();expect(connected).toHaveBeenLastCalledWith(false);await events.stop();expect(fake.off).toHaveBeenCalledWith('OperationChanged',changed);expect(fake.stop).toHaveBeenCalledOnce();
+});
+it('surfaces initial connection failures for the read-only polling fallback',async()=>{fake.start.mockRejectedValueOnce(new Error('offline'));await expect(operationEvents(vi.fn(),vi.fn()).start()).rejects.toThrow('offline');});
