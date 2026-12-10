@@ -33,15 +33,20 @@ export const useBatchOperationStore = defineStore('batch-operations', () => {
     executionId.value='';rows.value = repositories.filter(repo => { if (ids.has(repo.id)) return false; ids.add(repo.id); return true; }).map(repo => ({ ...repo, state: 'pending', message: '' }));
     operation.value = kind; branch.value = target.trim(); visible.value = true; stopRequested.value = false; phase.value = 'reviewing';
     const token = loading.begin({ label: 'batchReviewing' });
-    try {
-      for (const row of rows.value) {
-        if (stopRequested.value) break;
+    const pending = rows.value;
+    let next = 0;
+    async function reviewNext() {
+      while (next < pending.length && !stopRequested.value) {
+        const row = pending[next++]!;
         row.state = 'reviewing';
         try {
           if (blocked(row)) throw new ApiError(i18n.t('loadingConflict'));
           Object.assign(row, await service.prepare(row, kind, branch.value, new AbortController().signal));
         } catch (cause) { row.state = 'invalid'; row.message = message(cause); }
       }
+    }
+    try {
+      await Promise.all(Array.from({length:Math.min(parallelism.value,pending.length)},reviewNext));
     } finally { phase.value = 'review'; loading.finish(token); }
   }
   watch(()=>operations.executions,()=>{

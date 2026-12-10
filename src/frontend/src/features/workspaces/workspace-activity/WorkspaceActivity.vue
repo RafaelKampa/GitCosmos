@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed,onMounted,onUnmounted,ref,watch } from 'vue';
+import { computed,nextTick,onMounted,onUnmounted,ref,watch } from 'vue';
 import Select from 'primevue/select';
 import InputText from 'primevue/inputtext';
 import Button from '../../../shared/components/cosmic-loading/CosmicButton.vue';
@@ -18,7 +18,6 @@ import CommitContextMenu from '../../repositories/commit-context-menu/CommitCont
 import WorkspaceBatchPanel from './WorkspaceBatchPanel.vue';
 import WorkspaceChangesPanel from './WorkspaceChangesPanel.vue';
 import { useExplorerAppearance } from '../../../core/preferences/explorer-appearance.store';
-import OperationHistoryList from '../../operations/OperationHistoryList.vue';
 
 import WorkspaceHistoryView from './WorkspaceHistoryView.vue';
 import { WorkspaceHistoryApiService,type WorkspaceCommitBatch } from '../../../core/workspaces/workspace-history-api.service';
@@ -26,9 +25,13 @@ import { branchLabels } from '../../../core/workspaces/workspace-history-present
 const props=defineProps<{workspaceId:number;repositories:readonly WorkspaceSource[];mode:'history'|'changes'}>();
 const i18n=useLanguageStore(),activity=useWorkspaceActivity(),explorer=useExplorerStore(),preferences=useExplorerPreferences();
 const appearance=useExplorerAppearance();
+const operationHistoryOpen=computed(()=>preferences.operationsOpen);
+function showOperationHistory(){preferences.operationsOpen=true;}
 const historyApi=new WorkspaceHistoryApiService(()=>i18n.language,i18n.t);
 const batches=ref<WorkspaceCommitBatch[]>([]),batchError=ref(''),indexing=ref(false);
 let batchRequest:AbortController|undefined;
+let batchDirty=false,refreshQueued=false,disposed=false,contextVersion=0;
+function cancelBatches(){contextVersion++;batchRequest?.abort();batchRequest=undefined;batchDirty=false;indexing.value=false;pendingRefresh.clear();}
 const repository=ref(0),search=ref(''),branch=ref('');const filters=ref({branch:'',search:''});
 const selected=ref<WorkspaceHistoryRow>();
 const menu=ref<{row:WorkspaceHistoryRow;x:number;y:number}>();
@@ -38,37 +41,45 @@ const rows=computed(()=>activity.rows.filter(row=>sources.value.some(repo=>repo.
 const choices=computed(()=>[{id:0,name:i18n.t('wbAllRepositories')},...props.repositories.map(repo=>({...repo,name:appearance.name(repo.id,repo.name)}))]);
 const branchChoices=computed(()=>[{label:i18n.t('whAllBranches'),value:''},...[...new Set(rows.value.flatMap(branchLabels))].sort().map(value=>({label:value,value}))]);
 async function refreshBatches(){
-  if(props.mode!=='history')return;
-  batchRequest?.abort();const request=new AbortController();batchRequest=request;indexing.value=true;
+  if(disposed||props.mode!=='history')return;
+  if(activity.busy||batchRequest){batchDirty=true;return;}
+  batchDirty=false;const request=new AbortController();batchRequest=request;indexing.value=true;
   try{const result=(await historyApi.getBatches(props.workspaceId,rows.value.map(row=>({repositoryId:row.repositoryId,sha:row.commit.sha})),request.signal)).result;if(!request.signal.aborted){batches.value=result?.batches??[];batchError.value='';}}
   catch(cause){if(!request.signal.aborted)batchError.value=cause instanceof Error?cause.message:i18n.t('historyError');}
-  finally{if(batchRequest===request)indexing.value=false;}
+  finally{if(batchRequest===request){batchRequest=undefined;indexing.value=false;if(batchDirty)void refreshBatches();}}
 }
-async function load(append=false){if(props.mode!=='history'){batchRequest?.abort();indexing.value=false;}await activity.load(sources.value,props.workspaceId,props.mode,filters.value,append);void refreshBatches();}
+async function load(append=false){const version=contextVersion;await activity.load(sources.value,props.workspaceId,props.mode,filters.value,append);if(!disposed&&version===contextVersion)void refreshBatches();}
 function apply(){activity.reset();selected.value=undefined;filters.value={branch:branch.value.trim(),search:search.value.trim()};void load();}
 function commitContext(row:WorkspaceHistoryRow,event:MouseEvent|KeyboardEvent){
   if(event instanceof KeyboardEvent&&event.key!=='ContextMenu'&&!(event.key==='F10'&&event.shiftKey))return;
   event.preventDefault();selected.value=row;const rect=(event.currentTarget as HTMLElement).getBoundingClientRect();menu.value={row,x:event instanceof MouseEvent?event.clientX:rect.left,y:event instanceof MouseEvent?event.clientY:rect.bottom};
 }
-function refreshSource(id:number){const source=sources.value.find(repo=>repo.id===id);if(!source)return;
-  if(editing.value||menu.value){pendingRefresh.add(id);return;}
-  if(props.mode==='changes')void activity.readChanges(source,props.workspaceId);else void activity.read(source,props.workspaceId,filters.value).then(refreshBatches);
+function flushPending(){
+  if(refreshQueued)return;refreshQueued=true;
+  void nextTick(()=>{
+    refreshQueued=false;if(disposed||editing.value||menu.value||activity.busy)return;
+    const changed=sources.value.filter(source=>pendingRefresh.has(source.id));pendingRefresh.clear();if(!changed.length)return;
+    const version=contextVersion;
+    const reading=changed.length>1?activity.load(changed,props.workspaceId,props.mode,filters.value,false):props.mode==='changes'?activity.readChanges(changed[0]!,props.workspaceId):activity.read(changed[0]!,props.workspaceId,filters.value);
+    void reading.then(()=>{if(!disposed&&version===contextVersion)void refreshBatches();});
+  });
 }
+function refreshSource(id:number){if(!sources.value.some(repo=>repo.id===id))return;pendingRefresh.add(id);flushPending();}
 onMounted(()=>{activity.reset();void load();});
-watch([()=>props.workspaceId,()=>props.mode,()=>i18n.language,repository],()=>{batchRequest?.abort();batches.value=[];batchError.value='';activity.reset();selected.value=undefined;busyRepositories.value={};void load();});
-watch(()=>props.repositories.map(repo=>repo.id).join(','),()=>{activity.reset();selected.value=undefined;busyRepositories.value={};void load();});
+watch([()=>props.workspaceId,()=>props.mode,()=>i18n.language,repository],()=>{cancelBatches();batches.value=[];batchError.value='';activity.reset();selected.value=undefined;busyRepositories.value={};void load();});
+watch(()=>props.repositories.map(repo=>repo.id).join(','),()=>{cancelBatches();activity.reset();selected.value=undefined;busyRepositories.value={};void load();});
 watch(()=>sources.value.map(repo=>(explorer.localVersions[repo.id]??0)+':'+(preferences.resourceVersions[repo.id]??0)+':'+(preferences.stashVersions[repo.id]??0)),(versions,previous)=>{
   for(const [index,source] of sources.value.entries())if(versions[index]!==previous[index])refreshSource(source.id);
 });
-watch([editing,menu],([busy,open])=>{if(!busy&&!open){const ids=[...pendingRefresh];pendingRefresh.clear();for(const id of ids)refreshSource(id);}});
-onUnmounted(()=>{activity.stop();batchRequest?.abort();});
+watch([editing,menu,()=>activity.busy],([busy,open,reading])=>{if(!busy&&!open&&!reading)flushPending();});
+onUnmounted(()=>{disposed=true;cancelBatches();activity.stop();});
 </script>
 <template>
   <section class="workspace-activity">
-    <WorkspaceBatchPanel :workspace-id="workspaceId" :repositories="repositories" />
+    <WorkspaceBatchPanel :workspace-id="workspaceId" :repositories="repositories" :history-open="operationHistoryOpen" @history="showOperationHistory" />
     <form class="activity-filters" @submit.prevent="apply">
       <label>{{ i18n.t('wbRepository') }}<Select v-model="repository" :aria-label="i18n.t('wbRepository')" :options="choices" option-label="name" option-value="id" /></label>
-      <template v-if="mode==='history'"><label>{{ i18n.t('wbReference') }}<Select v-model="branch" class="history-branch-filter" editable :options="branchChoices" option-label="label" option-value="value" :aria-label="i18n.t('wbReference')" /></label><label>{{ i18n.t('wbSearch') }}<InputText v-model="search" /></label><Button type="submit" cosmic-icon="search" :label="i18n.t('wbFilter')" :disabled="activity.busy" /></template>
+      <template v-if="mode==='history'"><label>{{ i18n.t('wbReference') }}<Select v-model="branch" class="history-branch-filter" editable :options="branchChoices" :placeholder="i18n.t('whAllBranches')" option-label="label" option-value="value" :aria-label="i18n.t('wbReference')" /></label><label>{{ i18n.t('wbSearch') }}<InputText v-model="search" /></label><Button type="submit" cosmic-icon="search" :label="i18n.t('wbFilter')" :disabled="activity.busy" /></template>
     </form>
     <CosmicLoadingStatus :active="activity.busy" compact />
     <div v-for="repo in sources.filter(source=>activity.errors[source.id])" :key="repo.id" role="alert">{{ repo.name }}: {{ activity.errors[repo.id] }} <Button severity="secondary" :label="i18n.t('diffRetry')" @click="load()" /></div>
@@ -83,7 +94,6 @@ onUnmounted(()=>{activity.stop();batchRequest?.abort();});
       <CommitContextMenu v-if="menu" :key="menu.row.repositoryId+menu.row.commit.sha" :workspace-id="workspaceId" :repository-id="menu.row.repositoryId" :commit="menu.row.commit" :x="menu.x" :y="menu.y" @close="menu=undefined" />
     </template>
     <div v-else class="workspace-changes"><WorkspaceChangesPanel v-for="repo in sources" :key="repo.id" :repository-id="repo.id" :workspace-id="workspaceId" :name="repo.name" :changes="activity.changes[repo.id]" @busy="busyRepositories[repo.id]=$event" @files-changed="activity.changes[$event.id]=$event" /></div>
-    <details class="workspace-operation-history"><summary>{{ i18n.t('operations') }}</summary><OperationHistoryList :workspace-id="workspaceId" /></details>
   </section>
 </template>
 <style scoped>

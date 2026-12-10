@@ -8,9 +8,22 @@ import { BatchOperationService } from '../../../core/repositories/batch-operatio
 import { useRepositoryActions } from '../../../core/repositories/repository-actions.store';
 import { useLanguageStore } from '../../../core/i18n/language.store';
 import PrimeVue from 'primevue/config';
+import Select from 'primevue/select';
 import { useOperationStore } from '../../../core/operations/operation.store';
 afterEach(() => vi.restoreAllMocks());
 beforeEach(() => { localStorage.clear(); setActivePinia(createPinia()); });
+it.each(['pt-BR','en','es'] as const)('uses the repository count as the parallelism limit and warns only above one in %s',async language=>{
+ const i18n=useLanguageStore();i18n.setLanguage(language);const batch=useBatchOperationStore();batch.parallelism=10;
+ const repositories=Array.from({length:10},(_,index)=>({id:index+1,name:'Repo '+index}));
+ const page=mount(BatchOperationDialog,{props:{operation:'fetch',workspaceId:5,repositories},global:{plugins:[PrimeVue],stubs:{CosmicDialog:{template:'<section><slot/><slot name="footer"/></section>'}}}});
+ try{
+  const select=page.getComponent(Select);expect(select.props('options')).toEqual([1,2,3,4,5,6,7,8,9,10]);expect(select.props('modelValue')).toBe(10);
+  expect(page.get('.batch-parallelism-warning').text()).toBe(i18n.t('batchParallelismWarning'));
+  await page.setProps({repositories:repositories.slice(0,2)});expect(batch.parallelism).toBe(2);expect(select.props('options')).toEqual([1,2]);
+  select.vm.$emit('update:modelValue',1);await page.vm.$nextTick();expect(page.find('.batch-parallelism-warning').exists()).toBe(false);
+  await page.setProps({repositories:[]});expect(select.props('options')).toEqual([1]);expect(batch.parallelism).toBe(1);
+ }finally{page.unmount();}
+});
 it.each(['fetch','pull','push','checkout'] as const)('selects repositories for %s and never mutates before review and execution', async operation => {
   const view = mount(BatchOperationDialog, { props: { operation, repositories: [{id:1,name:'Repo',localPath:'C:/repo'}], initialSelection: [1] }, global: { plugins:[PrimeVue], stubs: { CosmicDialog: { props:['header'], template:'<section><h2>{{header}}</h2><slot/><slot name="footer"/></section>' } } } });
   expect(view.text()).toContain('sem rollback'); expect(view.get('.batch-review').attributes('disabled') !== undefined).toBe(operation === 'checkout'); expect(view.get<HTMLInputElement>('input[type=checkbox]').element.checked).toBe(true);
@@ -78,4 +91,8 @@ it('shows in-progress, pause, errors and uncertain outcomes without allowing an 
   const acknowledge = vi.spyOn(batch, 'acknowledge').mockResolvedValue();
   await page.findAll('button').find(button => button.text().includes('Conferir estado'))!.trigger('click'); expect(acknowledge).toHaveBeenCalledWith(1);
   batch.rows[0]!.state = 'failed'; batch.rows[0]!.refreshing = true; await flushPromises(); expect(page.text()).toContain('Continuar pendentes'); expect(page.get('[data-state="failed"]').text()).toContain('Processando'); page.unmount();
+});
+it('allows execution of a valid repository while preserving a clean-repository review error',async()=>{
+ const batch=useBatchOperationStore(),i18n=useLanguageStore();batch.phase='review';batch.rows=[{id:1,workspaceId:5,name:'Empty',state:'invalid',message:i18n.t('changesClean')},{id:2,workspaceId:5,name:'Ready',state:'ready',message:'',request:{repositoryId:2,workspaceId:5,operation:'fetch',name:'origin',newName:''},plan:{operation:'fetch',name:'origin',newName:'',sha:'',token:'reviewed'}}];
+ const submit=vi.spyOn(useOperationStore(),'submit').mockResolvedValue({id:'queued',revision:1,state:'queued',createdAt:'now',finishedAt:null,parallelism:1,items:[]});const page=render();try{expect(page.get('[data-state=invalid]').text()).toContain(i18n.t('changesClean'));expect(page.get('.batch-partial-review').text()).toBe(i18n.t('batchPartialReview'));expect(page.get('.batch-run').attributes('disabled')).toBeUndefined();await page.get('.batch-run').trigger('click');await flushPromises();expect(submit).toHaveBeenCalledOnce();expect(submit.mock.calls[0]![0].items.map(item=>item.execution!.request.repositoryId)).toEqual([2]);}finally{page.unmount();}
 });

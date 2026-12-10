@@ -28,15 +28,15 @@ function setup(){
   const button=(key:Parameters<ReturnType<typeof useLanguageStore>['t']>[0])=>page.findAll('button').find(button=>button.text()===useLanguageStore().t(key))!;
   return{page,prepare,operations,submit,button};
 }
-it('starts collapsed and provides shared and individual descriptions with operation-specific execution controls',async()=>{
+it('starts collapsed and provides shared and individual descriptions with a single execution control below the review',async()=>{
   const f=setup();expect(f.page.element.tagName).toBe('DETAILS');expect(f.page.element.hasAttribute('open')).toBe(false);(f.page.element as HTMLDetailsElement).open=true;await f.page.trigger('toggle');
   f.page.findAllComponents(InputText).find(input=>input.classes().includes('batch-shared-message'))!.vm.$emit('update:modelValue','Subject');
   f.page.findAllComponents(Textarea).find(input=>input.classes().includes('batch-shared-description'))!.vm.$emit('update:modelValue','Shared description');
   f.page.findAllComponents(Textarea).find(input=>input.classes().includes('batch-individual-description'))!.vm.$emit('update:modelValue','Individual description');
   useExplorerAppearance().names['repository:1']='Renamed';await flushPromises();expect(f.page.get('.batch-repository summary').text()).toContain('Renamed');
-  await f.page.get('.batch-options-toggle').trigger('click');expect(f.page.get('.batch-operation-menu').text()).toContain(useLanguageStore().t('wbReview'));await f.page.get('.batch-operation-menu button').trigger('click');await flushPromises();
+  expect(f.page.find('.batch-operation-split').exists()).toBe(false);expect(f.page.findAll('button').filter(button=>button.text()===useLanguageStore().t('wbCommit'))).toHaveLength(0);expect(f.page.findAll('button').filter(button=>button.text()===useLanguageStore().t('wbExecute'))).toHaveLength(0);await f.button('wbReview').trigger('click');await flushPromises();
   expect(f.prepare.mock.calls[0]![0]).toMatchObject({name:'Renamed',message:'Subject',description:'Individual description'});expect(f.prepare.mock.calls[1]![0].description).toBe('Shared description');
-  await f.page.get('.batch-options-toggle').trigger('click');expect(f.page.get('.batch-operation-menu').text()).toContain(useLanguageStore().t('wbDiscard'));await f.page.get('.batch-operation-menu button').trigger('click');expect(f.page.find('.batch-review').exists()).toBe(false);f.page.unmount();
+  expect(f.page.findAll('button').filter(button=>button.text()===useLanguageStore().t('wbExecute'))).toHaveLength(1);expect(f.submit).not.toHaveBeenCalled();await f.button('wbDiscard').trigger('click');expect(f.page.find('.batch-review').exists()).toBe(false);f.page.unmount();
 });
 it('defaults to all repositories, keeps execution order and submits a reviewed batch only once',async()=>{
   useRepositoryOrder().save('workspace:5',[2,1]);const f=setup();
@@ -110,6 +110,21 @@ it('does not display a late discovery result after switching operation type',asy
   f.page.findAllComponents(Select)[0]!.vm.$emit('update:modelValue','commit');await flushPromises();resolve({success:true,result:{entries:[],hasMore:false},errors:[],messages:[]});await pending;
   expect(read.mock.calls[0]![2]?.aborted).toBe(true);expect(f.page.find('[role=alert]').exists()).toBe(false);f.page.unmount();
 });
+it('waits for reference discovery before allowing review and preserves the untouched form',async()=>{
+  const f=setup();let resolve!:(value:Awaited<ReturnType<RepositoryBranchApiService['getBranches']>>)=>void;
+  vi.spyOn(RepositoryBranchApiService.prototype,'getBranches').mockReturnValueOnce(new Promise(done=>{resolve=done;}));
+  try{
+    f.page.findAllComponents(Select)[0]!.vm.$emit('update:modelValue','tag');await flushPromises();
+    const details=document.createElement('details');details.open=true;
+    const commands=f.page.vm as unknown as {discover:(repo:{id:number;name:string},event:Event)=>Promise<void>;review:()=>Promise<void>};
+    const discovery=commands.discover(repositories[1]!,{target:details} as unknown as Event);await f.page.vm.$nextTick();
+    expect(f.button('wbReview').attributes('disabled')).toBeDefined();
+    await commands.review();expect(f.prepare).not.toHaveBeenCalled();expect(f.page.find('.batch-review').exists()).toBe(false);expect(f.page.find('[role=alert]').exists()).toBe(false);
+    resolve({success:true,result:{currentBranch:'main',isDetached:false,hasCommits:true,branches:[]},errors:[],messages:[]});await discovery;await flushPromises();
+    expect(f.button('wbReview').attributes('disabled')).toBeUndefined();
+    await f.button('wbReview').trigger('click');await flushPromises();expect(f.prepare).toHaveBeenCalledTimes(2);expect(f.page.findAll('.batch-review li')).toHaveLength(2);
+  }finally{f.page.unmount();}
+});
 it('preserves a submission error message and keeps a switched workspace free of late errors',async()=>{
   const f=setup();let reject!:(cause:Error)=>void;f.submit.mockReturnValueOnce(new Promise((_done,fail)=>{reject=fail;}));vi.spyOn(f.operations,'refresh').mockResolvedValue();
   await f.button('wbReview').trigger('click');await flushPromises();await f.button('wbExecute').trigger('click');await f.page.setProps({workspaceId:6});reject(new ApiError('Old workspace error'));await flushPromises();
@@ -180,4 +195,11 @@ it('shows the exact stash paths separately from Git command previews',async()=>{
   const f=setup();f.page.findAllComponents(Select)[0]!.vm.$emit('update:modelValue','stash');await flushPromises();
   f.prepare.mockImplementation(async input=>({input:{...input},error:'',commands:[],paths:['src/one.ts','new.txt'],target:'',item:{profileId:null,stash:{repositoryId:input.repositoryId,workspaceId:5,area:'working',action:'stash',paths:['src/one.ts','new.txt'],token:'a'.repeat(64)}}}));
   await f.button('wbReview').trigger('click');await flushPromises();const row=f.page.get('.batch-review li');expect(row.get('details summary').text()).toBe(useLanguageStore().t('changesFiles'));expect(row.get('pre').text()).toBe('src/one.ts\nnew.txt');expect(row.text()).not.toContain(useLanguageStore().t('wbCommands'));expect(f.submit).not.toHaveBeenCalled();f.page.unmount();
+});
+it.each([false,true])('keeps clean-repository diagnostics without blocking a valid commit or submitting an errored plan (returned error=%s)',async returned=>{
+ const f=setup(),message=useLanguageStore().t('changesClean'),prepare=f.prepare.getMockImplementation()!;if(returned)f.prepare.mockImplementationOnce(async(input,signal)=>({...await prepare(input,signal),error:message}));else f.prepare.mockRejectedValueOnce(new ApiError(message));
+ await f.button('wbReview').trigger('click');await flushPromises();expect(f.page.findAll('.batch-review>li')).toHaveLength(2);expect(f.page.get('.batch-review [role=alert]').text()).toBe(message);expect(f.page.get('.batch-partial-review').text()).toBe(useLanguageStore().t('batchPartialReview'));expect(f.button('wbExecute').attributes('disabled')).toBeUndefined();expect(f.submit).not.toHaveBeenCalled();await f.button('wbExecute').trigger('click');await flushPromises();expect(f.submit.mock.calls[0]![0].items.map(item=>item.commit!.request.repositoryId)).toEqual([2]);f.page.unmount();
+});
+it('opens operation history independently from review and execution',async()=>{
+ const f=setup();expect(f.page.get('.workspace-operation-history-open').attributes('aria-expanded')).toBe('false');await f.page.setProps({historyOpen:true});expect(f.page.get('.workspace-operation-history-open').attributes('aria-expanded')).toBe('true');await f.page.get('.workspace-operation-history-open').trigger('click');expect(f.page.emitted('history')).toHaveLength(1);expect(f.prepare).not.toHaveBeenCalled();expect(f.submit).not.toHaveBeenCalled();await f.button('wbReview').trigger('click');await flushPromises();expect(f.page.get('.workspace-operation-history-open').attributes('disabled')).toBeUndefined();await f.page.get('.workspace-operation-history-open').trigger('click');expect(f.page.emitted('history')).toHaveLength(2);expect(f.submit).not.toHaveBeenCalled();f.page.unmount();
 });

@@ -26,7 +26,7 @@ it('expands workspaces, shows ungrouped repositories and offers retry and operat
   store.loading=false;store.error='';store.index={workspaces:[],repositories:[]};useExplorerPreferences().collapsed=true;await flushPromises();expect(wrapper.text()).toContain('Nenhum workspace cadastrado');expect(wrapper.text()).toContain('Nenhum repositório sem workspace');
 });
 it('does not fabricate operation results and can close the route-independent drawer',async()=>{
-  const preferences=useExplorerPreferences();wrapper=mount(OperationsDrawer,{global:{plugins:[PrimeVue]}});expect(wrapper.find('section').exists()).toBe(false);preferences.operationsOpen=true;await flushPromises();expect(wrapper.text()).toContain('Nenhuma operação em lote');await wrapper.get('button').trigger('click');expect(preferences.operationsOpen).toBe(false);
+  const preferences=useExplorerPreferences();wrapper=mount(OperationsDrawer,{global:{plugins:[PrimeVue]}});expect(wrapper.find('section').exists()).toBe(false);preferences.operationsOpen=true;await flushPromises();expect(wrapper.text()).toContain('Nenhuma operação em lote');await wrapper.get('.operation-history-close').trigger('click');expect(preferences.operationsOpen).toBe(false);
 });
 it('keeps settings focused on accounts and profiles without duplicate appearance controls',async()=>{
   useExplorerPreferences().sidebarWidth=320;

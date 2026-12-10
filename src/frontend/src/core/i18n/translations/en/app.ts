@@ -1,4 +1,13 @@
 export default {
+  batchParallelismWarning: 'Parallel execution may not follow the configured repository execution order.',
+  wOperationHistory: 'Operation history',
+  wOperationHistoryDialog: 'Open history in dialog',
+  wResizeOperationHistory: 'Resize operation history',
+  batchPartialReview: 'Repositories with no changes or review errors will be skipped. The batch will execute only ready repositories.',
+  batchFetchSelected: 'Fetch selected',
+  batchPullSelected: 'Pull selected',
+  batchPushSelected: 'Push selected',
+  batchCheckoutSelected: 'Checkout selected',
   wNameSaved: "Name updated.",
   wResizeLane: "Resize repository column",
   whTitle: "Workspace History",

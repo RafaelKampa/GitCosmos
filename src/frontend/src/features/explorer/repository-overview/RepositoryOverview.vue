@@ -18,7 +18,7 @@ import { useExplorerAppearance } from '../../../core/preferences/explorer-appear
 import { movedRepositoryIds, useRepositoryOrder } from '../../../core/preferences/repository-order.store';
 import { useCardDragPreview } from '../../../shared/composables/use-card-drag-preview';
 
-const props = defineProps<{ repositories: readonly CatalogRepository[]; scopeKey: string; workspaceId?: number; loading: boolean }>();
+const props = withDefaults(defineProps<{ repositories: readonly CatalogRepository[]; scopeKey: string; workspaceId?: number; loading: boolean; batchActions?: boolean }>(), { batchActions: true });
 const i18n = useLanguageStore(); const preferences = useExplorerPreferences();
 const appearance = useExplorerAppearance();
 const loadingState = useLoadingStore(); const actions = useRepositoryActions();
@@ -105,7 +105,7 @@ function context(repo: CatalogRepository, event: MouseEvent | KeyboardEvent) { i
     </div>
     <div class="bulk-toolbar">
       <label><input type="checkbox" :checked="allVisible" :disabled="loading || visible.length === 0" @change="preferences.selectVisible(scopeKey, visible.map(repo => repo.id), !allVisible)" />{{ i18n.t('selectVisible') }}</label>
-      <div class="bulk-actions">
+      <div v-if="batchActions" class="bulk-actions">
         <div class="batch-selection-card" role="status" aria-live="polite"><strong>{{ selectedCount }}</strong><span>{{ i18n.t('selectedRepositories') }}</span></div>
         <Select v-model="batchScope" class="batch-scope" :options="batchScopes" option-label="label" option-value="value" :aria-label="i18n.t('batchScope')" :disabled="loading" />
         <CosmicButton v-for="kind in (['fetch', 'pull', 'push', 'checkout'] as const)" :key="kind" severity="secondary" :cosmic-icon="kind === 'checkout' ? 'branch' : kind" :disabled="loading || (batchScope === 'all' ? !repositories.length : !selectedCount)" :label="(kind === 'checkout' ? 'Checkout' : kind[0]!.toUpperCase() + kind.slice(1)) + ' ' + i18n.t(batchScope === 'all' ? 'batchAll' : 'selectionScope')" @click="openBatch(kind, batchScope === 'all')" />
@@ -131,7 +131,7 @@ function context(repo: CatalogRepository, event: MouseEvent | KeyboardEvent) { i
       </li>
     </TransitionGroup>
     <small class="muted">{{ i18n.t('localTracking') }}</small>
-    <BatchOperationDialog v-if="batchOpen" :operation="batchKind" :repositories="orderedRepositories" :workspace-id="workspaceId ?? 0" :initial-selection="batchSelection" @close="batchOpen = false" />
+    <BatchOperationDialog v-if="batchActions && batchOpen" :operation="batchKind" :repositories="orderedRepositories" :workspace-id="workspaceId ?? 0" :initial-selection="batchSelection" @close="batchOpen = false" />
   </section>
 </template>
 <style scoped>

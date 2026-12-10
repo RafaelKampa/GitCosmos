@@ -2,9 +2,13 @@
 
 Um cliente Git local para gerenciar repositórios independentes em um workspace unificado.
 
-Os nomes de exibição definidos no sidebar também aparecem nas telas do workspace e no acompanhamento das operações. As configurações de repositório/workspace oferecem cards de renomeação. No workspace, operações e painéis de alterações iniciam recolhidos; cada repositório expandido mantém seu próprio diff e formulário de commit, com mensagem/descrição compartilhadas ou individuais nos lotes. Os painéis e as trilhas paralelas têm redimensionamento preservado por workspace/repositório. O incremento aguarda validação manual: [checklist do workspace](docs/workspace-unified-operations.md#checklist-manual).
+Os nomes de exibição definidos no sidebar também aparecem nas telas do workspace e no acompanhamento das operações. As configurações de repositório/workspace oferecem cards de renomeação. No workspace, operações e painéis de alterações iniciam recolhidos; cada repositório expandido mantém seu próprio diff e formulário de commit, com mensagem/descrição compartilhadas ou individuais nos lotes. Os painéis e as trilhas paralelas têm redimensionamento preservado por workspace/repositório. Os cenários principais foram conferidos no Chrome headless; os complementos estão no [checklist do workspace](docs/workspace-unified-operations.md#checklist-manual).
 
-O histórico do workspace oferece as visualizações **Unificado**, **Paralelo** e **Agrupado**, com identificação persistida dos commits em lote do GitCosmos e indicação separada de lotes inferidos. A inferência exige o mesmo autor, identificado por e-mail de autoria não vazio, em repositórios diferentes. Em **Configurações → Identificação de commits em lote**, dois sliders ajustam a janela temporal (0–60 minutos) e a similaridade das mensagens (0–100%); os padrões são 5 minutos e 80%. O índice local inclui commits históricos, reutiliza checkpoints nas atualizações e reavalia a composição ao adicionar/remover repositórios. Detalhes e limites: [histórico e operações do workspace](docs/workspace-unified-operations.md#visualizações-e-identificação-dos-lotes). A validação deste incremento permanece pendente.
+No workspace, **Fetch Todos, Pull Todos, Push Todos e Checkout Todos** ficam no cabeçalho das três abas. A seta de Fetch mantém **Atualizar somente estado local**; com seleção, também oferece **Fetch selecionados**. As setas de Pull, Push e Checkout aparecem quando há seleção, com as opções **Pull selecionados**, **Push selecionados** e **Checkout selecionados**. Os botões principais têm dimensões iguais. A revisão/resultados também pode ser reaberta no cabeçalho; repositórios sem alterações ou com erro na revisão são informados e ignorados na submissão, que inclui somente as entradas prontas.
+
+O botão **Histórico de operações**, nas ações de revisão do workspace, abre o mesmo painel global de Operações, sem criar uma lista adicional na página. Esse painel é redimensionável pelo divisor superior: arrastar para cima aumenta sua altura. O botão ao lado de fechar abre a mesma lista em um dialog Cosmic Extended e fecha o painel inferior. A altura é preservada por workspace; fechar a visualização mantém as operações em andamento.
+
+O histórico do workspace oferece as visualizações **Unificado**, **Paralelo** e **Agrupado**, com identificação persistida dos commits em lote do GitCosmos e indicação separada de lotes inferidos. A inferência exige o mesmo autor, identificado por e-mail de autoria não vazio, em repositórios diferentes. Em **Configurações → Identificação de commits em lote**, dois sliders ajustam a janela temporal (0–60 minutos) e a similaridade das mensagens (0–100%); os padrões são 5 minutos e 80%. O índice local inclui commits históricos, reutiliza checkpoints nas atualizações e reavalia a composição ao adicionar/remover repositórios. Detalhes e limites: [histórico e operações do workspace](docs/workspace-unified-operations.md#visualizações-e-identificação-dos-lotes). Os resultados funcionais e complementos pendentes estão no mesmo guia.
 
 Na página do repositório, **Stash** (entre **Push** e **Console**) abre os stashes recentes e a opção **Salvar Snapshot**. Selecionar um stash abre sua posição no histórico. O Snapshot salva as alterações em um stash nativo sem remover os arquivos locais nem alterar seu Stage atual. A mensagem é opcional; **Incluir arquivos novos no Snapshot** prepara arquivos não rastreados somente no índice temporário usado para essa cópia. Sem essa opção, arquivos não rastreados são ignorados. Conflitos e alterações em submódulos devem ser resolvidos antes da criação. O fluxo existente de **Salvar stash** nos menus de arquivos continua retirando as alterações selecionadas da pasta de trabalho.
 
@@ -12,11 +16,11 @@ As Milestones 1, 2, 3, 4 e 5 foram concluídas e validadas. A Milestone 6 — Op
 
 ## Roadmap
 
-Estado consolidado em **09/12/2026**. Itens marcados representam funcionalidades implementadas; a aprovação dos testes de cada incremento é registrada separadamente. Não há prazo de entrega fixado.
+Estado consolidado em **10/12/2026**. Itens marcados representam funcionalidades implementadas; a aprovação dos testes de cada incremento é registrada separadamente. Não há prazo de entrega fixado.
 
-**Milestone 7 — Execução e observabilidade concluída, com validação funcional, testes e cobertura mínima de 95% aprovados.** O backend foi aprovado em 1.314 testes, com cobertura de 99,05% de linhas e 95,40% de branches; o aceite final dos testes e da cobertura do frontend foi confirmado pelo usuário em 09/12/2026. Os cenários funcionais foram executados somente em GitCosmosTest1/GitCosmosTest2, no workspace de testes. Evidências e limites: [guia de validação](docs/operations-and-observability.md#resultado-da-validação-no-chrome). A **Milestone 7.5 está implementada e aguarda validação funcional, testes e cobertura**, conforme seu [checklist](docs/workspace-unified-operations.md#checklist-manual). A Milestone 6.5 foi concluída e validada conforme confirmação do usuário em 08/12/2026.
+**Milestone 7 — Execução e observabilidade concluída, com validação funcional, testes e cobertura mínima de 95% aprovados.** O backend foi aprovado em 1.314 testes, com cobertura de 99,05% de linhas e 95,40% de branches; o aceite final dos testes e da cobertura do frontend foi confirmado pelo usuário em 09/12/2026. Os cenários funcionais foram executados somente em GitCosmosTest1/GitCosmosTest2, no workspace de testes. Evidências e limites: [guia de validação](docs/operations-and-observability.md#resultado-da-validação-no-chrome). A **Milestone 7.5 está concluída e validada**, com testes e cobertura das correções finais aprovados pelo usuário em 10/12/2026 e cenários funcionais conferidos no Chrome headless, incluindo recuperação após reinício e perfil alternativo diante de recusa em servidor Git local. A aprovação final foi registrada sem nova execução de suítes pelo agente nem alteração dos limites; consulte o [resultado e checklist](docs/workspace-unified-operations.md). A Milestone 6.5 foi concluída e validada conforme confirmação do usuário em 08/12/2026.
 
-Sequência restante: **7 → 7.5 → 9 → 10 → 11 → 8 (distribuição)**. A Milestone 7.5 reúne a visão unificada do workspace e as novas operações em lote na mesma tela, apoiadas pelo executor da 7. A Milestone 8 mantém seu identificador, mas sua execução final fica após os incrementos do roadmap ampliado. As Milestones 9 a 11 incorporam as configurações e funcionalidades adicionais planejadas; contas e SSH foram antecipados para a 6.5, agora validada. O login por navegador do GitHub.com usa Device Flow com registro próprio do GitCosmos; OAuth para Azure DevOps e outros provedores permanece futuro. Tokens pessoais/API tokens e perfis SSH continuam disponíveis.
+Sequência restante: **8 → 9 → 10 → 11**. A Milestone 8 reúne a central de configurações, preferências e navegação; a 9, operações Git avançadas; a 10, estatísticas e exploração visual; e a 11, distribuição v0.1.0. Contas e SSH foram antecipados para a 6.5, já validada. O login por navegador do GitHub.com usa Device Flow com registro próprio do GitCosmos; OAuth para Azure DevOps e outros provedores permanece futuro. Tokens pessoais/API tokens e perfis SSH continuam disponíveis.
 
 ### Milestone 1 — Fundação (validada)
 
@@ -203,9 +207,9 @@ O executor aceita os lotes existentes de Fetch, Pull, Push e Checkout. A revisã
 
 Falhas nativas de Git nos lotes usam o dialog padrão de erro e podem ser reabertas pelo item do painel. O diagnóstico sanitizado é transitório (até 128 falhas por até 30 minutos na API), não entra no SQLite e deixa de estar disponível após reinício. O histórico conserva somente o estado/código/horários da falha.
 
-### Milestone 7.5 — Workspace unificado e novas operações em lote (implementada; validação pendente)
+### Milestone 7.5 — Workspace unificado e novas operações em lote (concluída e validada)
 
-Uma única tela do workspace reúne as abas **Histórico**, **Alterações locais** e **Repositórios**, com acesso às operações coletivas de **Commit, Stash, Merge, Rebase e criação de tags**. Cada repositório mantém seu histórico, índice, arquivos e operações Git independentes. A implementação está entregue; aprovação funcional, suítes e cobertura deste incremento aguardam execução manual. Consulte o [guia e checklist da Milestone 7.5](docs/workspace-unified-operations.md).
+Uma única tela do workspace reúne as abas **Histórico**, **Alterações locais** e **Repositórios**, com acesso às operações coletivas de **Commit, Stash, Merge, Rebase e criação de tags**. Cada repositório mantém seu histórico, índice, arquivos e operações Git independentes. Os cenários funcionais foram validados, incluindo o complemento de escala/recuperação/perfis. O usuário confirmou em 10/12/2026 a aprovação de todas as suítes e da cobertura das correções finais, atendendo ao mínimo exigido de 95%. Consulte o [guia e checklist da Milestone 7.5](docs/workspace-unified-operations.md).
 
 - [x] Histórico unificado: listar cronologicamente os commits carregados dos repositórios do workspace, identificando a origem de cada entrada, com filtros e paginação independente; não criar relações de ancestralidade entre repositórios independentes.
 - [x] Abrir os detalhes do commit selecionado nessa tela, reutilizando as visualizações Commit, Changes e File Tree do respectivo repositório.
@@ -218,22 +222,12 @@ Uma única tela do workspace reúne as abas **Histórico**, **Alterações locai
 - [x] Criação de tags em lote nessa mesma tela: definir nome, mensagem e referência de destino por repositório, com preenchimento compartilhado opcional e publicação remota somente quando solicitada explicitamente.
 - [x] Reutilizar seleção, ordem de execução, revisão por repositório e o executor da Milestone 7, mostrando progresso, diagnósticos e resultados na própria tela e no painel de operações.
 - [x] Preservar o perfil efetivo do workspace, os locks e a revalidação do estado de cada repositório; tratar falhas parciais, cancelamento e respostas perdidas sem repetir mutações nem desfazer automaticamente operações já concluídas.
-- [ ] Validar cenários com históricos, branches e remotes diferentes, conflitos, contas por contexto, grandes workspaces, acessibilidade, pt-BR/es/en, Cosmic Dark/Light e cobertura mínima exigida.
+- [x] Validar cenários funcionais com históricos, branches e remotes diferentes, conflitos, perfis por contexto e alternativa explícita, workspaces com múltiplos repositórios, acessibilidade, pt-BR/es/en e Cosmic Dark/Light.
+- [x] Reexecutar suítes e conferir cobertura mínima das correções finais, manualmente pelo usuário. Aprovação confirmada em 10/12/2026.
 
-O Stash em lote opera entradas independentes de cada repositório. Os lotes novos usam execução sequencial e a ordem salva no workspace, com até 100 repositórios por submissão. O histórico agrupa os commits já carregados de cada repositório por data; **Carregar mais** consulta as páginas seguintes de cada origem. O snapshot de conjunto com registro de SHAs e restauração protegida continua previsto para a v0.3.
+O Stash em lote opera entradas independentes de cada repositório. Os lotes novos usam execução sequencial e a ordem salva no workspace, preservando a seleção de cada submissão. O histórico agrupa os commits já carregados de cada repositório por data; **Carregar mais** consulta as páginas seguintes de cada origem. O snapshot de conjunto com registro de SHAs e restauração protegida continua previsto para a v0.3.
 
-### Milestone 8 — Distribuição v0.1.0
-
-- [x] Documentação de desenvolvimento, arquitetura de pastas, execução e testes no README.
-- [x] Build de produção do frontend e execução integrada com o backend.
-- [ ] Empacotamento Windows e build self-contained com runtime .NET incluído.
-- [ ] Fluxo de instalação/distribuição para o usuário final.
-- [ ] Detectar, selecionar e validar a instalação do Git utilizada pelo aplicativo.
-- [ ] Diagramas de arquitetura e documentação final da versão.
-- [ ] Validação final do MVP, cobertura, instalação e atualização.
-- [ ] Publicação da versão v0.1.0.
-
-### Milestone 9 — Central de configurações, preferências e navegação
+### Milestone 8 — Central de configurações, preferências e navegação
 
 - [ ] Organizar configurações gerais em seções/cards; expandir os dialogs de workspace e repositório, indicando a origem e a herança de cada valor.
 - [ ] Manter ações Git e controles de visualização em menus próprios; engrenagens abrem configurações com animação discreta, acessível e compatível com movimento reduzido, sem deslocar o conteúdo da página.
@@ -251,7 +245,7 @@ O Stash em lote opera entradas independentes de cada repositório. Os lotes novo
 - [ ] Integrar preferências de fetch automático ao executor da Milestone 7, separadas do monitoramento local e sem executar mutações de publicação implicitamente.
 - [ ] Validar persistência, herança, pt-BR/es/en, Cosmic Dark/Light, teclado e movimento reduzido, com testes e cobertura exigidos.
 
-### Milestone 10 — Operações Git avançadas
+### Milestone 9 — Operações Git avançadas
 
 - [ ] Inicializar Git Flow: detectar disponibilidade e configurar branches de produção/desenvolvimento e prefixos; planejar separadamente o ciclo completo de features/releases/hotfixes.
 - [ ] Git LFS: detectar disponibilidade, configurar padrões em .gitattributes, consultar locks e executar fetch/pull/prune/desinicialização com progresso, avisos e confirmações adequadas.
@@ -267,12 +261,23 @@ O Stash em lote opera entradas independentes de cada repositório. Os lotes novo
 - [ ] Configurar inclusão de tags no fetch.
 - [ ] Validar os fluxos avançados, dependências ausentes, cancelamento, conflitos e efeitos parciais com testes e cobertura exigidos.
 
-### Milestone 11 — Estatísticas e exploração visual
+### Milestone 10 — Estatísticas e exploração visual
 
 - [ ] Estatísticas por período: commits por mês/contributor, totais e participação, com filtros e métricas definidos.
 - [ ] Agregação opcional por workspace, distinguindo repositórios e evitando duplicidade de commits compartilhados.
 - [ ] Treemap navegável com referência selecionada, métrica explícita dos blocos e integração ao histórico/autores do arquivo; não substituir a File Tree existente.
 - [ ] Validar repositórios grandes, desempenho, estados vazios, cancelamento e acessibilidade das visualizações, com testes e cobertura exigidos.
+
+### Milestone 11 — Distribuição v0.1.0
+
+- [x] Documentação de desenvolvimento, arquitetura de pastas, execução e testes no README.
+- [x] Build de produção do frontend e execução integrada com o backend.
+- [ ] Empacotamento Windows e build self-contained com runtime .NET incluído.
+- [ ] Fluxo de instalação/distribuição para o usuário final.
+- [ ] Detectar, selecionar e validar a instalação do Git utilizada pelo aplicativo.
+- [ ] Diagramas de arquitetura e documentação final da versão.
+- [ ] Validação final do MVP, cobertura, instalação e atualização.
+- [ ] Publicação da versão v0.1.0.
 
 ### Escopo adicional e exclusões
 
@@ -784,7 +789,7 @@ Os botões primários preenchidos seguem o [Cosmic Button System](docs/cosmic-bu
 
 O feedback de processamento segue o [Cosmic Loading System](docs/cosmic-loading-system.md): Triple Planet em páginas/dialogs e Cosmic Ring em ações/estados individuais. Cargas bloqueantes usam overlay fosco com bloqueio de teclado, foco e interação; operações independentes mantêm feedback por repositório. Toda nova funcionalidade assíncrona deve implementar o indicador apropriado até a conclusão e a atualização da interface.
 
-Mutações individuais possuem recibos transitórios consultáveis após perda de conexão, sem repetição automática. Na Milestone 7, os lotes passam ao executor do backend e ao histórico SQLite. O SignalR comunica alterações; a recuperação consulta snapshots e não repete comandos. A fila aceita até 16 lotes ativos/pausados e 100 repositórios por submissão. Cancelamento não desfaz efeitos já concluídos. Os testes e a cobertura deste incremento foram aprovados, com aceite final informado pelo usuário em 09/12/2026.
+Mutações individuais possuem recibos transitórios consultáveis após perda de conexão, sem repetição automática. Na Milestone 7, os lotes passam ao executor do backend e ao histórico SQLite. O SignalR comunica alterações; a recuperação consulta snapshots e não repete comandos. A fila aceita até 16 lotes ativos/pausados. Cancelamento não desfaz efeitos já concluídos. Os testes e a cobertura deste incremento foram aprovados, com aceite final informado pelo usuário em 09/12/2026.
 
 Todos os dialogs existentes usam a base Vue compartilhada sobre PrimeVue, com variantes **Cosmic Dialog** e **Cosmic Dialog Extended**. Cabeçalhos com ícones contextuais, ações alinhadas à direita, foco visível, rolagem interna e dimensões responsivas seguem a biblioteca visual oficial v3. Tokens e preferências Cosmic Dark/Light permanecem centralizados e preservados.
 

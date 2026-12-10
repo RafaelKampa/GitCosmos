@@ -20,7 +20,7 @@ beforeEach(()=>{localStorage.clear();setActivePinia(createPinia());vi.spyOn(Work
 function setup(mode:'history'|'changes'='history'){
   const store=useWorkspaceActivity();const load=vi.spyOn(store,'load').mockResolvedValue();const read=vi.spyOn(store,'read').mockResolvedValue();const readChanges=vi.spyOn(store,'readChanges').mockResolvedValue();const move=vi.fn(),open=vi.fn();
   const page=mount(WorkspaceActivity,{props:{workspaceId:5,repositories,mode},global:{plugins:[PrimeVue],stubs:{
-    WorkspaceBatchPanel:true,OperationHistoryList:true,CommitContextMenu:{name:'CommitContextMenu',props:['repositoryId','workspaceId','commit','x','y'],emits:['close'],template:'<div class="menu-probe" />'},
+    WorkspaceBatchPanel:true,WorkspaceOperationHistory:{name:'WorkspaceOperationHistory',props:['workspaceId'],emits:['close'],template:'<section class="operation-history-probe" />'},CommitContextMenu:{name:'CommitContextMenu',props:['repositoryId','workspaceId','commit','x','y'],emits:['close'],template:'<div class="menu-probe" />'},
     RepositoryHistory:{name:'RepositoryHistory',props:['repositoryId','workspaceId','inspectSha'],template:'<div class="inspection-probe" />'},
     RepositoryDetails:defineComponent({name:'RepositoryDetails',props:{repositoryId:Number,workspaceId:Number,embedded:Boolean,selectedFile:Object},emits:['busy','filesChanged'],setup(){return{move,openFileMenu:open};},template:'<div class="details-probe" />'}),
     FileChangesList:{name:'FileChangesList',props:['files','selected','disabled'],emits:['select','move','context'],template:'<div class="files-probe" />'},
@@ -30,6 +30,7 @@ function setup(mode:'history'|'changes'='history'){
 }
 it('keeps shared SHAs separate and opens the selected repository commit in the existing inspector',async()=>{
   const f=setup();f.populate();await flushPromises();expect(f.load).toHaveBeenCalledWith(repositories,5,'history',{branch:'',search:''},false);expect(f.page.findAll('.workspace-commit')).toHaveLength(2);
+  expect(f.page.get('.history-branch-filter input').attributes('placeholder')).toBe(useLanguageStore().t('whAllBranches'));
   await f.page.findAll('.workspace-commit')[1]!.trigger('click');expect(f.page.getComponent({name:'RepositoryHistory'}).props()).toMatchObject({repositoryId:2,workspaceId:5,inspectSha:commit.sha});
   await f.page.findAll('.workspace-commit')[0]!.trigger('contextmenu',{clientX:10,clientY:20});const menu=f.page.getComponent({name:'CommitContextMenu'});expect(menu.props()).toMatchObject({repositoryId:1,workspaceId:5,x:10,y:20});menu.vm.$emit('close');await flushPromises();expect(f.page.find('.menu-probe').exists()).toBe(false);f.page.unmount();
 });
@@ -86,4 +87,29 @@ it('uses the active language in the real batch-index transport',async()=>{
 });
 it('updates repository aliases immediately in cached history and local panels without reloading commits',async()=>{
   const f=setup();f.populate();await flushPromises();const calls=f.load.mock.calls.length;useExplorerAppearance().names['repository:1']='Renamed';await flushPromises();expect(f.page.get('.workspace-commit').text()).toContain('Renamed');expect(f.load).toHaveBeenCalledTimes(calls);await f.page.setProps({mode:'changes'});expect(f.page.get('.workspace-repository-changes summary').text()).toContain('Renamed');f.page.unmount();
+});
+it('coalesces index invalidations without cancelling a running full-workspace index',async()=>{
+  let finish!:(value:Awaited<ReturnType<WorkspaceHistoryApiService['getBatches']>>)=>void;
+  const api=vi.mocked(WorkspaceHistoryApiService.prototype.getBatches).mockReturnValueOnce(new Promise(resolve=>{finish=resolve;}));
+  const f=setup();await flushPromises();const signal=api.mock.calls[0]![2]!;
+  useExplorerStore().localVersions[1]=1;useExplorerStore().localVersions[2]=1;await flushPromises();
+  expect(f.load).toHaveBeenLastCalledWith(repositories,5,'history',{branch:'',search:''},false);expect(api).toHaveBeenCalledOnce();expect(signal.aborted).toBe(false);
+  useExplorerPreferences().stashVersions[1]=1;await flushPromises();expect(api).toHaveBeenCalledOnce();
+  finish({success:true,result:{batches:[]},errors:[],messages:[]});await flushPromises();expect(api).toHaveBeenCalledTimes(2);expect(signal.aborted).toBe(false);f.page.unmount();
+});
+it('defers changed repositories until initial loading finishes and clears queued sources on context changes',async()=>{
+  const f=setup();await flushPromises();f.store.busy=true;useExplorerStore().localVersions[1]=1;useExplorerStore().localVersions[2]=1;await flushPromises();
+  expect(f.read).not.toHaveBeenCalled();expect(f.load).toHaveBeenCalledOnce();f.store.busy=false;await flushPromises();expect(f.load).toHaveBeenCalledTimes(2);expect(f.load).toHaveBeenLastCalledWith(repositories,5,'history',{branch:'',search:''},false);
+  f.store.busy=true;useExplorerStore().localVersions[2]=2;await flushPromises();await f.page.setProps({workspaceId:6,repositories:[repositories[0]!]});f.store.busy=false;await flushPromises();expect(f.read).not.toHaveBeenCalled();expect(f.load).toHaveBeenLastCalledWith([repositories[0]!],6,'history',{branch:'',search:''},false);f.page.unmount();
+});
+
+it('opens the shared operations drawer without mounting a second inline history',async()=>{
+ const f=setup(),preferences=useExplorerPreferences();await flushPromises();
+ expect(preferences.operationsOpen).toBe(false);
+ f.page.getComponent({name:'WorkspaceBatchPanel'}).vm.$emit('history');await flushPromises();
+ expect(preferences.operationsOpen).toBe(true);expect(f.page.find('.operation-history-probe').exists()).toBe(false);
+ expect(f.page.getComponent({name:'WorkspaceBatchPanel'}).props('historyOpen')).toBe(true);
+ await f.page.setProps({mode:'changes'});expect(preferences.operationsOpen).toBe(true);
+ preferences.operationsOpen=false;await flushPromises();expect(f.page.getComponent({name:'WorkspaceBatchPanel'}).props('historyOpen')).toBe(false);
+ await f.page.setProps({workspaceId:6});expect(f.page.find('.operation-history-probe').exists()).toBe(false);f.page.unmount();
 });

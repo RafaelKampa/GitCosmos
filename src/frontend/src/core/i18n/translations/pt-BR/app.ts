@@ -1,4 +1,13 @@
 export default {
+  batchParallelismWarning: 'O paralelismo pode fazer com que a ordem de execução dos repositórios não seja respeitada.',
+  wOperationHistory: 'Histórico de operações',
+  wOperationHistoryDialog: 'Abrir histórico em dialog',
+  wResizeOperationHistory: 'Redimensionar histórico de operações',
+  batchPartialReview: 'Repositórios sem alterações ou com erro na revisão serão ignorados. O lote executará somente os repositórios prontos.',
+  batchFetchSelected: 'Fetch selecionados',
+  batchPullSelected: 'Pull selecionados',
+  batchPushSelected: 'Push selecionados',
+  batchCheckoutSelected: 'Checkout selecionados',
   wNameSaved: "Nome atualizado.",
   wResizeLane: "Redimensionar coluna do repositório",
   whTitle: "Histórico do Workspace",

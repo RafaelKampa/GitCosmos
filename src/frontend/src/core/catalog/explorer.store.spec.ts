@@ -33,12 +33,18 @@ it.each([true, false])('cancels and ignores stale responses: %s', async success 
   store.cancel(); expect(api.mock.calls[1]![0]!.aborted).toBe(true); expect(store.error).toBe('');
 });
 const dirty: CatalogSnapshot = { workspaces: [{ id: 1, name: 'One' }, { id: 2, name: 'Two' }], repositories: [{ id: 1, name: 'Shared', localPath: 'C:/repo', workspaceIds: [1, 2], state: 'modified', error: null, status: { branch: 'main', isDetached: false, hasCommits: true, changedFiles: 1, modified: 1, added: 0, deleted: 0, renamed: 0, untracked: 0, conflicted: 0, staged: 0, unstaged: 1 } }] };
+it('invalidates only repositories whose known status changed and keeps identical background checks quiet',async()=>{
+  const api=vi.spyOn(CatalogApiService.prototype,'getOverview');const store=useExplorerStore();store.index=dirty;
+  api.mockResolvedValue({ ...empty,result:{...dirty,repositories:[{...dirty.repositories[0]!,status:{...dirty.repositories[0]!.status!,changedFiles:2}}]} });
+  await store.refreshStatus();expect(store.localVersions[1]).toBe(1);await store.refreshStatus();expect(store.localVersions[1]).toBe(1);
+  api.mockResolvedValue({ ...empty,result:{...dirty,repositories:[{...dirty.repositories[0]!,localPath:'C:/different'}]} });await store.refreshStatus();expect(store.localVersions[1]).toBe(1);
+});
 it('refreshes local status every 60 seconds once, supports manual refresh and stops on cancellation', async () => {
   vi.useFakeTimers(); const api = vi.spyOn(CatalogApiService.prototype, 'getOverview').mockResolvedValue({ ...empty, result: dirty });
   const store = useExplorerStore(); store.startAutoRefresh(); store.startAutoRefresh(); await nextTick();
   expect(api).toHaveBeenCalledTimes(1); expect(store.changedRepositoryIds).toEqual([1]); expect(store.changedWorkspaceIds).toEqual([1, 2]);
   await vi.advanceTimersByTimeAsync(59999); expect(api).toHaveBeenCalledTimes(1);
-  await vi.advanceTimersByTimeAsync(1); expect(api).toHaveBeenCalledTimes(2);
+  await vi.advanceTimersByTimeAsync(1); expect(api).toHaveBeenCalledTimes(2); expect(store.localVersions).toEqual({});
   await store.refreshStatus(); expect(api).toHaveBeenCalledTimes(3);
   store.cancel(); await vi.advanceTimersByTimeAsync(120000); expect(api).toHaveBeenCalledTimes(3);
   store.startAutoRefresh(); await nextTick(); expect(api).toHaveBeenCalledTimes(4);

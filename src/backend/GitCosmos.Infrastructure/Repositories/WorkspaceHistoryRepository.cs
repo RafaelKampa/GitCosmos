@@ -38,10 +38,14 @@ public class WorkspaceHistoryRepository(GitCosmosDbContext db, IWorkspaceHistory
         var checkpoints = await db.WorkspaceHistoryCheckpoints.Where(x => x.WorkspaceId == workspaceId).ToListAsync(ct);
         var regroup = checkpoints.Count != sources.Count || checkpoints.Any(x => x.Membership != membership);
         var updates = new List<(int RepositoryId, HistoryIndexDelta Delta)>();
-        foreach (var source in sources)
+        foreach (var group in sources.Chunk(3))
         {
-            var checkpoint = checkpoints.SingleOrDefault(x => x.RepositoryId == source.Id);
-            updates.Add((source.Id, await reader.ReadAsync(source.LocalPath, checkpoint is null ? [] : JsonSerializer.Deserialize<string[]>(checkpoint.Tips)!, ct)));
+            var deltas = await Task.WhenAll(group.Select(async source =>
+            {
+                var checkpoint = checkpoints.SingleOrDefault(x => x.RepositoryId == source.Id);
+                return (source.Id, await reader.ReadAsync(source.LocalPath, checkpoint is null ? [] : JsonSerializer.Deserialize<string[]>(checkpoint.Tips)!, ct));
+            }));
+            updates.AddRange(deltas);
         }
         // Git reads happen before the write transaction. Cursors and membership updates commit atomically.
         await using var transaction = await db.Database.BeginTransactionAsync(ct);

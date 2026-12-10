@@ -23,7 +23,7 @@ public sealed class OperationQueue(IServiceScopeFactory scopes, IHubContext<Oper
     private readonly Channel<Guid> pending = Channel.CreateUnbounded<Guid>();
     private readonly Dictionary<Guid, Job> jobs = [];
     private readonly SemaphoreSlim gate = new(1);
-    private readonly SemaphoreSlim processes = new(3);
+    private readonly SemaphoreSlim processes = new(100);
     private readonly ConcurrentDictionary<(Guid Id, int Position), (DateTimeOffset CreatedAt, string Message)> diagnostics = new();
     private CancellationToken stopping;
     private const int MaximumActive = 16;
@@ -90,7 +90,7 @@ public sealed class OperationQueue(IServiceScopeFactory scopes, IHubContext<Oper
     }
     public async Task<OperationSnapshot> EnqueueAsync(QueueOperationRequest request, CancellationToken ct)
     {
-        if (request.Id == Guid.Empty || request.Items is not { Length: > 0 and <= 100 } || request.Parallelism is < 1 or > 3) throw Invalid();
+        if (request.Id == Guid.Empty || request.Items is not { Length: > 0 and <= 100 } || request.Parallelism is < 1 or > 100) throw Invalid();
         foreach (var item in request.Items) ValidateItem(item);
         if (request.Items.Select(item => Scope(item).RepositoryId).Distinct().Count() != request.Items.Length) throw Invalid();
         var frozen = JsonSerializer.Deserialize<QueueOperationRequest>(JsonSerializer.Serialize(request))!;
@@ -170,7 +170,7 @@ public sealed class OperationQueue(IServiceScopeFactory scopes, IHubContext<Oper
         try { jobs.TryGetValue(id, out job); if (job is null || job.Stop || job.Snapshot.State != "queued") return;
             job.Running = true; job.Snapshot = job.Snapshot with { Revision = job.Snapshot.Revision + 1, State = "running" }; await Save(job); }
         finally { gate.Release(); }
-        try { await Task.WhenAll(Enumerable.Range(0, job.Request.Parallelism).Select(_ => Consume(job))); }
+        try { await Task.WhenAll(Enumerable.Range(0, Math.Min(job.Request.Parallelism,job.Request.Items.Length)).Select(_ => Consume(job))); }
         catch (Exception error) { logger.LogError("Operation worker interrupted: {Type}", error.GetType().Name); job.Stop = true; }
         await gate.WaitAsync(); try { await Finish(job); } finally { gate.Release(); }
     }

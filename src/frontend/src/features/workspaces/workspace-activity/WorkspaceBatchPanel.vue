@@ -3,7 +3,6 @@ import { computed,onUnmounted,ref,watch } from 'vue';
 import Select from 'primevue/select';
 import InputText from 'primevue/inputtext';
 import Textarea from 'primevue/textarea';
-import CosmicActionIcon from '../../../shared/components/cosmic-loading/CosmicActionIcon.vue';
 import { useExplorerAppearance } from '../../../core/preferences/explorer-appearance.store';
 import Button from '../../../shared/components/cosmic-loading/CosmicButton.vue';
 import CosmicLoadingStatus from '../../../shared/components/cosmic-loading/CosmicLoadingStatus.vue';
@@ -17,19 +16,22 @@ import type { WorkspaceSource } from '../../../core/workspaces/workspace-activit
 import { ApiError } from '../../../core/api/api-error';
 import { RepositoryStashApiService } from '../../../core/repositories/repository-stash-api.service';
 import { RepositoryBranchApiService } from '../../../core/repositories/repository-branch-api.service';
-const props=defineProps<{workspaceId:number;repositories:readonly WorkspaceSource[]}>();
+const emit=defineEmits<{history:[]}>();
+const props=defineProps<{workspaceId:number;repositories:readonly WorkspaceSource[];historyOpen?:boolean}>();
 const i18n=useLanguageStore(),operations=useOperationStore(),preferences=useExplorerPreferences(),order=useRepositoryOrder(),loading=useLoadingStore();
 const service=new WorkspaceBatchService(()=>i18n.language,i18n.t);
 const appearance=useExplorerAppearance();
 const stashApi=new RepositoryStashApiService(()=>i18n.language,i18n.t),branchApi=new RepositoryBranchApiService(()=>i18n.language,i18n.t);
 const choices=ref<Record<number,{label:string;value:string}[]>>({});const destinations=ref<Record<number,string>>({});const discovering=ref<Record<number,boolean>>({});
 const discovery=new Map<number,AbortController>();
-const kind=ref<WorkspaceOperation>('commit'),scope=ref('all'),message=ref(''),description=ref(''),reference=ref(''),tag=ref(''),optionsOpen=ref(false);
+const kind=ref<WorkspaceOperation>('commit'),scope=ref('all'),message=ref(''),description=ref(''),reference=ref(''),tag=ref('');
 const drafts=ref<Record<number,Partial<WorkspaceBatchInput>>>({});const reviews=ref<WorkspaceReview[]>([]);const reviewing=ref(false);const submitting=ref(false);const executionId=ref('');const error=ref('');
 const key=computed(()=>'workspace:'+props.workspaceId);preferences.scope(key.value);
 const targets=computed(()=>order.ordered(key.value,props.repositories.map(repo=>repo.id)).map(id=>props.repositories.find(repo=>repo.id===id)!).filter(repo=>scope.value==='all'||preferences.selected[key.value]?.includes(repo.id)).map(repo=>({...repo,name:appearance.name(repo.id,repo.name)})));
+const discoveringTargets=computed(()=>targets.value.some(repo=>discovering.value[repo.id]));
 const options=computed(()=>(['commit','stash','stashApply','merge','rebase','tag'] as const).map(value=>({value,label:i18n.t(({commit:'wbCommit',stash:'wbStash',stashApply:'wbApply',merge:'wbMerge',rebase:'wbRebase',tag:'wbTag'} as const)[value])})));
 const current=computed(()=>operations.executions.find(item=>item.id===executionId.value));
+const readyItems=computed(()=>reviews.value.flatMap(row=>row.item&&!row.error?[row.item]:[]));
 const locked=computed(()=>reviewing.value||submitting.value||!!executionId.value||reviews.value.length>0);
 let controller:AbortController|undefined;
 function draft(id:number){return drafts.value[id]??(drafts.value[id]={mergeOption:'default'});}
@@ -48,7 +50,7 @@ async function discover(repo:WorkspaceSource,event:Event){
   finally{if(discovery.get(repo.id)===controller){discovering.value[repo.id]=false;discovery.delete(repo.id);}}
 }
 async function review(){
-  if(locked.value||!targets.value.length)return;if(targets.value.length>100){error.value=i18n.t('wbLimit');return;}controller=new AbortController();const signal=controller.signal;reviewing.value=true;error.value='';const next:WorkspaceReview[]=[];
+  if(locked.value||discoveringTargets.value||!targets.value.length)return;if(targets.value.length>100){error.value=i18n.t('wbLimit');return;}controller=new AbortController();const signal=controller.signal;reviewing.value=true;error.value='';const next:WorkspaceReview[]=[];
   for(const repo of targets.value){if(signal.aborted)break;
     const input:WorkspaceBatchInput={repositoryId:repo.id,workspaceId:props.workspaceId,name:repo.name,operation:kind.value,message:message.value,description:description.value,reference:reference.value,tag:tag.value,remote:'origin',publish:false,drop:false,mergeOption:'default',...draft(repo.id)};
     try{if(loading.repositoryBusy(repo.id))throw new ApiError(i18n.t('loadingConflict'));next.push(await service.prepare(input,signal));}
@@ -57,7 +59,7 @@ async function review(){
   if(!signal.aborted){reviews.value=next;reviewing.value=false;}
 }
 async function execute(){
-  const items=reviews.value.flatMap(row=>row.item?[row.item]:[]);if(reviewing.value||executionId.value||submitting.value||!items.length)return;
+  const items=readyItems.value;if(reviewing.value||executionId.value||submitting.value||!items.length)return;
   const id=crypto.randomUUID(),workspace=props.workspaceId;executionId.value=id;submitting.value=true;error.value='';preferences.operationsOpen=true;
   try{await operations.submit({id,parallelism:1,items});}
   catch(cause){
@@ -89,7 +91,6 @@ onUnmounted(()=>{controller?.abort();for(const value of discovery.values())value
       <label>{{ i18n.t('commitMessage') }}<InputText v-model="message" class="batch-shared-message" :disabled="locked" /></label>
       <label v-if="kind==='commit'||kind==='tag'">{{ i18n.t('editDescription') }}<Textarea v-model="description" class="batch-shared-description" rows="3" :disabled="locked" /></label>
     </section>
-    <div class="batch-operation-split"><Button :label="options.find(option=>option.value===kind)!.label" :cosmic-icon="kind==='commit'?'commit':kind==='tag'?'tags':kind==='stash'||kind==='stashApply'?'stashes':kind" :disabled="submitting||!!executionId||!reviews.some(row=>row.item)" @click="execute" /><button type="button" class="batch-options-toggle" :aria-label="i18n.t('editOptions')" :aria-expanded="optionsOpen" :disabled="reviewing||submitting" @click="optionsOpen=!optionsOpen"><CosmicActionIcon icon="chevron-down" /></button><div v-if="optionsOpen" class="batch-operation-menu"><Button v-if="!locked" :label="i18n.t('wbReview')" :disabled="!targets.length" @click="optionsOpen=false;review()" /><Button v-else :label="i18n.t('wbDiscard')" :disabled="submitting||!!executionId&&!current?.finishedAt" @click="optionsOpen=false;discard()" /></div></div>
     <fieldset v-if="scope==='selected'"><legend>{{ i18n.t('wbSelected') }}</legend><label v-for="repo in repositories" :key="repo.id" class="check"><input type="checkbox" :checked="preferences.selected[key]?.includes(repo.id)" :disabled="locked" @change="preferences.toggleSelection(key,repo.id)" />{{ appearance.name(repo.id,repo.name) }}</label></fieldset>
     <p>{{ targets.length }} · {{ i18n.t('wbOrdered') }}</p><p v-if="kind==='stashApply'">{{ i18n.t('wbSelectStash') }}</p>
     <details v-for="(repo,index) in targets" :key="repo.id" class="batch-repository" @toggle="discover(repo,$event)"><summary>{{ index+1 }}. {{ repo.name }}</summary>
@@ -109,15 +110,17 @@ onUnmounted(()=>{controller?.abort();for(const value of discovery.values())value
       <details v-if="row.paths?.length"><summary>{{ i18n.t('changesFiles') }}</summary><pre>{{ row.paths.join('\n') }}</pre></details>
       <details v-if="row.commands.length"><summary>{{ i18n.t('wbCommands') }}</summary><pre>{{ row.commands.join('\n') }}</pre></details>
     </li></ol>
+    <p v-if="reviews.length&&!executionId&&reviews.some(row=>!row.item||row.error)" class="batch-partial-review" role="status">{{ i18n.t('batchPartialReview') }}</p>
     <div class="batch-controls">
-      <Button v-if="!locked" cosmic-icon="search" :label="i18n.t('wbReview')" :disabled="!targets.length" @click="review" />
-      <Button v-if="reviews.length&&!executionId" cosmic-icon="continue" :label="i18n.t('wbExecute')" :disabled="submitting||!reviews.some(row=>row.item)" @click="execute" />
+      <Button v-if="!locked" cosmic-icon="search" :label="i18n.t('wbReview')" :disabled="!targets.length||discoveringTargets" @click="review" />
+      <Button v-if="reviews.length&&!executionId" cosmic-icon="continue" :label="i18n.t('wbExecute')" :disabled="submitting||!readyItems.length" @click="execute" />
       <Button v-if="reviews.length||reviewing" severity="secondary" cosmic-icon="abort" :label="i18n.t('wbDiscard')" :disabled="submitting||!!executionId&&!current?.finishedAt" @click="discard" />
+      <Button severity="secondary" cosmic-icon="orbit" class="workspace-operation-history-open" :aria-expanded="!!historyOpen" aria-controls="operations-drawer" :label="i18n.t('wOperationHistory')" @click="emit('history')" />
     </div>
     <p v-if="executionId" role="status">{{ i18n.t('wbExecution') }}: <code>{{ executionId }}</code></p>
   </details>
 </template>
 <style scoped>
 .workspace-batch{padding:1rem;border:1px solid var(--gc-border);border-radius:.5rem;background:var(--gc-surface);margin-block:1rem}.batch-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(14rem,1fr));gap:.6rem}label{display:flex;flex-direction:column;gap:.3rem;margin-block:.35rem}.check{flex-direction:row;align-items:center}.batch-repository{border-bottom:1px solid var(--gc-border);padding:.5rem}.batch-controls{display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.6rem}pre,code{white-space:pre-wrap;overflow-wrap:anywhere}[role=alert]{color:var(--gc-danger)}.muted{color:var(--gc-text-muted);font-size:.8rem}
-.workspace-batch-heading{cursor:pointer}.workspace-batch-heading h2{display:inline;font-size:1rem}.batch-fields{grid-template-columns:repeat(2,minmax(0,1fr))}.batch-shared-editor{display:grid;gap:.4rem}.batch-shared-editor :deep(input),.batch-shared-editor :deep(textarea){width:100%}.batch-operation-split{display:flex;justify-content:flex-end;position:relative;margin-block:.6rem}.batch-options-toggle{display:grid;place-items:center;width:2.5rem;border:1px solid var(--gc-border);background:var(--gc-surface-raised);border-radius:0 .35rem .35rem 0;cursor:pointer}.batch-operation-menu{position:absolute;right:0;top:100%;z-index:3;padding:.4rem;border:1px solid var(--gc-border);background:var(--gc-surface-raised);border-radius:.4rem}.batch-controls>*{flex:1}@media(max-width:650px){.batch-fields{grid-template-columns:minmax(0,1fr)}}
+.workspace-batch-heading{cursor:pointer}.workspace-batch-heading h2{display:inline;font-size:1rem}.batch-fields{grid-template-columns:repeat(2,minmax(0,1fr))}.batch-shared-editor{display:grid;gap:.4rem}.batch-shared-editor :deep(input),.batch-shared-editor :deep(textarea){width:100%}.batch-controls>*{flex:1}@media(max-width:650px){.batch-fields{grid-template-columns:minmax(0,1fr)}}
 </style>

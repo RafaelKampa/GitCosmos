@@ -17,6 +17,8 @@ function render(rows=[row(),row(2,'b')],batches:WorkspaceCommitBatch[]=[]){page=
 async function mode(value:string){await page!.findAll('.history-view-modes button').find(button=>button.text()===value)!.trigger('click');}
 it('defaults to the unified view, opens repository-scoped commits and forwards keyboard and mouse context actions',async()=>{
   const view=render();await flushPromises();expect(view.get('.history-view-modes button[aria-pressed=true]').text()).toBe('Unificado');
+  expect(view.getComponent(Select).props('placeholder')).toBe(useLanguageStore().t('whAllAuthors'));
+  expect(view.get('.history-author-filter .p-select-label').text()).toBe(useLanguageStore().t('whAllAuthors'));
   await view.findAll('.workspace-commit')[1]!.trigger('click');expect(view.emitted('select')![0]).toEqual([row(2,'b')]);
   await view.get('.workspace-commit').trigger('contextmenu',{clientX:5});await view.get('.workspace-commit').trigger('keydown',{key:'F10',shiftKey:true});expect(view.emitted('context')).toHaveLength(2);
   await view.setProps({selected:row()});expect(view.get('.workspace-commit').attributes('aria-pressed')).toBe('true');expect(view.findAll('.history-legend span')).toHaveLength(2);
@@ -29,8 +31,11 @@ it('persists parallel lanes and restores the chosen view independently for each 
 it.each([true,false])('expands complete batch members, keeps the inferred provenance and allows inspecting each SHA (%s)',async inferred=>{
   const first=row(),second=row(2,'b');const batch={batchCommitId:'batch',inferred,members:[{repositoryId:1,commit:first.commit},{repositoryId:2,commit:second.commit}]};const view=render([first],[batch]);
   expect(view.findAll('.workspace-commit')).toHaveLength(0);expect(view.get('.history-batch-toggle').text()).toContain(inferred?'Lote inferido':'Commit em lote');
+  expect(view.get('.history-batch-symbol').attributes('aria-hidden')).toBe('true');expect(view.get('.history-batch-symbol svg').attributes('viewBox')).toBe('0 0 24 24');expect(view.find('.history-batch-member-link').exists()).toBe(false);
   await view.get('.history-batch-toggle').trigger('click');expect(view.findAll('.workspace-commit')).toHaveLength(2);await view.findAll('.workspace-commit')[1]!.trigger('click');expect(view.emitted('select')![0]![0]).toEqual(second);
+  const members=view.findAll('.history-batch-member');expect(members).toHaveLength(2);expect(members.map(member=>member.getComponent(CommitRow).props('row').repositoryId)).toEqual([1,2]);expect(members[0]!.attributes('style')).not.toBe(members[1]!.attributes('style'));expect(view.findAll('.history-batch-member-link')).toHaveLength(2);expect(view.get('.history-batch-member-link').attributes('aria-hidden')).toBe('true');
   await mode('Paralelo');expect(view.find('.history-batch-connection').exists()).toBe(true);expect(view.get('.history-batch-toggle').attributes('aria-expanded')).toBe('true');
+  expect(view.find('.history-batch-member-link').exists()).toBe(false);
   await view.get('.history-batch-toggle').trigger('click');expect(view.find('.history-batch-members').exists()).toBe(false);
   await mode('Agrupado');expect(view.get('.history-repository-group').text()).toContain(inferred?'Lote inferido':'Commit em lote');
 });

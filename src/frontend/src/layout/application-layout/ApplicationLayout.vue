@@ -51,7 +51,7 @@ onMounted(explorer.startAutoRefresh);
 <component :is="Component" @catalog-changed="explorer.refresh" />
 </RouterView>
     </main>
-    <OperationsDrawer />
+    <OperationsDrawer :workspace-id="Number(route.params.workspaceId||route.params.id)||undefined" />
     <AuthenticationRecovery />
     <AccountConnectionMonitor />
     <OperationMonitor />

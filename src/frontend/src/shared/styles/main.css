@@ -134,7 +134,7 @@ h3 { font-size: 1.05rem; }
 @media (prefers-reduced-motion: reduce) { .repository-reorder-move { transition: none; } }
 .list .repository-row-error { grid-column: 3 / -1; }
 .empty-panel { background: var(--gc-surface); border: 1px dashed var(--gc-border); border-radius: .7rem; padding: 2rem; color: var(--gc-text-muted); }
-.operations-drawer { grid-area: operations; background: var(--gc-sidebar); border-top: 1px solid var(--gc-border); padding: 1rem 2rem; max-height: 32vh; overflow: auto; }
+.operations-drawer { grid-area: operations; background: var(--gc-sidebar); min-height:0; min-width:0; overflow:hidden; }
 .operations-drawer h2 { text-transform: uppercase; font-size: 1rem; letter-spacing: .06em; }
 .operations-empty { display: flex; gap: 1rem; align-items: center; padding: .4rem 0 1rem; color: var(--gc-text-muted); }
 .operations-empty > span { font-size: 2rem; color: var(--gc-running); }

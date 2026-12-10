@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import CosmicDialog from '../../../shared/components/cosmic-dialog/CosmicDialog.vue';
 import CosmicDialogFooter from '../../../shared/components/cosmic-dialog/CosmicDialogFooter.vue';
 import CosmicButton from '../../../shared/components/cosmic-loading/CosmicButton.vue';
@@ -17,6 +17,8 @@ const title = computed(() => i18n.t(titles[batch.rows.length ? batch.operation :
 const dialogIcon = computed(() => ({ fetch: 'fetch', pull: 'pull', push: 'push', checkout: 'branch' } as const)[batch.rows.length ? batch.operation : props.operation]);
 const states = { pending: 'batchPending', reviewing: 'batchReviewing', ready: 'batchReady', skipped: 'batchSkipped', invalid: 'batchInvalid', running: 'loadingOperation', success: 'batchSuccess', failed: 'batchFailed', uncertain: 'loadingUncertainShort',cancelled:'opsCancelledState' } as const;
 const canReview = computed(() => selected.value.some(id => props.repositories.some(repo => repo.id === id)) && (props.operation !== 'checkout' || !!branch.value.trim()));
+const parallelismOptions=computed(()=>Array.from({length:Math.max(1,new Set(props.repositories.map(repo=>repo.id)).size)},(_,index)=>index+1));
+watch(parallelismOptions,options=>{batch.parallelism=Math.max(1,Math.min(batch.parallelism,options.length));},{immediate:true});
 async function review() { await batch.review(props.repositories.filter(repo => selected.value.includes(repo.id)).map(repo => ({ ...repo, workspaceId: props.workspaceId })), props.operation, branch.value); }
 function close() { batch.visible = false; emit('close'); }
 function discard() { batch.reset(); close(); }
@@ -27,13 +29,15 @@ function discard() { batch.reset(); close(); }
       <CosmicRepositoryList v-model="selected" :items="repositories" :label="i18n.t('cosmicBatchRepositories')" />
       <label v-if="operation === 'checkout'" class="batch-branch">{{ i18n.t('cosmicTargetBranch') }}<input v-model="branch" maxlength="255" /></label>
       <p>{{ i18n.t('batchPolicy') }}</p>
-      <label class="batch-parallelism">{{ i18n.t('opsParallelism') }}<Select v-model="batch.parallelism" :options="[1,2,3]" :aria-label="i18n.t('opsParallelism')" /></label>
+      <label class="batch-parallelism">{{ i18n.t('opsParallelism') }}<Select v-model="batch.parallelism" :options="parallelismOptions" :aria-label="i18n.t('opsParallelism')" /></label>
+      <small v-if="batch.parallelism>1" class="batch-parallelism-warning" role="note">{{ i18n.t('batchParallelismWarning') }}</small>
     </template>
     <template v-else>
       <p>{{ i18n.t('batchPolicy') }}</p>
       <p v-if="batch.operation === 'checkout'">{{ i18n.t('cosmicTargetBranch') }}: <strong>{{ batch.branch }}</strong></p>
       <p role="status" aria-live="polite">{{ batch.completed }} / {{ batch.rows.length }} · {{ i18n.t(batch.busy ? 'loadingOperation' : batch.phase === 'paused' ? 'batchPaused' : 'batchResults') }}</p>
       <p v-if="batch.stopRequested && batch.busy">{{ i18n.t('batchStopping') }}</p>
+      <p v-if="!batch.busy&&batch.rows.some(row=>row.state==='invalid'||row.state==='skipped')" class="batch-partial-review">{{ i18n.t('batchPartialReview') }}</p>
       <ul class="batch-results" :aria-busy="batch.busy">
         <li v-for="row in batch.rows" :key="row.id" :data-state="row.state">
           <div class="batch-row-heading"><strong>{{ row.name }}</strong><span><CosmicProgressSpinner v-if="row.state === 'running' || row.state === 'reviewing' || row.refreshing" variant="ring" size="xs" />{{ i18n.t(row.refreshing ? 'loadingOperation' : states[row.state]) }}</span></div>

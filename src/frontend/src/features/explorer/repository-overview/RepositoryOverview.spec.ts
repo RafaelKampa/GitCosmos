@@ -301,3 +301,6 @@ it('rejects external, list-mode and busy drags and supports bounded keyboard mov
   await page.setProps({ loading: false }); expect(row(page, 1).attributes('draggable')).toBe('true');
   expect(useRepositoryOrder().ordered('workspace:other', [1, 2, 3])).toEqual([1, 2, 3]);
 });
+it('keeps only visible-row selection when batch actions are supplied by the workspace header',async()=>{
+ const page=render();await page.setProps({workspaceId:5,scopeKey:'workspace:5',batchActions:false});expect(page.find('.bulk-actions').exists()).toBe(false);expect(page.find('.batch-selection-card').exists()).toBe(false);expect(page.find('.batch-scope').exists()).toBe(false);expect(page.findAllComponents(Select)).toHaveLength(2);await page.get('input[type=search]').setValue('Beta');await page.get('.bulk-toolbar input').setValue(true);expect(useExplorerPreferences().selected['workspace:5']).toEqual([2]);expect(page.findAll('.bulk-toolbar input')).toHaveLength(1);
+});

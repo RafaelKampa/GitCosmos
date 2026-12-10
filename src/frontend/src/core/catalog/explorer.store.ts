@@ -49,7 +49,12 @@ export const useExplorerStore = defineStore('explorer', () => {
           const newer = index.value.repositories.find(known => known.id === item.id && known.localPath === item.localPath);
           return newer && (versions[item.id] !== localVersions.value[item.id] || sameSnapshot(newer, item)) ? newer : item;
         }) };
+        const changed = next.repositories.filter(item => {
+          const previous = index.value.repositories.find(known => known.id === item.id && known.localPath === item.localPath);
+          return previous?.status && !sameSnapshot(previous.status, item.status);
+        });
         if (!sameSnapshot(index.value, next)) index.value = next;
+        for (const item of changed) localVersions.value[item.id] = (localVersions.value[item.id] ?? 0) + 1;
         error.value = '';
       }
     } catch (cause: unknown) { if (!current.signal.aborted) error.value = cause instanceof ApiError ? cause.message : i18n.t('explorerError'); }
@@ -93,8 +98,6 @@ export const useExplorerStore = defineStore('explorer', () => {
     void refreshStatus(); timer = setInterval(async () => {
       if (refreshingStatus.value) return;
       await refreshStatus();
-      // Schedule background checks. Consumers compare snapshots before changing visible content.
-      if (!current.signal.aborted) for (const item of index.value.repositories) localVersions.value[item.id] = (localVersions.value[item.id] ?? 0) + 1;
     }, 60_000);
     void listen(current);
   }

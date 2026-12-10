@@ -16,6 +16,36 @@ namespace GitCosmos.Application.Tests;
 
 public class WorkspaceHistoryBatchTests
 {
+    [Fact]
+    public async Task IndexReadsUseAtMostThreeRepositoriesAtOnceBeforePersistingCheckpoints()
+    {
+        await using var f = new Fixture(); await f.Initialize();
+        for (var id = 4; id <= 7; id++) f.Db.WorkspaceRepositories.Add(new() { WorkspaceId = 1, GitRepository = new() { Id = id, Name = "Repo" + id, LocalPath = "path" + id, PathKey = "PATH" + id } });
+        await f.Db.SaveChangesAsync();
+        var gates = Enumerable.Range(1, 7).ToDictionary(id => id, _ => new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously));
+        var waves = Enumerable.Range(1, 3).Select(_ => new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously)).ToArray();
+        var calls = 0; var active = 0; var maximum = 0;
+        f.Reader.Setup(reader => reader.ReadAsync(It.IsAny<string>(), It.IsAny<string[]>(), It.IsAny<CancellationToken>()))
+            .Returns(async (string path, string[] tips, CancellationToken ct) =>
+            {
+                var current = Interlocked.Increment(ref active); maximum = Math.Max(maximum, current);
+                var count = Interlocked.Increment(ref calls);
+                if (count is 3 or 6 or 7) waves[count == 3 ? 0 : count == 6 ? 1 : 2].TrySetResult();
+                await gates[int.Parse(path[4..])].Task.WaitAsync(ct); Interlocked.Decrement(ref active);
+                return new HistoryIndexDelta(tips, "", false, []);
+            });
+        var refresh = f.Repository.RefreshAsync(1, default);
+        try
+        {
+            await waves[0].Task.WaitAsync(TimeSpan.FromSeconds(10)); Assert.Equal(3, calls); Assert.Empty(await f.Db.WorkspaceHistoryCheckpoints.ToListAsync());
+            for (var id = 1; id <= 3; id++) gates[id].TrySetResult();
+            await waves[1].Task.WaitAsync(TimeSpan.FromSeconds(10)); Assert.Equal(6, calls);
+            for (var id = 4; id <= 6; id++) gates[id].TrySetResult();
+            await waves[2].Task.WaitAsync(TimeSpan.FromSeconds(10)); Assert.Equal(7, calls); gates[7].TrySetResult();
+            await refresh; Assert.Equal(3, maximum); Assert.Equal(7, await f.Db.WorkspaceHistoryCheckpoints.CountAsync());
+        }
+        finally { foreach (var gate in gates.Values) gate.TrySetResult(); await refresh; }
+    }
     private static GitCommit Commit(char sha, int seconds = 0, string message = "feat: implement the product category filters") =>
         new(new string(sha, 40), [], "Author", "author@example.invalid", DateTimeOffset.UnixEpoch.AddSeconds(1_800_000_000 + seconds).ToString("O"), message, "refs/heads/main", message);
     [Theory]

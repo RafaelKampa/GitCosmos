@@ -191,20 +191,39 @@ public class OperationQueueTests
         Assert.Equal(final.Revision, (await f.Queue.ControlAsync(new(request.Id, "cancel"), default)).Revision);
     }
     [Fact]
-    public async Task BoundsConcurrentProcessesAcrossDistinctBatches()
+    public async Task RespectsEachBatchConcurrencyAcrossDistinctBatches()
     {
         await using var f = new Fixture(); await f.Start(); var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously); var reached = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously); var active = 0; var maximum = 0; var counterGate = new object();
         f.Branch.Setup(x => x.ExecuteAsync(It.IsAny<ExecuteRepositoryBranchRequest>(), It.IsAny<CancellationToken>())).Returns(async (ExecuteRepositoryBranchRequest _, CancellationToken ct) =>
-        { lock (counterGate) { active++; maximum = Math.Max(maximum, active); if (active == 3) reached.TrySetResult(); } try { await release.Task.WaitAsync(ct); return CustomResponse<string>.Ok("ok"); } finally { lock (counterGate) active--; } });
+        { lock (counterGate) { active++; maximum = Math.Max(maximum, active); if (active == 6) reached.TrySetResult(); } try { await release.Task.WaitAsync(ct); return CustomResponse<string>.Ok("ok"); } finally { lock (counterGate) active--; } });
         var first = Request(3, 3); var second = Request(3, 3); await f.Queue.EnqueueAsync(first, default); await f.Queue.EnqueueAsync(second, default);
-        await reached.Task.WaitAsync(TimeSpan.FromSeconds(10)); Assert.Equal(3, maximum); release.SetResult();
-        await f.Wait(first.Id, value => value.FinishedAt != null); await f.Wait(second.Id, value => value.FinishedAt != null); Assert.Equal(3, maximum);
+        await reached.Task.WaitAsync(TimeSpan.FromSeconds(10)); Assert.Equal(6, maximum); release.SetResult();
+        await f.Wait(first.Id, value => value.FinishedAt != null); await f.Wait(second.Id, value => value.FinishedAt != null); Assert.Equal(6, maximum);
+    }
+    [Theory]
+    [InlineData(1)][InlineData(2)][InlineData(10)]
+    public async Task SupportsWorkspaceSizedParallelism(int parallelism)
+    {
+        await using var f=new Fixture();await f.Start();
+        var release=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var reached=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var active=0;var maximum=0;var counterGate=new object();
+        f.Branch.Setup(x=>x.ExecuteAsync(It.IsAny<ExecuteRepositoryBranchRequest>(),It.IsAny<CancellationToken>())).Returns(async(ExecuteRepositoryBranchRequest _,CancellationToken ct)=>{
+            lock(counterGate){active++;maximum=Math.Max(maximum,active);if(active==parallelism)reached.TrySetResult();}
+            try{await release.Task.WaitAsync(ct);return CustomResponse<string>.Ok("ok");}
+            finally{lock(counterGate)active--;}
+        });
+        var request=Request(10,parallelism);await f.Queue.EnqueueAsync(request,default);
+        try{await reached.Task.WaitAsync(TimeSpan.FromSeconds(10));Assert.Equal(parallelism,maximum);}
+        finally{release.TrySetResult();}
+        var final=await f.Wait(request.Id,value=>value.FinishedAt!=null);
+        Assert.Equal(parallelism,maximum);Assert.Equal(parallelism,final.Parallelism);Assert.All(final.Items,item=>Assert.Equal("success",item.State));
     }
     [Fact]
     public async Task ValidatesQueueScopeTokenDuplicateRepositoryAndLimitsWithoutStartingGit()
     {
         await using var f = new Fixture(); await f.Start(); var request = Request();
-        var invalid = new[] { request with { Id = Guid.Empty }, request with { Items = [] }, request with { Parallelism = 0 }, request with { Parallelism = 4 }, request with { Items = [request.Items[0], request.Items[0]] }, request with { Items = [request.Items[0] with { ProfileId = -1 }] }, request with { Items = [new(new(new(1, 0, "reset", "main"), new string('a', 64)))] }, request with { Items = [new(new(new(1, 0, "push", "main", ForcePush: true), new string('a', 64)))] }, request with { Items = [new(new(new(1, 0, "fetch", "origin"), "bad"))] } };
+        var invalid = new[] { request with { Id = Guid.Empty }, request with { Items = [] }, request with { Parallelism = 0 }, request with { Parallelism = 101 }, request with { Items = [request.Items[0], request.Items[0]] }, request with { Items = [request.Items[0] with { ProfileId = -1 }] }, request with { Items = [new(new(new(1, 0, "reset", "main"), new string('a', 64)))] }, request with { Items = [new(new(new(1, 0, "push", "main", ForcePush: true), new string('a', 64)))] }, request with { Items = [new(new(new(1, 0, "fetch", "origin"), "bad"))] } };
         foreach (var value in invalid) await Assert.ThrowsAsync<ValidationAppException>(() => f.Queue.EnqueueAsync(value, default));
         await Assert.ThrowsAsync<ValidationAppException>(() => f.Queue.ListAsync(0, default));
         await Assert.ThrowsAsync<NotFoundAppException>(() => f.Queue.GetAsync(Guid.NewGuid(), default));

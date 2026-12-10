@@ -13,6 +13,7 @@ import { ApiError } from '../../../core/api/api-error';
 import { useExplorerStore } from '../../../core/catalog/explorer.store';
 import { useLoadingStore } from '../../../core/loading/loading.store';
 import { useRepositoryOrder } from '../../../core/preferences/repository-order.store';
+import { useExplorerPreferences } from '../../../core/preferences/explorer-preferences.store';
 import { useExplorerAppearance } from '../../../core/preferences/explorer-appearance.store';
 import type { CustomResponse } from '../../../shared/models/custom-response.model';
 import type { WorkspaceDashboardResponse } from '../../../core/workspaces/models/responses/workspace-dashboard-response.model';
@@ -28,6 +29,8 @@ function deferred() {
   return { promise, resolve, reject };
 }
 
+async function refreshLocal(page:VueWrapper){await page.get('[data-operation=fetch] .batch-selected-toggle').trigger('click');await flushPromises();const local=[...document.body.querySelectorAll<HTMLAnchorElement>('[role=menuitem] a')].find(link=>link.textContent?.trim()===useLanguageStore().t('refreshLocalOnly'));expect(local).toBeDefined();local!.click();await flushPromises();}
+
 describe('workspace dashboard', () => {
   let wrapper: VueWrapper | undefined;
   let mountTarget: HTMLDivElement | undefined;
@@ -39,7 +42,6 @@ describe('workspace dashboard', () => {
     mountTarget = document.createElement('div');
     document.body.appendChild(mountTarget);
     wrapper = mount(WorkspaceDashboard, { attachTo: mountTarget, props: { workspaceId: 1 }, global: { plugins: [PrimeVue], stubs: { WorkspaceActivity: { props: ['workspaceId','repositories','mode'], template:'<div class="workspace-activity-probe" :data-mode="mode" />' }, GitContextSettingsDialog: { props: ['visible', 'kind', 'workspaceId'], emits: ['close'], template: '<div class="settings-dialog-probe" />' },
-      FetchOptions: { emits: ['local'], template: '<button class="refresh-local" @click="$emit(\'local\')">Local</button>' },
       RouterLink: { props: ['to'], template: '<a :href="to"><slot /></a>' },
       Button: { props: ['label', 'disabled'], template: '<button :disabled="disabled">{{ label }}</button>' },
       WorkspaceRepositoriesDialog: { props: ['workspace'], emits: ['close', 'changed'], template: '<div class="repositories-dialog-probe" />' },
@@ -67,7 +69,7 @@ describe('workspace dashboard', () => {
     expect(repositoryLinks).toEqual({ repo: '/workspaces/1/repositories/1', missing: '/workspaces/1/repositories/2' });
     expect(page.text()).toContain('Pasta indisponível');
     expect(page.text()).toContain('Ahead/behind');
-    await page.get('.refresh-local').trigger('click'); await flushPromises();
+    await refreshLocal(page);
     expect(api).toHaveBeenCalledTimes(2);
     expect(page.getComponent(RepositoryOverview).props('repositories')).toHaveLength(0);
     expect(page.text()).toContain('ainda não possui repositórios');
@@ -83,9 +85,12 @@ describe('workspace dashboard', () => {
     expect(activity.isVisible()).toBe(true);
     expect(overview.isVisible()).toBe(false);
     expect(getComputedStyle(overview.element).display).toBe('none');
+    expect(page.findAll('.summary-metrics').filter(metrics=>metrics.isVisible())).toHaveLength(1);
+    expect(page.get('.workspace-dashboard > .summary-metrics .total dd').text()).toBe('2');
 
     await page.findAll('.workspace-tabs button')[1]!.trigger('click');await flushPromises();
     expect(page.get('.workspace-activity-probe').attributes('data-mode')).toBe('changes');
+    expect(page.findAll('.summary-metrics').filter(metrics=>metrics.isVisible())).toHaveLength(1);
     expect(activity.isVisible()).toBe(true);
     expect(overview.isVisible()).toBe(false);
 
@@ -102,6 +107,10 @@ describe('workspace dashboard', () => {
     expect(overview.isVisible()).toBe(false);
     expect(activity.isVisible()).toBe(true);
     expect(page.get('.workspace-activity-probe').isVisible()).toBe(true);
+  });
+  it('keeps all four header actions available in each tab and shares selection with the repository list',async()=>{
+    vi.spyOn(WorkspaceDashboardApiService.prototype,'getDashboard').mockResolvedValue(populated);const page=render();await flushPromises();expect(page.find('.workspace-refresh-local').exists()).toBe(false);expect(page.find('.workspace-repositories-overview .bulk-actions').exists()).toBe(false);expect(page.getComponent(RepositoryOverview).props('batchActions')).toBe(false);useExplorerPreferences().selected['workspace:1']=[1];await flushPromises();
+    for(const index of [0,1,2]){await page.findAll('.workspace-tabs button')[index]!.trigger('click');await flushPromises();expect(page.findAll('.workspace-batch-toolbar .batch-all-action')).toHaveLength(4);expect(page.findAll('.workspace-batch-toolbar .batch-selected-toggle')).toHaveLength(4);expect(page.get('.workspace-batch-toolbar').isVisible()).toBe(true);await page.get('[data-operation="pull"] .batch-all-action').trigger('click');expect(page.getComponent(BatchOperationDialog).props()).toMatchObject({operation:'pull',workspaceId:1,initialSelection:[2,1]});page.getComponent(BatchOperationDialog).vm.$emit('close');await flushPromises();}
   });
   it('uses renamed repository labels and live workspace names throughout workspace contexts',async()=>{
     const api=vi.spyOn(WorkspaceDashboardApiService.prototype,'getDashboard').mockResolvedValue(populated);const page=render();await flushPromises();useExplorerAppearance().names['repository:1']='Alias';await flushPromises();expect(page.getComponent(RepositoryOverview).props('repositories')[0]!.name).toBe('Alias');useExplorerStore().index={workspaces:[{id:1,name:'Renamed workspace'}],repositories:[]};await flushPromises();expect(page.get('h1').text()).toContain('Renamed workspace');expect(api).toHaveBeenCalledOnce();
@@ -125,7 +134,7 @@ describe('workspace dashboard', () => {
     const page = render(); await flushPromises();
     expect(page.get('[role="alert"]').text()).toBe(cause instanceof ApiError ? cause.message : 'Não foi possível carregar o dashboard do workspace.');
     expect(page.text()).not.toContain('ainda não possui repositórios');
-    await page.get('.refresh-local').trigger('click'); await flushPromises();
+    await refreshLocal(page);
     expect(page.find('[role="alert"]').exists()).toBe(false);
   });
 
@@ -136,7 +145,7 @@ describe('workspace dashboard', () => {
     const page = render();
     expect(page.find('.workspace-git-action:not(:disabled)').exists()).toBe(false);
     await flushPromises();
-    await page.findAll('.workspace-git-action')[1]!.trigger('click');
+    await page.get('.workspace-manage-repositories').trigger('click');
     let dialog = page.getComponent(WorkspaceRepositoriesDialog);
     expect(dialog.props('workspace')).toEqual({ id: 1, name: 'Team' });
     dialog.vm.$emit('changed'); await flushPromises();
@@ -145,7 +154,7 @@ describe('workspace dashboard', () => {
     expect(page.findComponent(WorkspaceRepositoriesDialog).exists()).toBe(false);
     expect(page.get('h1').text()).toBe('Team');
     expect(useLoadingStore().blocking).toBe(true);
-    expect(page.findAll('.workspace-git-action')[1]!.attributes('disabled')).toBeDefined();
+    expect(page.get('.workspace-manage-repositories').attributes('disabled')).toBeDefined();
     pending.resolve({ ...empty, result: { ...empty.result!, name: 'Updated team' } });
     await flushPromises();
     dialog = page.getComponent(WorkspaceRepositoriesDialog);
@@ -159,11 +168,11 @@ describe('workspace dashboard', () => {
   it('keeps the previous dashboard after refresh failure, releases loading and reopens the manager only after a successful retry', async () => {
     vi.spyOn(WorkspaceDashboardApiService.prototype, 'getDashboard').mockResolvedValueOnce(populated)
       .mockRejectedValueOnce(new ApiError('Refresh failed')).mockResolvedValue(empty);
-    const page = render(); await flushPromises(); await page.findAll('.workspace-git-action')[1]!.trigger('click');
+    const page = render(); await flushPromises(); await page.get('.workspace-manage-repositories').trigger('click');
     page.getComponent(WorkspaceRepositoriesDialog).vm.$emit('changed'); await flushPromises();
     expect(page.findComponent(WorkspaceRepositoriesDialog).exists()).toBe(false); expect(page.get('[role="alert"]').text()).toBe('Refresh failed');
     expect(page.get('h1').text()).toBe('Team'); expect(useLoadingStore().blocking).toBe(false);
-    await page.get('.refresh-local').trigger('click'); await flushPromises();
+    await refreshLocal(page);
     expect(page.find('[role="alert"]').exists()).toBe(false); expect(page.getComponent(WorkspaceRepositoriesDialog).props('workspace')).toEqual({ id: 1, name: 'Team' });
   });
 
@@ -180,14 +189,14 @@ describe('workspace dashboard', () => {
     const fetchMock = vi.fn().mockImplementation(async () => new globalThis.Response(JSON.stringify(empty)));
     vi.stubGlobal('fetch', fetchMock);
     const page = render(); await flushPromises();
-    expect(page.findAll('.workspace-git-action')[1]!.text()).toBe('Repositorios');
+    expect(page.get('.workspace-manage-repositories').text()).toBe('Repositorios');
     expect(fetchMock).toHaveBeenCalledWith('/api/WorkspaceDashboard/GetDashboard?workspaceId=1', expect.objectContaining({ headers: { 'Accept-Language': 'es' } }));
     expect(page.get('h1').text()).toBe('Team');
     useLanguageStore().setLanguage('en'); await flushPromises();
-    expect(page.findAll('.workspace-git-action')[1]!.text()).toBe('Repositories');
+    expect(page.get('.workspace-manage-repositories').text()).toBe('Repositories');
     expect(fetchMock).toHaveBeenLastCalledWith('/api/WorkspaceDashboard/GetDashboard?workspaceId=1', expect.objectContaining({ headers: { 'Accept-Language': 'en' } }));
     useLanguageStore().setLanguage('pt-BR'); await flushPromises();
-    expect(page.findAll('.workspace-git-action')[1]!.text()).toBe('Repositórios');
+    expect(page.get('.workspace-manage-repositories').text()).toBe('Repositórios');
   });
 
   it('aborts stale requests after a workspace change and ignores their results', async () => {

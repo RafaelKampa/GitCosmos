@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onUnmounted, ref } from 'vue';
-const props = withDefaults(defineProps<{ modelValue: number; axis: 'x' | 'y'; min: number; max: number; label: string; percent?: boolean }>(), { percent: false });
+const props = withDefaults(defineProps<{ modelValue: number; axis: 'x' | 'y'; min: number; max: number; label: string; percent?: boolean; reverse?: boolean }>(), { percent: false, reverse: false });
 const emit = defineEmits<{ 'update:modelValue': [value: number] }>();
 const handle = ref<HTMLElement>();
 let start = 0; let initial = 0; let scale = 1; let active: number | undefined;
@@ -15,7 +15,7 @@ function stop() {
 }
 function move(event: PointerEvent) {
   if (event.pointerId !== active) return;
-  update(initial + ((props.axis === 'x' ? event.clientX : event.clientY) - start) / scale);
+  update(initial + ((props.axis === 'x' ? event.clientX : event.clientY) - start) / scale * (props.reverse ? -1 : 1));
 }
 function begin(event: PointerEvent) {
   if (event.button !== 0) return;
@@ -33,7 +33,7 @@ function keydown(event: KeyboardEvent) {
   event.preventDefault();
   const current = props.modelValue || size();
   const step = props.percent ? 2 : 16;
-  update(event.key === 'Home' ? props.min : event.key === 'End' ? props.max : current + (event.key === positive ? step : -step));
+  update(event.key === 'Home' ? props.min : event.key === 'End' ? props.max : current + (event.key === positive ? step : -step) * (props.reverse ? -1 : 1));
 }
 onUnmounted(stop);
 </script>

@@ -50,3 +50,6 @@ it('uses the measured size for keyboard resizing when no saved height exists', a
   vi.spyOn(previous, 'getBoundingClientRect').mockReturnValue({ height: 300 } as DOMRect);
   await page.trigger('keydown', { key: 'ArrowDown' }); expect(page.emitted('update:modelValue')!.at(-1)).toEqual([316]);
 });
+it('supports growing a bottom pane upward from its top divider without changing normal keyboard bounds',async()=>{
+ const page=render('y');await page.setProps({reverse:true});pointer(page.element,'pointerdown',{clientY:100});pointer(window,'pointermove',{clientY:60});expect(page.emitted('update:modelValue')!.at(-1)).toEqual([240]);pointer(window,'pointermove',{clientY:140});expect(page.emitted('update:modelValue')!.at(-1)).toEqual([160]);pointer(window,'pointerup',{});await page.trigger('keydown',{key:'ArrowUp'});expect(page.emitted('update:modelValue')!.at(-1)).toEqual([216]);await page.trigger('keydown',{key:'ArrowDown'});expect(page.emitted('update:modelValue')!.at(-1)).toEqual([184]);await page.trigger('keydown',{key:'Home'});expect(page.emitted('update:modelValue')!.at(-1)).toEqual([20]);await page.trigger('keydown',{key:'End'});expect(page.emitted('update:modelValue')!.at(-1)).toEqual([400]);
+});
