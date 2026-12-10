@@ -226,8 +226,16 @@ internal sealed class GitTestDirectory : IAsyncDisposable
     {
         // Only the unique directory allocated by this fixture is recursively removed.
         foreach (var file in Directory.EnumerateFiles(Root, "*", SearchOption.AllDirectories))
-            File.SetAttributes(file, FileAttributes.Normal);
+            NormalizeAttributes(file);
         Directory.Delete(Root, recursive: true);
         return ValueTask.CompletedTask;
+    }
+
+    internal static void NormalizeAttributes(string file)
+    {
+        try { File.SetAttributes(file, FileAttributes.Normal); }
+        // SQLite may remove a WAL/SHM sidecar after enumeration. It is already
+        // cleaned up; access, sharing and directory deletion errors must still fail.
+        catch (FileNotFoundException) { }
     }
 }

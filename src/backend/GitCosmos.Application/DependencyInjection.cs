@@ -15,6 +15,7 @@ public static class DependencyInjection
             .AddScoped<IRepositoryCloneService, RepositoryCloneService>()
             .AddScoped<IRepositoryImportService, RepositoryImportService>()
             .AddScoped<IWorkspaceDashboardService, WorkspaceDashboardService>()
+            .AddScoped<IWorkspaceHistoryService, WorkspaceHistoryService>()
             .AddScoped<IRepositoryChangesService, RepositoryChangesService>()
             .AddScoped<IRepositoryHistoryService, RepositoryHistoryService>()
             .AddScoped<ICommitExplorerService, CommitExplorerService>()

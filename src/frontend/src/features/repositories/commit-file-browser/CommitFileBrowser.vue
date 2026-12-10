@@ -13,10 +13,13 @@ import CommitTreeNode from './CommitTreeNode.vue';
 import DiffViewer from '../diff-viewer/DiffViewer.vue';
 import ResizeHandle from '../../../shared/components/resize-handle/ResizeHandle.vue';
 import { usePanelLayout } from '../../../core/preferences/panel-layout.store';
-const props = defineProps<{ repositoryId: number; workspaceId: number; details: CommitDetails; mode: 'changes' | 'tree'; focusPath: string }>();
+import { useWorkspaceLayout } from '../../../core/preferences/workspace-layout.store';
+const props = defineProps<{ repositoryId: number; workspaceId: number; details: CommitDetails; mode: 'changes' | 'tree'; focusPath: string; layoutKey?:string }>();
 defineEmits<{ showTree: [path: string] }>();
 const i18n = useLanguageStore(); const api = new CommitExplorerApiService(() => i18n.language, i18n.t); const history = new RepositoryHistoryApiService(() => i18n.language, i18n.t);
 const layout = usePanelLayout();
+const workspaceLayout=useWorkspaceLayout();
+const treeWidth=computed({get:()=>props.layoutKey?workspaceLayout.get(props.layoutKey+':tree',30,15,70):layout.sizes.commitTreeWidth,set:value=>{if(props.layoutKey)workspaceLayout.set(props.layoutKey+':tree',value,15,70);else layout.sizes.commitTreeWidth=value;}});
 const entries = ref<CommitTreeEntry[]>([]); const selected = ref(''); const search = ref(''); const diff = ref<CommitDiff | null>(null); const content = ref<CommitFileContent | null>(null);
 const contentLines = computed(() => content.value?.text.split('\n') || []);
 const loading = ref(false); const fileLoading = ref(false); const error = ref(''); const fileError = ref('');
@@ -47,9 +50,9 @@ onUnmounted(() => { treeRequest?.abort(); fileRequest?.abort(); });
 useLoadingScope(() => loading.value || fileLoading.value, { label: 'loadingOperation', repositoryId: () => props.repositoryId });
 </script>
 <template>
-  <div class="commit-file-browser" :style="{ '--commit-tree-width': layout.sizes.commitTreeWidth + '%' }">
+  <div class="commit-file-browser" :style="{ '--commit-tree-width': treeWidth + '%' }">
     <aside class="commit-snapshot-tree"><label>{{ i18n.t('commitFindFile') }}<input v-model="search" type="search" /></label><p v-if="loading" role="status" class="cosmic-loading-section"><CosmicProgressSpinner variant="planet" size="md" /> {{ i18n.t('historyLoading') }}</p><div v-else-if="error"><p role="alert">{{ error }}</p><button @click="load">{{ i18n.t('diffRetry') }}</button></div><ul v-else><CommitTreeNode v-for="node in tree" :key="node.path" :node="node" :selected="selected" :repository-id="repositoryId" :workspace-id="workspaceId" :sha="details.commit.sha" :parent="details.commit.parents[0] || ''" :changed="mode === 'changes'" @select="select" @show-tree="$emit('showTree', $event)" /></ul></aside>
-    <ResizeHandle v-model="layout.sizes.commitTreeWidth" class="commit-tree-resize" axis="x" percent :min="15" :max="70" :label="i18n.t('resizeChangesWidth')" />
+    <ResizeHandle v-model="treeWidth" class="commit-tree-resize" axis="x" percent :min="15" :max="70" :label="i18n.t('resizeChangesWidth')" />
     <section class="commit-snapshot-content"><h3 v-if="selected">{{ selected }}</h3><p v-if="fileLoading" role="status" class="cosmic-loading-section"><CosmicProgressSpinner variant="planet" size="md" /> {{ i18n.t('diffLoading') }}</p><div v-else-if="fileError"><p role="alert">{{ fileError }}</p><button @click="select(selected)">{{ i18n.t('diffRetry') }}</button></div><DiffViewer v-else-if="diff" :diff="diff" /><ol v-else-if="content?.kind === 'text'" class="snapshot-code"><li v-for="(line, index) in contentLines.slice(0, 4000)" :key="index"><code>{{ line }}</code></li></ol><p v-else-if="content">{{ i18n.t(content.kind === 'binary' ? 'diffBinary' : 'diffSubmodule') }}</p><p v-else>{{ i18n.t('diffSelectFile') }}</p><p v-if="contentLines.length > 4000">{{ i18n.t('commitPreviewLimit') }}</p></section>
   </div>
 </template>

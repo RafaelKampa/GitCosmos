@@ -82,6 +82,8 @@ function dropCard(event: DragEvent) {
 defineExpose({ openBatch });
 const allVisible = computed(() => visible.value.length > 0 && visible.value.every(repo => selectedIds.value.includes(repo.id)));
 const labels = { clean: 'gitClean', modified: 'gitModified', conflicted: 'gitConflicted', unavailable: 'gitUnavailable', unknown: 'statusUnknown' } as const;
+const statusOptions = computed(() => [{ value: 'all', label: i18n.t('allStates') }, ...Object.entries(labels).map(([value, label]) => ({ value, label: i18n.t(label) }))]);
+const sortOptions = computed(() => [{ value: 'manual', label: i18n.t('repositoryExecutionOrder') }, { value: 'name', label: 'A → Z' }, { value: 'descending', label: 'Z → A' }]);
 function clear() { Object.assign(filters.value, { search: '', status: 'all', favoritesOnly: false }); }
 function repositoryUrl(id: number) { return props.workspaceId ? '/workspaces/' + props.workspaceId + '/repositories/' + id : '/repositories/' + id; }
 function context(repo: CatalogRepository, event: MouseEvent | KeyboardEvent) { if (event instanceof KeyboardEvent && event.key !== 'ContextMenu' && !(event.key === 'F10' && event.shiftKey)) return; event.preventDefault(); const rect = (event.currentTarget as HTMLElement).getBoundingClientRect(); preferences.openRepositoryContext({ repositoryId: repo.id, workspaceId: props.workspaceId ?? 0, name: repo.name, x: event instanceof MouseEvent ? event.clientX : rect.left, y: event instanceof MouseEvent ? event.clientY : rect.bottom }); }
@@ -93,11 +95,8 @@ function context(repo: CatalogRepository, event: MouseEvent | KeyboardEvent) { i
     <div class="section-heading"><h2>{{ i18n.t('repositoriesMetric') }}</h2><span class="muted">{{ visible.length }} / {{ repositories.length }}</span></div>
     <div class="repository-filters">
       <input v-model="filters.search" type="search" :aria-label="i18n.t('searchRepositories')" :placeholder="i18n.t('searchRepositories')" />
-      <select v-model="filters.status" :aria-label="i18n.t('filterStatus')">
-        <option value="all">{{ i18n.t('allStates') }}</option>
-        <option v-for="(label, state) in labels" :key="state" :value="state">{{ i18n.t(label) }}</option>
-      </select>
-      <select v-model="filters.sort" :aria-label="i18n.t('sortRepositories')"><option value="manual">{{ i18n.t('repositoryExecutionOrder') }}</option><option value="name">A → Z</option><option value="descending">Z → A</option></select>
+      <Select v-model="filters.status" class="repository-status-filter" :options="statusOptions" option-label="label" option-value="value" :aria-label="i18n.t('filterStatus')" />
+      <Select v-model="filters.sort" class="repository-sort-filter" :options="sortOptions" option-label="label" option-value="value" :aria-label="i18n.t('sortRepositories')" />
       <button type="button" class="icon-action" :aria-pressed="filters.favoritesOnly" :aria-label="i18n.t('favoritesOnly')" @click="filters.favoritesOnly = !filters.favoritesOnly"><MaterialIcon name="star_border" /></button>
       <div class="view-toggle" role="group" :aria-label="i18n.t('repositoryView')">
         <button type="button" :aria-pressed="preferences.view === 'list'" @click="preferences.view = 'list'">☷ {{ i18n.t('listView') }}</button>
@@ -136,6 +135,7 @@ function context(repo: CatalogRepository, event: MouseEvent | KeyboardEvent) { i
   </section>
 </template>
 <style scoped>
+.repository-status-filter, .repository-sort-filter { font-size:.85rem; min-width:10rem; }
 .bulk-toolbar { display:grid; grid-template-columns:minmax(0, 1fr); gap:.65rem; }
 .bulk-toolbar > label { width:100%; }
 .bulk-actions { display:flex; flex-wrap:wrap; align-items:stretch; width:100%; margin-left:0; gap:.5rem; }

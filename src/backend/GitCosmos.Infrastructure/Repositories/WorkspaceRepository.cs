@@ -51,6 +51,7 @@ public class WorkspaceRepository(GitCosmosDbContext context) : Repository<Worksp
         var repositoryIds = await Context.WorkspaceRepositories.Where(link => link.WorkspaceId == workspace.Id)
             .Select(link => link.GitRepositoryId).ToListAsync(cancellationToken);
         await Context.WorkspaceRepositories.Where(link => repositoryIds.Contains(link.GitRepositoryId)).ExecuteDeleteAsync(cancellationToken);
+        await Context.BatchCommitMembers.Where(member => repositoryIds.Contains(member.RepositoryId)).ExecuteDeleteAsync(cancellationToken);
         await Context.GitRepositories.Where(repository => repositoryIds.Contains(repository.Id)).ExecuteDeleteAsync(cancellationToken);
         await Context.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);

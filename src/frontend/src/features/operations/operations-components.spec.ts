@@ -10,6 +10,7 @@ import {useOperationStore} from '../../core/operations/operation.store';
 import {OperationApiService} from '../../core/operations/operation-api.service';
 import {ApiError} from '../../core/api/api-error';
 import {useLanguageStore} from '../../core/i18n/language.store';
+import {useExplorerAppearance} from '../../core/preferences/explorer-appearance.store';
 import type {OperationSnapshot} from '../../core/operations/operation.model';
 beforeEach(()=>{localStorage.clear();setActivePinia(createPinia());});
 afterEach(()=>{vi.restoreAllMocks();vi.unstubAllGlobals();});
@@ -24,6 +25,7 @@ it('shows durable outcomes, progress and explicit controls without executing a j
   store.error='read failed';store.connected=true;
   store.executions=(['queued','running','paused','interrupted','done'] as const).map((state,index)=>({id:String(index),revision:1,state,createdAt:'2026-12-08',parallelism:2,finishedAt:state==='interrupted'||state==='done'?'2026-12-08':null,items:[{position:1,repositoryId:1,workspaceId:index,name:'Repo',operation:'fetch',state:state==='done'?'success':state==='interrupted'?'uncertain':'running',profile:'Work',code:index===0?'authentication':index===1?'review':index===2?'cancelled':index===3?'unknown':'',startedAt:index?'2026-12-08':null,finishedAt:state==='done'?'2026-12-08':null}]} satisfies OperationSnapshot));
   await flushPromises();expect(page.findAll('article')).toHaveLength(5);expect(page.get('[role=alert]').text()).toBe('read failed');expect(page.findAll('progress')[4]!.attributes('value')).toBe('1');expect(control).not.toHaveBeenCalled();
+  useExplorerAppearance().names['repository:1']='Renamed';await flushPromises();expect(page.findAll('article')[0]!.text()).toContain('Renamed');expect(refresh).not.toHaveBeenCalled();
   for(const label of [t('opsStop'),t('opsCancel'),t('batchContinue'),t('workspaceRefresh'),t('opsMore')]){
     await page.findAll('button').find(button=>button.text()===label)!.trigger('click');
   }
@@ -35,6 +37,12 @@ it('offers the shared Git error dialog for a retained transient diagnostic',asyn
   store.executions=[{id:'job',revision:2,state:'failed',createdAt:'today',finishedAt:'now',parallelism:1,items:[item,{...item,position:2,name:'Other',state:'cancelled',code:'interrupted',diagnostic:undefined}]}];
   const page=mount(OperationHistoryList,{global});
   await page.findAll('button').find(button=>button.text()===useLanguageStore().t('gitErrorDetails'))!.trigger('click');expect(show).toHaveBeenCalledWith(item);expect(page.text()).toContain(useLanguageStore().t('opsCancelledState'));expect(page.text()).not.toContain(useLanguageStore().t('opsUnknown'));page.unmount();
+});
+it('filters workspace operation history and retains each confirmed commit SHA',async()=>{
+  const store=useOperationStore();const item={position:1,repositoryId:1,workspaceId:5,name:'Workspace repo',operation:'commit',state:'success' as const,profile:'Work',code:'',startedAt:'today',finishedAt:'now',resultSha:'b'.repeat(40)};
+  store.executions=[{id:'workspace',revision:2,state:'done',createdAt:'today',finishedAt:'now',parallelism:1,items:[item]},{id:'other',revision:2,state:'done',createdAt:'today',finishedAt:'now',parallelism:1,items:[{...item,name:'Other workspace',workspaceId:6}]}];
+  const page=mount(OperationHistoryList,{props:{workspaceId:5},global});expect(page.findAll('article')).toHaveLength(1);expect(page.get('.operation-result-sha').text()).toBe('b'.repeat(40));expect(page.text()).not.toContain('Other workspace');
+  await page.setProps({workspaceId:7});expect(page.findAll('article')).toHaveLength(0);expect(page.text()).toContain(useLanguageStore().t('noOperations'));page.unmount();
 });
 it('measures local reads and copies a sanitized report with diagnostic level',async()=>{
   const report={repositoryId:1,level:'detailed',measuredAt:'2026-12-08',measurements:[{name:'status',milliseconds:2}]};const api=vi.spyOn(OperationApiService.prototype,'benchmark').mockResolvedValue({success:true,result:report,errors:[],messages:[]});

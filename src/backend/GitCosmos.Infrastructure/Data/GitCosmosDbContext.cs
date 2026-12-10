@@ -6,6 +6,10 @@ namespace GitCosmos.Infrastructure.Data;
 public class GitCosmosDbContext(DbContextOptions<GitCosmosDbContext> options) : DbContext(options)
 {
     public DbSet<OperationHistory> OperationHistory => Set<OperationHistory>();
+    public DbSet<BatchCommitMember> BatchCommitMembers => Set<BatchCommitMember>();
+    public DbSet<WorkspaceHistoryCheckpoint> WorkspaceHistoryCheckpoints => Set<WorkspaceHistoryCheckpoint>();
+    public DbSet<WorkspaceHistoryCommit> WorkspaceHistoryCommits => Set<WorkspaceHistoryCommit>();
+    public DbSet<WorkspaceHistoryPreferences> WorkspaceHistoryPreferences => Set<WorkspaceHistoryPreferences>();
     public DbSet<Workspace> Workspaces => Set<Workspace>();
     public DbSet<GitRepository> GitRepositories => Set<GitRepository>();
     public DbSet<Domain.Entities.WorkspaceRepository> WorkspaceRepositories => Set<Domain.Entities.WorkspaceRepository>();
@@ -15,6 +19,24 @@ public class GitCosmosDbContext(DbContextOptions<GitCosmosDbContext> options) : 
     public DbSet<GitAccount> GitAccounts => Set<GitAccount>();
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        modelBuilder.Entity<WorkspaceHistoryPreferences>(entity => { entity.ToTable("workspace_history_preferences"); entity.HasKey(x => x.Id); });
+        modelBuilder.Entity<BatchCommitMember>(entity =>
+        {
+            entity.ToTable("batch_commit_members"); entity.HasKey(x => new { x.RepositoryId, x.Sha });
+            entity.HasIndex(x => x.BatchCommitId);
+        });
+        modelBuilder.Entity<WorkspaceHistoryCheckpoint>(entity =>
+        {
+            entity.ToTable("workspace_history_checkpoints"); entity.HasKey(x => new { x.WorkspaceId, x.RepositoryId });
+            entity.HasOne<Domain.Entities.WorkspaceRepository>().WithMany().HasForeignKey(x => new { x.WorkspaceId, x.RepositoryId }).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<WorkspaceHistoryCommit>(entity =>
+        {
+            entity.ToTable("workspace_history_commits"); entity.HasKey(x => new { x.WorkspaceId, x.RepositoryId, x.Sha });
+            entity.HasIndex(x => new { x.WorkspaceId, x.Timestamp }); entity.HasIndex(x => new { x.WorkspaceId, x.BatchCommitId });
+            entity.HasIndex(x => new { x.WorkspaceId, x.Sha });
+            entity.HasOne<Domain.Entities.WorkspaceRepository>().WithMany().HasForeignKey(x => new { x.WorkspaceId, x.RepositoryId }).OnDelete(DeleteBehavior.Cascade);
+        });
         modelBuilder.Entity<OperationHistory>(entity =>
         {
             entity.ToTable("operation_history"); entity.HasKey(x => x.Id);

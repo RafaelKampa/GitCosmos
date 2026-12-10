@@ -15,7 +15,13 @@ public class OperationHistoryRepository(GitCosmosDbContext db) : IOperationHisto
         if (row.Revision > snapshot.Revision) return;
         row.Revision = snapshot.Revision; row.State = snapshot.State; row.CreatedAt = snapshot.CreatedAt; row.FinishedAt = snapshot.FinishedAt;
         var durable = snapshot with { Items = snapshot.Items.Select(item => item with { Diagnostic = null }).ToArray() };
-        row.Snapshot = JsonSerializer.Serialize(durable); await db.SaveChangesAsync(ct);
+        row.Snapshot = JsonSerializer.Serialize(durable);
+        foreach (var item in durable.Items.Where(item => item.Operation == "commit" && item.State == "success" && item.ResultSha is { Length: 40 or 64 } sha && sha.All(Uri.IsHexDigit)))
+        {
+            var member = await db.BatchCommitMembers.FindAsync([item.RepositoryId, item.ResultSha!], ct);
+            if (member is null) db.BatchCommitMembers.Add(new() { RepositoryId = item.RepositoryId, Sha = item.ResultSha!, BatchCommitId = snapshot.Id });
+        }
+        await db.SaveChangesAsync(ct);
     }
     public async Task<(OperationSnapshot Snapshot, string Hash)?> FindAsync(Guid id, CancellationToken ct)
     {

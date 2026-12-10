@@ -21,6 +21,7 @@ public static class ApiHost
         builder.Services.AddSingleton<Services.OperationQueue>();
         builder.Services.AddSingleton<GitCosmos.Application.Interfaces.Services.IOperationQueue>(provider => provider.GetRequiredService<Services.OperationQueue>());
         builder.Services.AddHostedService<Services.DatabaseMigrationService>();
+        builder.Services.AddHostedService<Services.WorkspaceHistoryWarmup>();
         builder.Services.AddHostedService(provider => provider.GetRequiredService<Services.OperationQueue>());
         builder.Services.AddApplication();
         builder.Services.AddInfrastructure(builder.Configuration.GetConnectionString("GitCosmos") ?? "Data Source=gitcosmos.db");

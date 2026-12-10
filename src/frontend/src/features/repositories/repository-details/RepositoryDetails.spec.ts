@@ -39,8 +39,8 @@ describe('repository details', () => {
   let wrapper: VueWrapper | undefined;
   beforeEach(() => { localStorage.clear(); setActivePinia(createPinia()); useExplorerPreferences().repositoryTabs[2] = 'changes'; vi.spyOn(RepositoryLinesApiService.prototype, 'read').mockImplementation(async file => ({ success: true, errors: [], messages: [], result: { diff: { path: file.path, area: file.area, kind: 'text', patch: patch.result!.patch }, token: 'snapshot', canSelect: true, reason: '' } })); });
   afterEach(() => { wrapper?.unmount(); wrapper = undefined; vi.unstubAllGlobals(); });
-  function render() {
-    wrapper = mount(RepositoryDetails, { props: { workspaceId: 1, repositoryId: 2 }, global: { plugins: [PrimeVue], stubs: { GitContextSettingsDialog: true,
+  function render(extra: {embedded?:boolean;selectedFile?:DiffSelection} = {}) {
+    wrapper = mount(RepositoryDetails, { props: { workspaceId: 1, repositoryId: 2,...extra }, global: { plugins: [PrimeVue], stubs: { GitContextSettingsDialog: true,
       RouterLink: { props: ['to'], template: '<a :href="to"><slot /></a>' },
       Button: { props: ['label', 'disabled'], template: '<button :disabled="disabled">{{ label }}</button>' },
       RepositoryHistory: true,
@@ -64,6 +64,18 @@ describe('repository details', () => {
   async function select(page: VueWrapper, selection = selected) {
     page.getComponent(FileChangesList).vm.$emit('select', selection); await flushPromises();
   }
+  it('resizes the embedded diff separately for each workspace without changing the standalone panel',async()=>{
+    vi.spyOn(RepositoryChangesApiService.prototype,'getChanges').mockResolvedValue(changes);const page=render({embedded:true});await flushPromises();await page.get('.changes-height-resize').trigger('keydown',{key:'End'});expect(page.get('.repository-workbench').attributes('style')).toContain('--embedded-diff-height: 85%');await page.setProps({workspaceId:2});await flushPromises();expect(page.get('.repository-workbench').attributes('style')).toContain('--embedded-diff-height: 60%');
+  });
+  it('embeds the existing diff and staging workflow and queues a move while the repository is loading',async()=>{
+    const pending=deferred<typeof changes>();vi.spyOn(RepositoryChangesApiService.prototype,'getChanges').mockReturnValueOnce(pending.promise).mockResolvedValue(changes);
+    const diff=vi.spyOn(RepositoryChangesApiService.prototype,'getDiff').mockResolvedValue(patch);
+    const prepare=vi.spyOn(RepositoryEditApiService.prototype,'prepare').mockResolvedValue({success:true,result:{token:'a'.repeat(64),operation:'stage',paths:['file.txt'],fileCount:1,head:'head',amend:false,published:false,pushDestination:null},errors:[],messages:[]});
+    vi.spyOn(RepositoryEditApiService.prototype,'execute').mockResolvedValue({success:true,result:{operation:'stage',head:'head',committed:false,pushAttempted:false,pushSucceeded:false,warning:null},errors:[],messages:[]});
+    useExplorerPreferences().repositoryTabs[2]='history';const page=render({embedded:true,selectedFile:selected});page.getComponent(RepositoryDetails).vm.move({operation:'stage',paths:['file.txt']});pending.resolve(changes);await flushPromises();
+    expect(prepare).toHaveBeenCalledWith(expect.objectContaining({operation:'stage',paths:['file.txt'],workspaceId:1,repositoryId:2}),expect.any(AbortSignal));expect(diff).toHaveBeenCalled();expect(page.findComponent(RepositoryToolbar).exists()).toBe(false);expect(page.findComponent(RepositoryHistory).exists()).toBe(false);
+    await page.setProps({selectedFile:{path:'file.txt',area:'staged'}});await flushPromises();expect(diff).toHaveBeenLastCalledWith(1,2,{path:'file.txt',area:'staged'},expect.any(AbortSignal));
+  });
   it('refreshes the local file list without replacing the commit draft or current diff selection', async () => {
     const api = vi.spyOn(RepositoryChangesApiService.prototype, 'getChanges').mockResolvedValue(changes); vi.spyOn(RepositoryChangesApiService.prototype, 'getDiff').mockResolvedValue(patch); const page = render(); await flushPromises(); await select(page); const form = page.getComponent(RepositoryCommitForm); await form.get('input:not([type=checkbox])').setValue('Keep draft');
     useExplorerStore().localVersions[2] = 1; await flushPromises(); expect(api).toHaveBeenCalledTimes(2); expect(page.getComponent(FileChangesList).props('selected')).toEqual(selected); expect(form.get<HTMLInputElement>('input:not([type=checkbox])').element.value).toBe('Keep draft');

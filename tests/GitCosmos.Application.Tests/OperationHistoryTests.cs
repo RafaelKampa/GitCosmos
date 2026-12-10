@@ -29,6 +29,7 @@ public class OperationHistoryTests
         await using var connection = new SqliteConnection("Data Source=:memory:"); await connection.OpenAsync();
         await using var db = new GitCosmosDbContext(new DbContextOptionsBuilder<GitCosmosDbContext>().UseSqlite(connection).Options); await db.Database.EnsureCreatedAsync();
         var repository = new OperationHistoryRepository(db); var snapshot = Snapshot();
+        snapshot = snapshot with { Items = snapshot.Items.Select(item => item.State == "success" ? item with { Operation = "commit", ResultSha = new string('c', 40) } : item).ToArray() };
         Assert.Null(await repository.FindAsync(snapshot.Id, default));
         await repository.SaveAsync(snapshot with { Items = snapshot.Items.Select(item => item with { Diagnostic = "sensitive transient diagnostic" }).ToArray() }, "hash", default);
         Assert.DoesNotContain("sensitive transient", (await db.OperationHistory.SingleAsync()).Snapshot);
@@ -38,6 +39,7 @@ public class OperationHistoryTests
         await repository.RecoverAsync(default); var recovered = (await repository.FindAsync(snapshot.Id, default))!.Value;
         Assert.Equal("hash", recovered.Hash); Assert.Equal("interrupted", recovered.Snapshot.State); Assert.Equal(4, recovered.Snapshot.Revision);
         Assert.Equal(["uncertain", "cancelled", "success"], recovered.Snapshot.Items.Select(item => item.State));
+        Assert.Equal(new string('c', 40), recovered.Snapshot.Items[2].ResultSha);
         Assert.Equal("interrupted", recovered.Snapshot.Items[0].Code); Assert.Equal("cancelled", recovered.Snapshot.Items[1].Code);
         Assert.NotNull(recovered.Snapshot.FinishedAt); Assert.Single(await repository.ListAsync(0, 20, default)); Assert.Empty(await repository.ListAsync(20, 20, default));
         await repository.RecoverAsync(default); Assert.Equal(4, (await repository.FindAsync(snapshot.Id, default))!.Value.Snapshot.Revision);

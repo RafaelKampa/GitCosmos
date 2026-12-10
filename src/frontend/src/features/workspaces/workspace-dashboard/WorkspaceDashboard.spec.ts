@@ -13,6 +13,7 @@ import { ApiError } from '../../../core/api/api-error';
 import { useExplorerStore } from '../../../core/catalog/explorer.store';
 import { useLoadingStore } from '../../../core/loading/loading.store';
 import { useRepositoryOrder } from '../../../core/preferences/repository-order.store';
+import { useExplorerAppearance } from '../../../core/preferences/explorer-appearance.store';
 import type { CustomResponse } from '../../../shared/models/custom-response.model';
 import type { WorkspaceDashboardResponse } from '../../../core/workspaces/models/responses/workspace-dashboard-response.model';
 
@@ -29,10 +30,15 @@ function deferred() {
 
 describe('workspace dashboard', () => {
   let wrapper: VueWrapper | undefined;
+  let mountTarget: HTMLDivElement | undefined;
   beforeEach(() => { localStorage.clear(); setActivePinia(createPinia()); });
-  afterEach(() => { wrapper?.unmount(); wrapper = undefined; vi.unstubAllGlobals(); });
+  afterEach(() => { wrapper?.unmount(); wrapper = undefined; mountTarget?.remove(); mountTarget = undefined; vi.unstubAllGlobals(); });
   function render() {
-    wrapper = mount(WorkspaceDashboard, { props: { workspaceId: 1 }, global: { plugins: [PrimeVue], stubs: { GitContextSettingsDialog: { props: ['visible', 'kind', 'workspaceId'], emits: ['close'], template: '<div class="settings-dialog-probe" />' },
+    // jsdom invalidates computed-style caches only for attached elements. Keep
+    // v-show visibility checks in the document, as they are in the application.
+    mountTarget = document.createElement('div');
+    document.body.appendChild(mountTarget);
+    wrapper = mount(WorkspaceDashboard, { attachTo: mountTarget, props: { workspaceId: 1 }, global: { plugins: [PrimeVue], stubs: { WorkspaceActivity: { props: ['workspaceId','repositories','mode'], template:'<div class="workspace-activity-probe" :data-mode="mode" />' }, GitContextSettingsDialog: { props: ['visible', 'kind', 'workspaceId'], emits: ['close'], template: '<div class="settings-dialog-probe" />' },
       FetchOptions: { emits: ['local'], template: '<button class="refresh-local" @click="$emit(\'local\')">Local</button>' },
       RouterLink: { props: ['to'], template: '<a :href="to"><slot /></a>' },
       Button: { props: ['label', 'disabled'], template: '<button :disabled="disabled">{{ label }}</button>' },
@@ -65,6 +71,40 @@ describe('workspace dashboard', () => {
     expect(api).toHaveBeenCalledTimes(2);
     expect(page.getComponent(RepositoryOverview).props('repositories')).toHaveLength(0);
     expect(page.text()).toContain('ainda não possui repositórios');
+  });
+  it('opens unified history by default and switches between changes and the repository overview',async()=>{
+    vi.spyOn(WorkspaceDashboardApiService.prototype,'getDashboard').mockResolvedValue(populated);
+    const page=render();await flushPromises();
+    const overview=page.get('.workspace-repositories-overview');
+    const activity=page.get('.workspace-activity-container');
+    expect(page.element.isConnected).toBe(true);
+    expect(page.get('.workspace-activity-probe').attributes('data-mode')).toBe('history');
+    expect(page.get('.workspace-tabs button[aria-pressed=true]').text()).toBe('Histórico');
+    expect(activity.isVisible()).toBe(true);
+    expect(overview.isVisible()).toBe(false);
+    expect(getComputedStyle(overview.element).display).toBe('none');
+
+    await page.findAll('.workspace-tabs button')[1]!.trigger('click');await flushPromises();
+    expect(page.get('.workspace-activity-probe').attributes('data-mode')).toBe('changes');
+    expect(activity.isVisible()).toBe(true);
+    expect(overview.isVisible()).toBe(false);
+
+    await page.findAll('.workspace-tabs button')[2]!.trigger('click');await flushPromises();
+    expect(page.get('.workspace-tabs button[aria-pressed=true]').text()).toBe('Repositórios');
+    expect((overview.element as HTMLElement).style.display).not.toBe('none');
+    expect(getComputedStyle(overview.element).display).not.toBe('none');
+    expect(overview.isVisible()).toBe(true);
+    expect(page.get('.repository-overview').isVisible()).toBe(true);
+    expect(activity.isVisible()).toBe(false);
+    expect(page.get('.workspace-activity-probe').isVisible()).toBe(false);
+
+    await page.findAll('.workspace-tabs button')[0]!.trigger('click');await flushPromises();
+    expect(overview.isVisible()).toBe(false);
+    expect(activity.isVisible()).toBe(true);
+    expect(page.get('.workspace-activity-probe').isVisible()).toBe(true);
+  });
+  it('uses renamed repository labels and live workspace names throughout workspace contexts',async()=>{
+    const api=vi.spyOn(WorkspaceDashboardApiService.prototype,'getDashboard').mockResolvedValue(populated);const page=render();await flushPromises();useExplorerAppearance().names['repository:1']='Alias';await flushPromises();expect(page.getComponent(RepositoryOverview).props('repositories')[0]!.name).toBe('Alias');useExplorerStore().index={workspaces:[{id:1,name:'Renamed workspace'}],repositories:[]};await flushPromises();expect(page.get('h1').text()).toContain('Renamed workspace');expect(api).toHaveBeenCalledOnce();
   });
   it('applies shared status updates without resetting the dashboard or reading unknown status as clean', async () => {
     const pending = deferred(); vi.spyOn(WorkspaceDashboardApiService.prototype, 'getDashboard').mockReturnValueOnce(pending.promise);

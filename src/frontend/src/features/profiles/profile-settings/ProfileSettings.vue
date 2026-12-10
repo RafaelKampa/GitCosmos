@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import CosmicLoadingStatus from '../../../shared/components/cosmic-loading/CosmicLoadingStatus.vue';
 import { useLoadingScope } from '../../../shared/composables/use-loading-scope';
-import { ref,onMounted,onUnmounted } from 'vue';
+import { computed,ref,onMounted,onUnmounted } from 'vue';
+import Select from 'primevue/select';
+import { useExplorerAppearance } from '../../../core/preferences/explorer-appearance.store';
 import Dialog from '../../../shared/components/cosmic-dialog/CosmicDialog.vue';
 import { GitProfileApiService } from '../../../core/profiles/git-profile-api.service';
 import type { GitProfile } from '../../../core/profiles/git-profile.model';
@@ -16,6 +18,9 @@ import fetchIcon from '../../../shared/assets/icons/git/git-fetch-cosmic-violet.
 import CosmicActionIcon from '../../../shared/components/cosmic-loading/CosmicActionIcon.vue';
 const i18n=useLanguageStore();const explorer=useExplorerStore();const api=new GitProfileApiService(()=>i18n.language,i18n.t);const profiles=ref<GitProfile[]>([]);const error=ref('');const loading=ref(false);const busy=ref(false);const edit=ref<GitProfile|null>();const deleting=ref<GitProfile>();const scope=ref('workspace');const target=ref(0);let controller:AbortController|undefined;
 async function load(){controller?.abort();const signal=(controller=new AbortController()).signal;loading.value=true;error.value='';try{const result=await api.getAll(signal);if(!signal.aborted){if(!Array.isArray(result.result))throw new Error();profiles.value=result.result;}}catch(cause){if(!signal.aborted)error.value=cause instanceof ApiError?cause.message:i18n.t('profilesError');}finally{if(!signal.aborted)loading.value=false;}}
+const appearance=useExplorerAppearance();
+const scopeOptions=computed(()=>[{value:'workspace',label:i18n.t('workspaces')},{value:'repository',label:i18n.t('repositoriesMetric')}]);
+const targetOptions=computed(()=>[{id:0,name:i18n.t('profileSelectTarget')},...(scope.value==='workspace'?explorer.index.workspaces:explorer.index.repositories.map(repo=>({...repo,name:appearance.name(repo.id,repo.name)})))]);
 async function remove(){if(busy.value||!deleting.value)return;busy.value=true;error.value='';const signal=(controller=new AbortController()).signal;try{const result=await api.remove(deleting.value.id,deleting.value.revision,signal);if(!signal.aborted){if(!result.result)throw new Error();deleting.value=undefined;busy.value=false;await load();}}catch(cause){if(!signal.aborted)error.value=cause instanceof ApiError?cause.message:i18n.t('profilesError');}finally{if(!signal.aborted)busy.value=false;}}
 onMounted(load);onUnmounted(()=>controller?.abort());
 useLoadingScope(() => loading.value || busy.value, { label: 'loadingOperation' });
@@ -52,14 +57,8 @@ useLoadingScope(() => loading.value || busy.value, { label: 'loadingOperation' }
     </section>
     <section class="profile-settings-card" :aria-label="i18n.t('profileBindingSection')">
       <h3>{{ i18n.t('profileBindingSection') }}</h3>
-      <select v-model="scope" class="profile-target-kind" :aria-label="i18n.t('profileBindings')" @change="target = 0">
-        <option value="workspace">{{ i18n.t('workspaces') }}</option>
-        <option value="repository">{{ i18n.t('repositoriesMetric') }}</option>
-      </select>
-      <select v-model.number="target" class="profile-target" :aria-label="i18n.t('profileTarget')">
-        <option :value="0">{{ i18n.t('profileSelectTarget') }}</option>
-        <option v-for="item in scope === 'workspace' ? explorer.index.workspaces : explorer.index.repositories" :key="item.id" :value="item.id">{{ item.name }}</option>
-      </select>
+      <Select v-model="scope" class="profile-target-kind" :aria-label="i18n.t('profileBindings')" :options="scopeOptions" option-label="label" option-value="value" @update:model-value="target = 0" />
+      <Select v-model="target" class="profile-target" :aria-label="i18n.t('profileTarget')" :options="targetOptions" option-label="name" option-value="id" />
       <ProfileScopePanel v-if="target" :repository-id="scope === 'repository' ? target : 0" :workspace-id="scope === 'workspace' ? target : 0" />
     </section>
   </section>

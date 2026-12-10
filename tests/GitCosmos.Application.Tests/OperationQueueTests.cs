@@ -11,6 +11,7 @@ using GitCosmos.Application.DTOs.Requests.Repository;
 using GitCosmos.Application.DTOs.Responses.Repository;
 using GitCosmos.Application.Interfaces.Repositories;
 using GitCosmos.Application.Interfaces.Services;
+using GitCosmos.Application.Interfaces.Git;
 using GitCosmos.Domain.Entities;
 using GitCosmos.Domain.Interfaces.Repositories;
 using Microsoft.AspNetCore.SignalR;
@@ -39,6 +40,8 @@ public class OperationQueueTests
     {
         public History History { get; } = new();
         public Mock<IRepositoryBranchService> Branch { get; } = new();
+        public Mock<IRepositoryEditService> Edit { get; } = new();
+        public Mock<ILocalFilesService> Files { get; } = new();
         public Mock<IGitProfileService> Profiles { get; } = new();
         public Mock<IRepositoryCatalogRepository> Catalog { get; } = new();
         public Mock<IClientProxy> Proxy { get; } = new();
@@ -50,10 +53,12 @@ public class OperationQueueTests
             Catalog.Setup(x => x.FindAsync(It.IsAny<int>(), It.IsAny<CancellationToken>())).ReturnsAsync((int id, CancellationToken _) => new GitRepository { Id = id, Name = "Repo " + id, LocalPath = "private-path" });
             Profiles.Setup(x => x.ResolveAsync(It.IsAny<GitProfileScopeRequest>(), It.IsAny<int?>(), It.IsAny<CancellationToken>())).ReturnsAsync(new GitExecutionProfile(2, "Work", "Author", "author@example.com", "https", "example.com", "user", "", "fingerprint"));
             Branch.Setup(x => x.ExecuteAsync(It.IsAny<ExecuteRepositoryBranchRequest>(), It.IsAny<CancellationToken>())).ReturnsAsync(CustomResponse<string>.Ok("not retained"));
+            Edit.Setup(x => x.ExecuteAsync(It.IsAny<ExecuteRepositoryEditRequest>(), It.IsAny<CancellationToken>())).ReturnsAsync(CustomResponse<RepositoryEditResult>.Ok(new("commit", new string('b',40), true, false, false, null)));
+            Files.Setup(x => x.ExecuteAsync(It.IsAny<LocalFilesRequest>(), It.IsAny<CancellationToken>())).ReturnsAsync(CustomResponse<bool>.Ok(true));
             var clients = new Mock<IHubClients>(); clients.SetupGet(x => x.All).Returns(Proxy.Object);
             Proxy.Setup(x => x.SendCoreAsync(It.IsAny<string>(), It.IsAny<object?[]>(), It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
             var hub = new Mock<IHubContext<OperationsHub>>(); hub.SetupGet(x => x.Clients).Returns(clients.Object);
-            provider = new ServiceCollection().AddSingleton<IOperationHistoryRepository>(History).AddSingleton(Branch.Object).AddSingleton(Profiles.Object).AddSingleton(Catalog.Object).BuildServiceProvider();
+            provider = new ServiceCollection().AddSingleton<IOperationHistoryRepository>(History).AddSingleton(Branch.Object).AddSingleton(Edit.Object).AddSingleton(Files.Object).AddSingleton(Profiles.Object).AddSingleton(Catalog.Object).BuildServiceProvider();
             Queue = new(provider.GetRequiredService<IServiceScopeFactory>(), hub.Object, NullLogger<OperationQueue>.Instance, Clock);
         }
         public Task Start() => Queue.StartAsync(default);
@@ -66,6 +71,61 @@ public class OperationQueueTests
     }
     private static QueueOperationRequest Request(int count = 3, int parallelism = 1) => new(Guid.NewGuid(), Enumerable.Range(1, count)
         .Select(id => new QueueOperationItem(new(new(id, 4, "fetch", "origin", Remote: "origin"), new string('a', 64)))).ToArray(), parallelism);
+
+    private static QueueOperationItem CommitItem(int id = 1) => new(Commit: new(new(id,4,"commit",[],"Subject","Body"),new string('a',64)));
+    private static QueueOperationItem StashItem(int id = 2) => new(Stash: new(id,["file.txt"],"working","stash",4,new string('a',64),StashMessage:"Named stash"));
+
+    [Fact]
+    public async Task ExecutesCommitAndStashThroughExistingServicesAndRetainsOnlyTheCommitSha()
+    {
+        await using var f=new Fixture();await f.Start();var request=new QueueOperationRequest(Guid.NewGuid(),[CommitItem(),StashItem()]);
+        var calls=new List<string>();
+        f.Edit.Setup(x=>x.ExecuteAsync(It.IsAny<ExecuteRepositoryEditRequest>(),It.IsAny<CancellationToken>())).ReturnsAsync((ExecuteRepositoryEditRequest value,CancellationToken _)=>{
+            calls.Add("commit");Assert.Equal("fingerprint",GitProfileExecution.Fingerprint);Assert.Empty(value.Request.Paths);Assert.False(value.Request.Push);return CustomResponse<RepositoryEditResult>.Ok(new("commit",new string('c',40),true,false,false,null));});
+        f.Files.Setup(x=>x.ExecuteAsync(It.IsAny<LocalFilesRequest>(),It.IsAny<CancellationToken>())).ReturnsAsync((LocalFilesRequest value,CancellationToken _)=>{calls.Add("stash");Assert.Equal(4,value.WorkspaceId);Assert.Equal("Named stash",value.StashMessage);return CustomResponse<bool>.Ok(true);});
+        await f.Queue.EnqueueAsync(request,default);var final=await f.Wait(request.Id,value=>value.FinishedAt!=null);
+        Assert.Equal(["commit","stash"],calls);Assert.Equal("done",final.State);Assert.Equal(new string('c',40),final.Items[0].ResultSha);Assert.Null(final.Items[1].ResultSha);
+        Assert.DoesNotContain("Subject",JsonSerializer.Serialize(final));Assert.DoesNotContain("file.txt",JsonSerializer.Serialize(final));
+        await f.Queue.EnqueueAsync(request,default);Assert.Equal(2,calls.Count);f.Branch.Verify(x=>x.ExecuteAsync(It.IsAny<ExecuteRepositoryBranchRequest>(),It.IsAny<CancellationToken>()),Times.Never);
+    }
+    [Theory]
+    [InlineData("merge")][InlineData("rebase")][InlineData("tag")][InlineData("commitTag")][InlineData("stashApply")]
+    public async Task AcceptsReviewedWorkspaceBranchOperationsWithoutChangingTheirOptions(string operation)
+    {
+        await using var f=new Fixture();await f.Start();var branch=new RepositoryBranchRequest(1,4,operation,operation is "commitTag" or "stashApply"?new string('a',40):"feature",NewName:operation is "tag" or "commitTag"?"v1":"",AnnotatedTag:operation is "tag" or "commitTag",DropStashAfterApply:operation=="stashApply",ExpectedCurrentBranch:"main");
+        var item=new QueueOperationItem(new(branch,new string('a',64)),0);var request=new QueueOperationRequest(Guid.NewGuid(),[item]);await f.Queue.EnqueueAsync(request,default);
+        var final=await f.Wait(request.Id,value=>value.FinishedAt!=null);Assert.Equal("success",final.Items[0].State);
+        f.Branch.Verify(x=>x.ExecuteAsync(It.Is<ExecuteRepositoryBranchRequest>(value=>value.Request==branch),It.IsAny<CancellationToken>()),Times.Once);
+        f.Profiles.Verify(x=>x.ResolveAsync(It.Is<GitProfileScopeRequest>(scope=>scope.RepositoryId==1&&scope.WorkspaceId==4),0,It.IsAny<CancellationToken>()),Times.Exactly(2));
+    }
+    [Theory]
+    [InlineData("null")][InlineData("failed")][InlineData("notCommitted")][InlineData("invalidSha")]
+    public async Task DoesNotClaimACommitSucceededWithoutAConfirmedResult(string failure)
+    {
+        await using var f=new Fixture();await f.Start();var response=failure=="failed"?CustomResponse<RepositoryEditResult>.Fail("private"):
+            failure=="null"?CustomResponse<RepositoryEditResult>.Ok(null):CustomResponse<RepositoryEditResult>.Ok(new("commit",failure=="invalidSha"?"private":new string('a',40),failure!="notCommitted",false,false,null));
+        f.Edit.Setup(x=>x.ExecuteAsync(It.IsAny<ExecuteRepositoryEditRequest>(),It.IsAny<CancellationToken>())).ReturnsAsync(response);
+        var request=new QueueOperationRequest(Guid.NewGuid(),[CommitItem()]);await f.Queue.EnqueueAsync(request,default);var final=await f.Wait(request.Id,value=>value.FinishedAt!=null);
+        Assert.Equal(failure=="invalidSha"?"uncertain":"failed",final.Items[0].State);Assert.Null(final.Items[0].ResultSha);Assert.DoesNotContain("private",JsonSerializer.Serialize(final));
+    }
+    [Theory][InlineData(true)][InlineData(false)]
+    public async Task DoesNotClaimAStashSucceededWhenItsDomainServiceRejectsIt(bool success)
+    {
+        await using var f=new Fixture();await f.Start();f.Files.Setup(x=>x.ExecuteAsync(It.IsAny<LocalFilesRequest>(),It.IsAny<CancellationToken>())).ReturnsAsync(success?CustomResponse<bool>.Ok(false):CustomResponse<bool>.Fail("private"));
+        var request=new QueueOperationRequest(Guid.NewGuid(),[StashItem()]);await f.Queue.EnqueueAsync(request,default);var final=await f.Wait(request.Id,value=>value.FinishedAt!=null);Assert.Equal("failed",final.State);
+    }
+    [Fact]
+    public async Task ValidatesNewPayloadsBeforePersistingOrExecutingAnyRepository()
+    {
+        await using var f=new Fixture();await f.Start();var commit=CommitItem();var stash=StashItem();
+        QueueOperationItem[] invalid=[new(),null!,commit with{Stash=stash.Stash},commit with{Execution=Request(1).Items[0].Execution},
+            commit with{Commit=commit.Commit! with{Token="bad"}},commit with{Commit=commit.Commit! with{Request=commit.Commit.Request with{Amend=true}}},
+            commit with{Commit=commit.Commit! with{Request=commit.Commit.Request with{Push=true}}},commit with{Commit=commit.Commit! with{Request=commit.Commit.Request with{Operation="stage"}}},
+            commit with{Commit=commit.Commit! with{Request=null!}},stash with{Stash=stash.Stash! with{Action="discard"}},stash with{Stash=stash.Stash! with{Token=""}},stash with{Stash=stash.Stash! with{Paths=[]}}];
+        foreach(var item in invalid)await Assert.ThrowsAsync<ValidationAppException>(()=>f.Queue.EnqueueAsync(new(Guid.NewGuid(),[item]),default));
+        await Assert.ThrowsAsync<ValidationAppException>(()=>f.Queue.EnqueueAsync(new(Guid.NewGuid(),[commit,StashItem(1)]),default));
+        Assert.Empty(f.History.Rows);f.Edit.Verify(x=>x.ExecuteAsync(It.IsAny<ExecuteRepositoryEditRequest>(),It.IsAny<CancellationToken>()),Times.Never);
+    }
 
     [Fact]
     public async Task ExecutesReviewedRequestsInOrderWithScopedProfilesAndIdempotentSubmission()

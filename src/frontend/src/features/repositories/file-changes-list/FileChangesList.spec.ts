@@ -3,11 +3,15 @@ import { mount, type VueWrapper } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import FileChangesList from './FileChangesList.vue';
 import type { GitFileChange } from '../../../core/repositories/models/repository-changes.model';
+import {useWorkspaceLayout} from '../../../core/preferences/workspace-layout.store';
 
 let wrapper: VueWrapper | undefined;
 beforeEach(() => { localStorage.clear(); setActivePinia(createPinia()); });
 afterEach(() => wrapper?.unmount());
 const file: GitFileChange = { path: 'folder/file.txt', originalPath: null, indexStatus: 'M', workTreeStatus: 'M', isUntracked: false, isConflicted: false, isSubmodule: false };
+it('keeps Staged/Unstaged resizing scoped to the workspace repository panel',async()=>{
+  wrapper=mount(FileChangesList,{props:{files:[file],selected:null,layoutKey:'workspace:5:repository:1'}});await wrapper.get('[role=separator]').trigger('keydown',{key:'Home'});expect(wrapper.attributes('style')).toContain('15%');expect(useWorkspaceLayout().get('workspace:5:repository:2:unstaged',50,15,85)).toBe(50);await wrapper.get('[role=separator]').trigger('keydown',{key:'End'});expect(wrapper.attributes('style')).toContain('85%');
+});
 
 it('separates both sides of a changed file, renames, untracked files and conflicts', async () => {
   wrapper = mount(FileChangesList, { props: { selected: null, files: [file,

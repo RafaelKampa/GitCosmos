@@ -3,6 +3,7 @@ import { computed, ref } from 'vue';
 import Dialog from '../../../shared/components/cosmic-dialog/CosmicDialog.vue';
 import helpIcon from '../../../shared/assets/icons/actions/git-help-cosmic-violet.svg';
 import ProfileScopePanel from '../profile-scope-panel/ProfileScopePanel.vue';
+import ContextRenameCard from './ContextRenameCard.vue';
 import RepositoryRemoveDialog from '../../repositories/repository-remove-dialog/RepositoryRemoveDialog.vue';
 import CosmicButton from '../../../shared/components/cosmic-loading/CosmicButton.vue';
 import { useLanguageStore } from '../../../core/i18n/language.store';
@@ -27,6 +28,7 @@ const title = computed(() => i18n.t(props.kind === 'workspace' ? 'workspaceSetti
       </header>
       <ProfileScopePanel :repository-id="repositoryId" :workspace-id="workspaceId" @changed="emit('changed')" />
     </section>
+    <ContextRenameCard :kind="kind" :repository-id="repositoryId" :workspace-id="workspaceId" :context-name="contextName" @changed="emit('changed')" />
     <section v-if="kind === 'repository' && repositoryId" class="settings-section-card repository-registration-card" :aria-label="i18n.t('repositoryRegistration')">
       <header class="settings-section-heading"><h2>{{ i18n.t('repositoryRegistration') }}</h2></header>
       <p>{{ i18n.t('repositoryRemoveSystemConfirm') }}</p>

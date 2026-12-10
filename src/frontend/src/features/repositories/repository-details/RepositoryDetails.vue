@@ -21,6 +21,7 @@ import { useExplorerStore } from '../../../core/catalog/explorer.store';
 import { useExplorerPreferences } from '../../../core/preferences/explorer-preferences.store';
 import RepositoryCommitForm from '../repository-commit-form/RepositoryCommitForm.vue';
 import ResizeHandle from '../../../shared/components/resize-handle/ResizeHandle.vue';
+import { useWorkspaceLayout } from '../../../core/preferences/workspace-layout.store';
 import { usePanelLayout } from '../../../core/preferences/panel-layout.store';
 import type { MoveFilesRequest, RepositoryEditResult } from '../../../core/repositories/models/repository-edit.model';
 import { useExplorerAppearance } from '../../../core/preferences/explorer-appearance.store';
@@ -28,7 +29,8 @@ import { sameSnapshot } from '../../../shared/utils/same-snapshot';
 import GitContextSettingsDialog from '../../profiles/profile-context-settings/GitContextSettingsDialog.vue';
 import settingsIcon from '../../../shared/assets/icons/actions/git-settings-cosmic-violet.svg';
 
-const props = defineProps<{ workspaceId: number; repositoryId: number }>();
+const props = defineProps<{ workspaceId: number; repositoryId: number; embedded?: boolean; selectedFile?: DiffSelection }>();
+const emit = defineEmits<{ busy: [value: boolean]; filesChanged: [value: RepositoryChanges] }>();
 const appearance = useExplorerAppearance();
 const i18n = useLanguageStore();
 const api = new RepositoryChangesApiService(() => i18n.language, i18n.t);
@@ -37,12 +39,15 @@ const selection = ref<DiffSelection | null>(null);
 const diff = ref<FileDiff | null>(null);
 const preferences = useExplorerPreferences();
 const layout = usePanelLayout();
+const workspaceLayout=useWorkspaceLayout();
+const changesHeight=computed({get:()=>props.embedded?workspaceLayout.get(`workspace:${props.workspaceId}:repository:${props.repositoryId}:diff`,60,20,85):layout.sizes.changesHeight,set:value=>{if(props.embedded)workspaceLayout.set(`workspace:${props.workspaceId}:repository:${props.repositoryId}:diff`,value,20,85);else layout.sizes.changesHeight=value;}});
 const explorer = useExplorerStore();
 const conflictedSelection = computed(() => repository.value?.files.some(file => file.path === selection.value?.path && file.isConflicted) || false);
-const tab = computed({ get: () => preferences.repositoryTabs[props.repositoryId] === 'changes' ? 'changes' : 'history', set: (value: string) => { preferences.repositoryTabs[props.repositoryId] = value; } });
+const tab = computed({ get: () => props.embedded || preferences.repositoryTabs[props.repositoryId] === 'changes' ? 'changes' : 'history', set: (value: string) => { preferences.repositoryTabs[props.repositoryId] = value; } });
 const tabs = { history: 'repositoryHistoryTab', changes: 'repositoryChangesTab' } as const;
 const loading = ref(true); const diffLoading = ref(false);
 const toolbarBusy = ref(false); const operationBusy = ref(false); const lineBusy = ref(false); const menuBusy = ref(false); const fileContext = ref<LocalFileContext | null>(null); const menuRevision = ref(0); const refreshingEdit = ref(false); const editing = computed(() => toolbarBusy.value || operationBusy.value || lineBusy.value || menuBusy.value || refreshingEdit.value);
+watch([editing,fileContext], ([busy,menu]) => emit('busy',busy||!!menu));
 function openFileMenu(value: LocalFileContext) { fileContext.value = value; menuRevision.value++; }
 const editMessage = ref(''); const editWarning = ref('');
 const commitForm = ref<InstanceType<typeof RepositoryCommitForm>>();
@@ -52,7 +57,10 @@ let listRequest: AbortController | undefined;
 let diffRequest: AbortController | undefined;
 let loadedContext = '';
 function message(cause: unknown) { return cause instanceof ApiError ? cause.message : i18n.t('changesError'); }
-function move(value: MoveFilesRequest) { void commitForm.value?.move(value); }
+const pendingMove = ref<MoveFilesRequest>();
+function move(value: MoveFilesRequest) { if(commitForm.value)void commitForm.value.move(value);else pendingMove.value=value; }
+watch(commitForm,form=>{if(form&&pendingMove.value){const value=pendingMove.value;pendingMove.value=undefined;void form.move(value);}});
+defineExpose({move,openFileMenu});
 async function resolvedConflict() {
   await edited({ operation: 'stage', head: '', committed: false, pushAttempted: false, pushSucceeded: false, warning: null }, i18n.t('conflictResolved'));
   void explorer.refreshStatus();
@@ -70,6 +78,7 @@ async function edited(result: RepositoryEditResult, text: string) {
     if (!current.signal.aborted) {
       if (!response.result) throw new ApiError(i18n.t('changesError'));
       repository.value = response.result;
+      emit('filesChanged',response.result);
     }
   } catch (cause: unknown) { if (!current.signal.aborted) editWarning.value = message(cause); }
   finally { if (listRequest === current) refreshingEdit.value = false; }
@@ -90,6 +99,7 @@ async function load() {
       if (!response.result) throw new ApiError(i18n.t('changesError'));
       repository.value = response.result;
     }
+    if (!current.signal.aborted && props.embedded && props.selectedFile) void select(props.selectedFile);
   } catch (cause: unknown) { if (!current.signal.aborted) error.value = message(cause); }
   finally { if (!current.signal.aborted) loading.value = false; }
 }
@@ -108,6 +118,7 @@ async function select(value: DiffSelection) {
   finally { if (!current.signal.aborted) diffLoading.value = false; }
 }
 onMounted(load);
+watch(() => props.selectedFile, value => { if (value && repository.value) void select(value); });
 let pendingLocalRefresh = false;
 async function refreshLocalView() {
   if (editing.value || loading.value || fileContext.value || !repository.value) { pendingLocalRefresh = true; return; }
@@ -136,13 +147,13 @@ watch([editing, loading, fileContext], ([busy, fetching, menu]) => { if (!busy &
 watch([() => props.workspaceId, () => props.repositoryId, () => i18n.language], load);
 watch(() => preferences.repositoryVersions[props.repositoryId], load);
 watch(() => preferences.resourceVersions[props.repositoryId], () => { if (loading.value || !repository.value) void load(); else void edited({ operation: 'stage', head: '', committed: false, pushAttempted: false, pushSucceeded: false, warning: null }, ''); });
-onUnmounted(() => { listRequest?.abort(); diffRequest?.abort(); });
+onUnmounted(() => { listRequest?.abort(); diffRequest?.abort(); emit('busy',false); });
 useLoadingScope(() => loading.value, { blocking: true, label: 'changesLoading' });
 useLoadingScope(() => diffLoading.value || refreshingEdit.value, { label: 'loadingOperation', repositoryId: () => props.repositoryId });
 </script>
 
 <template>
-  <section class="repository-details" :aria-busy="loading">
+  <section class="repository-details" :class="{ 'repository-details--embedded': embedded }" :aria-busy="loading">
 <CosmicLoadingStatus :active="refreshingEdit" compact />
     <div class="repository-page-top"><RouterLink :to="workspaceId ? '/workspaces/' + workspaceId : '/repositories'">{{ i18n.t('changesBack') }}</RouterLink><button type="button" class="context-settings-trigger" :title="i18n.t('repositorySettings')" :aria-label="i18n.t('repositorySettings')" :disabled="loading || !repository" @click="settingsOpen = true"><img :src="settingsIcon" alt="" aria-hidden="true" /></button></div>
     <div class="repository-heading">
@@ -154,7 +165,7 @@ useLoadingScope(() => diffLoading.value || refreshingEdit.value, { label: 'loadi
             <span v-if="!repository.status.hasCommits"> · {{ i18n.t('gitNoCommits') }}</span></p>
         </template>
       </div>
-<RepositoryToolbar :repository-id="repositoryId" :workspace-id="workspaceId" :disabled="loading || !repository || editing" @busy="toolbarBusy = $event" />
+<RepositoryToolbar v-if="!embedded" :repository-id="repositoryId" :workspace-id="workspaceId" :disabled="loading || !repository || editing" @busy="toolbarBusy = $event" />
     </div>
     <p v-if="editWarning" class="edit-warning" role="alert">{{ editWarning }}</p><p v-else-if="editMessage" role="status">{{ editMessage }}</p>
     <p v-if="loading && !repository" role="status" class="cosmic-loading-section"><CosmicProgressSpinner variant="planet" size="md" /> {{ i18n.t('changesLoading') }}</p>
@@ -165,7 +176,7 @@ useLoadingScope(() => diffLoading.value || refreshingEdit.value, { label: 'loadi
       <RepositoryHistory v-if="tab === 'history'" :workspace-id="workspaceId" :repository-id="repositoryId" />
       <template v-else>
       <RepositoryRecovery :repository-id="repositoryId" :workspace-id="workspaceId" :conflict-count="repository.status.conflicted" :disabled="editing" @busy="operationBusy = $event" @changed="load" />
-      <div class="repository-workbench" :style="{ '--changes-width': layout.sizes.changesWidth + '%', '--changes-height': layout.sizes.changesHeight ? layout.sizes.changesHeight + 'px' : '100dvh' }">
+      <div class="repository-workbench" :style="{ '--changes-width': layout.sizes.changesWidth + '%', '--changes-height': layout.sizes.changesHeight ? layout.sizes.changesHeight + 'px' : '100dvh', '--embedded-diff-height': changesHeight+'%' }">
         <FileChangesList :files="repository.files" :selected="selection" :disabled="editing" @select="select" @move="move" @context="openFileMenu" />
         <ResizeHandle v-model="layout.sizes.changesWidth" class="changes-width-resize" axis="x" percent :min="20" :max="70" :label="i18n.t('resizeChangesWidth')" />
         <section class="file-diff-panel" :aria-busy="diffLoading" :aria-label="i18n.t('changesDiff')">
@@ -183,7 +194,7 @@ useLoadingScope(() => diffLoading.value || refreshingEdit.value, { label: 'loadi
           <p v-else-if="repository.files.length === 0" class="repository-clean" role="status">{{ i18n.t('changesClean') }}</p>
           <p v-else class="diff-feedback">{{ i18n.t('diffSelectFile') }}</p>
         </section>
-        <ResizeHandle v-model="layout.sizes.changesHeight" class="changes-height-resize" axis="y" :min="200" :max="2400" :label="i18n.t('resizeChangesHeight')" />
+        <ResizeHandle v-model="changesHeight" class="changes-height-resize" axis="y" :percent="embedded" :min="embedded?20:200" :max="embedded?85:2400" :label="i18n.t('resizeChangesHeight')" />
         <div class="repository-commit-panel">
           <RepositoryCommitForm ref="commitForm" :disabled="editing" :repository-id="repositoryId" :workspace-id="workspaceId" :files="repository.files" :has-commits="repository.status.hasCommits" @busy="operationBusy = $event" @changed="edited" />
         </div>
@@ -191,11 +202,17 @@ useLoadingScope(() => diffLoading.value || refreshingEdit.value, { label: 'loadi
       </template>
     </template>
     <LocalFileMenu v-if="fileContext" :key="menuRevision" :repository-id="repositoryId" :workspace-id="workspaceId" :context="fileContext" :untracked="fileContext.paths.every(path => repository?.files.some(file => file.path === path && file.isUntracked))" @close="fileContext = null" @busy="menuBusy = $event" @move="move" @changed="stagedLines" />
-    <GitContextSettingsDialog v-if="settingsOpen && repository" :visible="settingsOpen" kind="repository" :repository-id="repositoryId" :workspace-id="workspaceId" :context-name="repository.name" @close="settingsOpen = false" />
+    <GitContextSettingsDialog v-if="settingsOpen && repository" :visible="settingsOpen" kind="repository" :repository-id="repositoryId" :workspace-id="workspaceId" :context-name="appearance.name(repositoryId,repository.name)" @close="settingsOpen = false" />
   </section>
 </template>
 
 <style scoped>
+.repository-details--embedded > .repository-page-top, .repository-details--embedded > .repository-heading, .repository-details--embedded > .repository-metrics, .repository-details--embedded > .repository-tabs { display:none; }
+.repository-details--embedded { display:flex; flex-direction:column; height:100%; min-height:0; overflow:hidden; }
+.repository-details--embedded .repository-workbench { display:flex; flex-direction:column; flex:1; min-height:0; gap:.5rem; }
+.repository-details--embedded .repository-workbench > .file-changes-list, .repository-details--embedded .repository-workbench > .changes-width-resize { display:none; }
+.repository-details--embedded .file-diff-panel { flex:0 0 var(--embedded-diff-height); min-height:0; max-height:none; }
+.repository-details--embedded .repository-commit-panel { flex:1; min-height:0; overflow:auto; }
 .repository-heading { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; margin-block: 1rem; }
 .repository-page-top { display:flex; justify-content:space-between; align-items:center; }
 .context-settings-trigger { display:inline-flex; align-items:center; justify-content:center; width:2.5rem; height:2.5rem; border:1px solid var(--gc-border); border-radius:.45rem; background:var(--gc-surface); cursor:pointer; }

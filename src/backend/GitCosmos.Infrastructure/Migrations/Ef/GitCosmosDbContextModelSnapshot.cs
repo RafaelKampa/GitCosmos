@@ -17,6 +17,24 @@ namespace GitCosmos.Infrastructure.Migrations.Ef
 #pragma warning disable 612, 618
             modelBuilder.HasAnnotation("ProductVersion", "10.0.8");
 
+            modelBuilder.Entity("GitCosmos.Domain.Entities.BatchCommitMember", b =>
+                {
+                    b.Property<int>("RepositoryId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Sha")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("BatchCommitId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("RepositoryId", "Sha");
+
+                    b.HasIndex("BatchCommitId");
+
+                    b.ToTable("batch_commit_members", (string)null);
+                });
+
             modelBuilder.Entity("GitCosmos.Domain.Entities.GitAccount", b =>
                 {
                     b.Property<int>("Id")
@@ -351,6 +369,83 @@ namespace GitCosmos.Infrastructure.Migrations.Ef
                     b.ToTable("workspaces", (string)null);
                 });
 
+            modelBuilder.Entity("GitCosmos.Domain.Entities.WorkspaceHistoryCheckpoint", b =>
+                {
+                    b.Property<int>("WorkspaceId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("RepositoryId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("LastCommitSha")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Membership")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Tips")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("WorkspaceId", "RepositoryId");
+
+                    b.ToTable("workspace_history_checkpoints", (string)null);
+                });
+
+            modelBuilder.Entity("GitCosmos.Domain.Entities.WorkspaceHistoryCommit", b =>
+                {
+                    b.Property<int>("WorkspaceId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("RepositoryId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Sha")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("BatchCommitId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("Inferred")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Metadata")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("Timestamp")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("WorkspaceId", "RepositoryId", "Sha");
+
+                    b.HasIndex("WorkspaceId", "BatchCommitId");
+
+                    b.HasIndex("WorkspaceId", "Timestamp");
+
+                    b.HasIndex("WorkspaceId", "Sha");
+
+                    b.ToTable("workspace_history_commits", (string)null);
+                });
+
+            modelBuilder.Entity("GitCosmos.Domain.Entities.WorkspaceHistoryPreferences", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Minutes")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("SimilarityPercent")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("workspace_history_preferences", (string)null);
+                });
+
             modelBuilder.Entity("GitCosmos.Domain.Entities.WorkspaceRepository", b =>
                 {
                     b.Property<int>("WorkspaceId")
@@ -396,6 +491,24 @@ namespace GitCosmos.Infrastructure.Migrations.Ef
                         .WithMany()
                         .HasForeignKey("WorkspaceId")
                         .OnDelete(DeleteBehavior.Cascade);
+                });
+
+            modelBuilder.Entity("GitCosmos.Domain.Entities.WorkspaceHistoryCheckpoint", b =>
+                {
+                    b.HasOne("GitCosmos.Domain.Entities.WorkspaceRepository", null)
+                        .WithMany()
+                        .HasForeignKey("WorkspaceId", "RepositoryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("GitCosmos.Domain.Entities.WorkspaceHistoryCommit", b =>
+                {
+                    b.HasOne("GitCosmos.Domain.Entities.WorkspaceRepository", null)
+                        .WithMany()
+                        .HasForeignKey("WorkspaceId", "RepositoryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("GitCosmos.Domain.Entities.WorkspaceRepository", b =>

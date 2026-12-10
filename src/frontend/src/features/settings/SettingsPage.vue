@@ -2,6 +2,7 @@
 import ProfileSettings from '../profiles/profile-settings/ProfileSettings.vue';
 import AccountSettings from '../profiles/account-settings/AccountSettings.vue';
 import SshKeySettings from '../profiles/account-settings/SshKeySettings.vue';
+import WorkspaceHistorySettings from './WorkspaceHistorySettings.vue';
 import { useLanguageStore } from '../../core/i18n/language.store';
 const i18n = useLanguageStore();
 </script>
@@ -12,5 +13,6 @@ const i18n = useLanguageStore();
 <AccountSettings />
 <SshKeySettings />
 <ProfileSettings />
+<WorkspaceHistorySettings />
 </section>
 </template>

@@ -20,15 +20,18 @@ import CommitFileBrowser from '../commit-file-browser/CommitFileBrowser.vue';
 import CommitFileMenu from '../commit-file-menu/CommitFileMenu.vue';
 import ResizeHandle from '../../../shared/components/resize-handle/ResizeHandle.vue';
 import { usePanelLayout } from '../../../core/preferences/panel-layout.store';
+import { useWorkspaceLayout } from '../../../core/preferences/workspace-layout.store';
 import { useExplorerPreferences } from '../../../core/preferences/explorer-preferences.store';
 import { useExplorerStore } from '../../../core/catalog/explorer.store';
 import CommitContextMenu from '../commit-context-menu/CommitContextMenu.vue';
 import { sameSnapshot } from '../../../shared/utils/same-snapshot';
 
-const props = defineProps<{ workspaceId: number; repositoryId: number }>();
+const props = defineProps<{ workspaceId: number; repositoryId: number; inspectSha?: string }>();
 const i18n = useLanguageStore();
 const preferences = useExplorerPreferences();
 const layout = usePanelLayout();
+const workspaceLayout=useWorkspaceLayout();
+const detailsHeight=computed({get:()=>props.inspectSha?workspaceLayout.get(`workspace:${props.workspaceId}:inspector`,480,160,2400):layout.sizes.historyDetails,set:value=>{if(props.inspectSha)workspaceLayout.set(`workspace:${props.workspaceId}:inspector`,value,160,2400);else layout.sizes.historyDetails=value;}});
 const detailTab = ref<'commit' | 'changes' | 'tree'>('commit'); const treeFocus = ref('');
 function showTree(path: string) { treeFocus.value = path; detailTab.value = 'tree'; }
 const filters = ref(preferences.historyFilters[props.repositoryId] || { branch: '', search: '' });
@@ -164,30 +167,32 @@ async function selectFile(path: string) {
   } catch (cause: unknown) { if (!current.signal.aborted) diffError.value = message(cause); }
   finally { if (!current.signal.aborted) diffLoading.value = false; }
 }
-onMounted(load);
+function reload() { if (props.inspectSha) { loading.value = false; void selectCommit(props.inspectSha); } else void load(); }
+onMounted(reload);
+watch(() => props.inspectSha, reload);
 function applyFilters(value: { branch: string; search: string }) { delete preferences.historyNavigation[props.repositoryId]; pendingFocus = ''; filters.value = value; preferences.historyFilters[props.repositoryId] = value; void load(); }
 watch([() => props.workspaceId, () => props.repositoryId, () => i18n.language], (value, old) => {
   if (value[0] !== old[0] || value[1] !== old[1]) filters.value = preferences.historyFilters[props.repositoryId] || { branch: '', search: '' };
-  void load();
+  reload();
 });
-watch(() => preferences.historyNavigation[props.repositoryId], value => { if (value?.sha) { pendingFocus = value.sha; if (value.stash) void load(); else if (!loading.value) { pendingFocus = ''; void focusCommit(value.sha); } } });
-watch(() => preferences.stashVersions[props.repositoryId], () => { void load(); });
-watch(() => preferences.resourceVersions[props.repositoryId], () => { void load(); });
-watch(() => useExplorerStore().localVersions[props.repositoryId], () => { void refreshHistory(); });
+watch(() => preferences.historyNavigation[props.repositoryId], value => { if (!props.inspectSha && value?.sha) { pendingFocus = value.sha; if (value.stash) void load(); else if (!loading.value) { pendingFocus = ''; void focusCommit(value.sha); } } });
+watch(() => preferences.stashVersions[props.repositoryId], reload);
+watch(() => preferences.resourceVersions[props.repositoryId], reload);
+watch(() => useExplorerStore().localVersions[props.repositoryId], () => { if (!props.inspectSha) void refreshHistory(); });
 watch([loading, commitMenu], ([busy, menu]) => { if (!busy && !menu && pendingBackground) void refreshHistory(); });
 onUnmounted(() => { focusVersion++; listRequest?.abort(); backgroundRequest?.abort(); clearSelection(); });
 useLoadingScope(() => loading.value || detailsLoading.value || diffLoading.value, { label: 'loadingOperation', repositoryId: () => props.repositoryId });
 </script>
 
 <template>
-  <section class="repository-history" :aria-label="i18n.t('repositoryHistoryTab')">
-    <HistoryFilters :workspace-id="workspaceId" :repository-id="repositoryId" :branch="filters.branch" :search="filters.search" @apply="applyFilters" />
+  <section class="repository-history" :class="{ 'repository-history--inspection': inspectSha }" :aria-label="i18n.t('repositoryHistoryTab')">
+    <HistoryFilters v-if="!inspectSha" :workspace-id="workspaceId" :repository-id="repositoryId" :branch="filters.branch" :search="filters.search" @apply="applyFilters" />
     <div v-if="error"><p role="alert">{{ error }}</p><button class="history-retry" type="button" @click="load()">{{ i18n.t('diffRetry') }}</button></div>
     <p v-if="focusNotice" role="status">{{ focusNotice }}</p>
     <p v-if="loading" role="status" class="cosmic-loading-section"><CosmicProgressSpinner variant="planet" size="md" /> {{ i18n.t('historyLoading') }}</p>
     <p v-else-if="!error && commits.length === 0" role="status">{{ i18n.t(filters.branch || filters.search ? 'historyNoMatches' : 'historyEmpty') }}</p>
     <div class="history-workbench">
-      <section ref="historyList" class="history-list" :aria-label="i18n.t('historyCommits')" :style="{ '--history-graph-width': graphWidth + 'px', height: layout.sizes.historyGraph ? layout.sizes.historyGraph + 'px' : undefined, maxHeight: layout.sizes.historyGraph ? 'none' : undefined }">
+      <section v-if="!inspectSha" ref="historyList" class="history-list" :aria-label="i18n.t('historyCommits')" :style="{ '--history-graph-width': graphWidth + 'px', height: layout.sizes.historyGraph ? layout.sizes.historyGraph + 'px' : undefined, maxHeight: layout.sizes.historyGraph ? 'none' : undefined }">
         <div class="history-columns" aria-hidden="true"><span /><span>{{ i18n.t('historySubject') }}</span><span>{{ i18n.t('historyAuthor') }}</span><span>{{ i18n.t('historyCommit') }}</span><span>{{ i18n.t('historyDate') }}</span></div>
         <div v-for="(commit, index) in folded.commits" :key="commit.sha" class="history-row" :data-sha="commit.sha" :class="{ selected: selected === commit.sha }" :style="{ height: graph[index]!.height + 'px' }" @contextmenu="openCommitMenu(commit, $event)" @keydown="openCommitMenu(commit, $event)" @dblclick="commit.stashReference && openCommitMenu(commit, $event, true)">
           <span class="graph-cell">
@@ -209,14 +214,14 @@ useLoadingScope(() => loading.value || detailsLoading.value || diffLoading.value
         <button v-if="hasMore" class="history-more" type="button" :disabled="loading" @click="load(false)">{{ i18n.t('historyMore') }}</button>
         <button v-else-if="error" class="history-retry" type="button" :disabled="loading" @click="load(false)">{{ i18n.t('diffRetry') }}</button>
       </section>
-      <ResizeHandle v-model="layout.sizes.historyGraph" axis="y" :min="120" :max="2000" :label="i18n.t('resizeHistoryGraph')" />
-      <section class="commit-details" :class="{ 'commit-details--browser': detailTab !== 'commit' }" :aria-label="i18n.t('historyDetails')" :aria-busy="detailsLoading || diffLoading" :style="{ height: layout.sizes.historyDetails ? layout.sizes.historyDetails + 'px' : undefined }">
+      <ResizeHandle v-if="!inspectSha" v-model="layout.sizes.historyGraph" axis="y" :min="120" :max="2000" :label="i18n.t('resizeHistoryGraph')" />
+      <section class="commit-details" :class="{ 'commit-details--browser': detailTab !== 'commit' }" :aria-label="i18n.t('historyDetails')" :aria-busy="detailsLoading || diffLoading" :style="{ height: detailsHeight ? detailsHeight + 'px' : undefined }">
         <p v-if="detailsLoading" role="status" class="cosmic-loading-section"><CosmicProgressSpinner variant="planet" size="md" /> {{ i18n.t('historyLoading') }}</p>
         <div v-else-if="detailsError"><p role="alert">{{ detailsError }}</p><button class="commit-retry" type="button" @click="selectCommit(selected)">{{ i18n.t('diffRetry') }}</button></div>
         <template v-else-if="details">
           <nav class="commit-detail-tabs" :aria-label="i18n.t('commitDetailTabs')"><button v-for="item in (['commit', 'changes', 'tree'] as const)" :key="item" :aria-pressed="detailTab === item" @click="detailTab = item">{{ i18n.t(item === 'commit' ? 'commitTab' : item === 'changes' ? 'commitChangesTab' : 'commitTreeTab') }}</button></nav>
           <div v-if="detailTab !== 'commit'" class="commit-compact-summary"><AuthorAvatar :name="details.commit.author" :email="details.commit.email" /><strong>{{ details.commit.author }}</strong><code>{{ details.commit.sha.slice(0, 8) }}</code><time>{{ formatCommitDate(details.commit.authoredAt, i18n.language) }}</time><span>{{ details.commit.subject }}</span></div>
-          <CommitFileBrowser v-if="detailTab !== 'commit'" :repository-id="repositoryId" :workspace-id="workspaceId" :details="details" :mode="detailTab === 'changes' ? 'changes' : 'tree'" :focus-path="treeFocus" @show-tree="showTree" />
+          <CommitFileBrowser :layout-key="inspectSha?'workspace:'+workspaceId+':history':undefined" v-if="detailTab !== 'commit'" :repository-id="repositoryId" :workspace-id="workspaceId" :details="details" :mode="detailTab === 'changes' ? 'changes' : 'tree'" :focus-path="treeFocus" @show-tree="showTree" />
           <template v-else>
           <div class="commit-author-details"><AuthorAvatar class="commit-large-avatar" :name="details.commit.author" :email="details.commit.email" /><div><small>{{ i18n.t('historyAuthor') }}</small><p><strong>{{ details.commit.author }}</strong> &lt;{{ details.commit.email }}&gt;</p><time>{{ formatCommitDate(details.commit.authoredAt, i18n.language) }}</time></div></div>
           <dl class="commit-metadata"><dt>SHA</dt><dd><code class="commit-sha">{{ details.commit.sha }}</code></dd><dt>{{ i18n.t('commitReferences') }}</dt><dd class="commit-detail-refs"><CommitReferences :value="details.commit.refs" /></dd><dt>{{ i18n.t('commitParents') }}</dt><dd class="commit-comparison"><span>{{ i18n.t(details.commit.parents.length ? 'historyFirstParent' : 'historyRoot') }}</span> <code v-for="parent in details.commit.parents" :key="parent">{{ parent }} </code></dd></dl>
@@ -238,13 +243,14 @@ useLoadingScope(() => loading.value || detailsLoading.value || diffLoading.value
         </template>
         <p v-else>{{ i18n.t('historySelect') }}</p>
       </section>
-      <ResizeHandle v-model="layout.sizes.historyDetails" axis="y" :min="160" :max="2400" :label="i18n.t('resizeHistoryDetails')" />
+      <ResizeHandle v-model="detailsHeight" axis="y" :min="160" :max="2400" :label="i18n.t('resizeHistoryDetails')" />
     </div>
     <CommitContextMenu v-if="commitMenu" v-bind="commitMenu" :repository-id="repositoryId" :workspace-id="workspaceId" @close="commitMenu = null" />
   </section>
 </template>
 
 <style scoped>
+.repository-history--inspection > :not(.history-workbench) { display:none; }
 button { color: var(--gc-text); background: var(--gc-surface); border: 1px solid var(--gc-border); border-radius: .4rem; padding: .5rem .75rem; }
 .commit-comparison { color: var(--gc-text-muted); }
 .history-workbench { display: grid; grid-template-columns: minmax(0, 1fr); }

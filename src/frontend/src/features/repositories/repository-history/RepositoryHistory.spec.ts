@@ -37,6 +37,13 @@ function mock() {
   const diff = vi.spyOn(RepositoryHistoryApiService.prototype, 'getDiff').mockResolvedValue(ok(patch));
   return { list, detail, diff };
 }
+it('inspects a workspace commit directly without requesting or drawing another history graph',async()=>{
+  const api=mock();wrapper=mount(RepositoryHistory,{props:{workspaceId:5,repositoryId:2,inspectSha:commit.sha},global:{stubs:{CommitContextMenu:true}}});const view=wrapper;await flushPromises();
+  expect(api.detail).toHaveBeenCalledWith(5,2,commit.sha,expect.any(AbortSignal));expect(api.list).not.toHaveBeenCalled();expect(view.findComponent(HistoryFilters).exists()).toBe(false);expect(view.find('.history-list').exists()).toBe(false);expect(view.findAll('.commit-detail-tabs button')).toHaveLength(3);
+  await view.setProps({inspectSha:'c'.repeat(40)});await flushPromises();expect(api.detail).toHaveBeenLastCalledWith(5,2,'c'.repeat(40),expect.any(AbortSignal));
+  useExplorerPreferences().resourceVersions[2]=1;await flushPromises();expect(api.list).not.toHaveBeenCalled();
+  useExplorerStore().localVersions[2]=1;useExplorerPreferences().historyNavigation[2]={branch:'main',sha:commit.sha,revision:1};useExplorerPreferences().stashVersions[2]=1;await flushPromises();expect(api.list).not.toHaveBeenCalled();expect(view.find('.commit-details').exists()).toBe(true);
+});
 it('selects the target commit before opening its menu by mouse or keyboard and starts stash apply on double-click', async () => { mock(); const view = render(); await flushPromises(); const row = view.get('.history-row'); await row.trigger('keydown', { key: 'Enter' }); expect(view.findComponent(CommitContextMenu).exists()).toBe(false); await row.trigger('contextmenu', { clientX: 10, clientY: 20 }); await flushPromises(); expect(view.getComponent(CommitContextMenu).props()).toMatchObject({ commit, repositoryId: 2, workspaceId: 1, apply: false, x: 10, y: 20 }); expect(view.get('.history-row').classes()).toContain('selected'); view.getComponent(CommitContextMenu).vm.$emit('close'); await flushPromises(); await row.trigger('keydown', { key: 'ContextMenu' }); expect(view.findComponent(CommitContextMenu).exists()).toBe(true); });
 it('keeps the selected commit and explicit filters after a local filesystem notification', async () => {
   const api = mock(); const view = render(); await flushPromises(); useExplorerStore().localVersions[2] = 1; await flushPromises(); await view.get('.commit-choice').trigger('click'); await flushPromises(); useExplorerStore().localVersions[2] = 2; await flushPromises(); expect(api.list).toHaveBeenCalledTimes(3); expect(view.get('.history-row.selected').attributes('data-sha')).toBe(commit.sha); expect(useExplorerPreferences().historyFilters[2]).toBeUndefined(); expect(view.find('.history-toolbar').exists()).toBe(false);
@@ -53,6 +60,32 @@ it('focuses a stash in the graph and reuses commit details and file accordions w
   expect(api.detail).toHaveBeenLastCalledWith(1, 2, stash.sha, expect.any(AbortSignal)); expect(view.get('.commit-subject').text()).toBe('Saved changes'); expect(view.find('[role=dialog]').exists()).toBe(false);
   await view.get('.commit-file-toggle').trigger('click'); await flushPromises(); expect(api.diff).toHaveBeenLastCalledWith(1, 2, stash.sha, 'new.vue', expect.any(AbortSignal));
   const calls = api.list.mock.calls.length; prefs.stashVersions[2] = 1; await flushPromises(); expect(api.list).toHaveBeenCalledTimes(calls + 1); expect(prefs.historyFilters[2]).toBeUndefined();
+});
+
+it('keeps the workspace file separator usable in Changes and File Tree with an independent workspace details height', async () => {
+  const api = mock();
+  vi.spyOn(CommitExplorerApiService.prototype, 'tree').mockResolvedValue(ok([{ path: 'new.txt', mode: '100644', sha: commit.sha }]));
+  vi.spyOn(CommitExplorerApiService.prototype, 'file').mockResolvedValue(ok({ path: 'new.txt', kind: 'text', text: 'snapshot code', base64: '', fullPath: 'C:/repo/new.txt' }));
+  wrapper = mount(RepositoryHistory, { props: { workspaceId: 5, repositoryId: 2, inspectSha: commit.sha }, global: { stubs: { CommitContextMenu: true } } });
+  const view = wrapper; await flushPromises();
+  expect(view.findAll('.history-workbench > .resize-handle')).toHaveLength(1);
+  await view.get('.history-workbench > .resize-handle').trigger('keydown',{key:'End'});
+  expect(view.get('.commit-details').attributes('style')).toContain('height: 2400px');
+  await view.findAll('.commit-detail-tabs button')[1]!.trigger('click'); await flushPromises();
+  expect(api.diff).toHaveBeenLastCalledWith(5, 2, commit.sha, 'new.txt', expect.any(AbortSignal));
+  expect(view.getComponent(DiffViewer).props('diff')).toEqual(patch);
+  const browser = view.get('.commit-file-browser');
+  expect([...browser.element.children].map(child => child.className)).toEqual([
+    'commit-snapshot-tree', expect.stringContaining('commit-tree-resize'), 'commit-snapshot-content'
+  ]);
+  await view.get('.commit-tree-resize').trigger('keydown', { key: 'End' });
+  expect(browser.attributes('style')).toContain('--commit-tree-width: 70%');
+  await view.findAll('.commit-detail-tabs button')[2]!.trigger('click'); await flushPromises();
+  expect(view.get('.snapshot-code').text()).toBe('snapshot code');
+  await view.get('.commit-tree-resize').trigger('keydown', { key: 'Home' });
+  expect(view.get('.commit-file-browser').attributes('style')).toContain('--commit-tree-width: 15%');
+  expect(view.findAll('.history-workbench > .resize-handle')).toHaveLength(1);
+  expect(api.list).not.toHaveBeenCalled();
 });
 
 it('offers Commit, Changes and File Tree for the selected commit and can reveal a changed file in its complete tree', async () => {

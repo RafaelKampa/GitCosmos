@@ -23,6 +23,7 @@ public class RepositoryCatalogRepository(GitCosmosDbContext context) : IReposito
         // Registration and workspace links only. Never touch the working tree or .git.
         await using var transaction = await context.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
         await context.WorkspaceRepositories.Where(x => x.GitRepositoryId == repositoryId).ExecuteDeleteAsync(cancellationToken);
+        await context.BatchCommitMembers.Where(x => x.RepositoryId == repositoryId).ExecuteDeleteAsync(cancellationToken);
         var removed = await context.GitRepositories.Where(x => x.Id == repositoryId).ExecuteDeleteAsync(cancellationToken) == 1;
         await transaction.CommitAsync(cancellationToken);
         return removed;

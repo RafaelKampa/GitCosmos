@@ -39,6 +39,34 @@ public sealed class OperationQueue(IServiceScopeFactory scopes, IHubContext<Oper
     }
     private static Exception Invalid() => new ValidationAppException(LocalizedText.Get("operation.invalid"));
     private static Exception Missing() => new NotFoundAppException(LocalizedText.Get("operation.missing"));
+    private static (int RepositoryId, int WorkspaceId, string Operation) Scope(QueueOperationItem item) =>
+        item.Execution is { } branch ? (branch.Request.RepositoryId, branch.Request.WorkspaceId, branch.Request.Operation) :
+        item.Commit is { } commit ? (commit.Request.RepositoryId, commit.Request.WorkspaceId, "commit") :
+        (item.Stash!.RepositoryId, item.Stash.WorkspaceId, "stash");
+    private static void ValidateItem(QueueOperationItem? item)
+    {
+        if (item is null || item.ProfileId < 0 ||
+            (item.Execution is null ? 0 : 1) + (item.Commit is null ? 0 : 1) + (item.Stash is null ? 0 : 1) != 1) throw Invalid();
+        string? token;
+        if (item.Execution is { } branch)
+        {
+            if (branch.Request is not { } r || r.Operation is not ("fetch" or "pull" or "push" or "checkout" or "merge" or "rebase" or "tag" or "commitTag" or "stashApply") ||
+                r.ForcePush || r.PushAllTags || r.AccountId != "") throw Invalid();
+            new RepositoryBranchRequestValidator().ValidateAndThrowApp(r); token = branch.Token;
+        }
+        else if (item.Commit is { } commit)
+        {
+            if (commit.Request is not { Operation: "commit", Amend: false, Push: false } r) throw Invalid();
+            new RepositoryEditRequestValidator().ValidateAndThrowApp(r); token = commit.Token;
+        }
+        else
+        {
+            var stash = item.Stash!;
+            if (stash.Action != "stash") throw Invalid();
+            new LocalFilesRequestValidator().ValidateAndThrowApp(stash); token = stash.Token;
+        }
+        if (token is not { Length: 64 } || !token.All(Uri.IsHexDigit)) throw Invalid();
+    }
     private void CaptureDiagnostic(Guid id, int position, AppException error)
     {
         // Only GitFailure's bounded/redacted diagnostic is eligible. Never persist it or arbitrary exceptions.
@@ -63,12 +91,9 @@ public sealed class OperationQueue(IServiceScopeFactory scopes, IHubContext<Oper
     public async Task<OperationSnapshot> EnqueueAsync(QueueOperationRequest request, CancellationToken ct)
     {
         if (request.Id == Guid.Empty || request.Items is not { Length: > 0 and <= 100 } || request.Parallelism is < 1 or > 3) throw Invalid();
-        if (request.Items.Any(item => item?.Execution?.Request is not { } r || r.RepositoryId <= 0 || r.WorkspaceId < 0 ||
-            r.Operation is not ("fetch" or "pull" or "push" or "checkout") || r.ForcePush || r.PushAllTags || r.AccountId != "" ||
-            item.ProfileId < 0 || item.Execution.Token is not { Length: 64 } token || !token.All(Uri.IsHexDigit)) ||
-            request.Items.Select(item => item.Execution.Request.RepositoryId).Distinct().Count() != request.Items.Length) throw Invalid();
+        foreach (var item in request.Items) ValidateItem(item);
+        if (request.Items.Select(item => Scope(item).RepositoryId).Distinct().Count() != request.Items.Length) throw Invalid();
         var frozen = JsonSerializer.Deserialize<QueueOperationRequest>(JsonSerializer.Serialize(request))!;
-        foreach (var item in frozen.Items) new RepositoryBranchRequestValidator().ValidateAndThrowApp(item.Execution.Request);
         var hash = Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(frozen)));
         await gate.WaitAsync(ct);
         try
@@ -83,7 +108,7 @@ public sealed class OperationQueue(IServiceScopeFactory scopes, IHubContext<Oper
             var items = new List<OperationItemSnapshot>();
             foreach (var item in frozen.Items)
             {
-                var r = item.Execution.Request;
+                var r = Scope(item);
                 var profile = await profiles.ResolveAsync(new GitProfileScopeRequest(r.RepositoryId, r.WorkspaceId), item.ProfileId, ct);
                 var repo = await catalog.FindAsync(r.RepositoryId, ct) ?? throw Missing();
                 items.Add(new(items.Count + 1, r.RepositoryId, r.WorkspaceId, repo.Name, r.Operation, "queued", profile.Name, ""));
@@ -167,23 +192,38 @@ public sealed class OperationQueue(IServiceScopeFactory scopes, IHubContext<Oper
                     await Update(job, index, job.Snapshot.Items[index] with { State = "running", StartedAt = DateTimeOffset.UtcNow });
                 }
                 finally { gate.Release(); }
-                var item = job.Request.Items[index]; var state = "success"; var code = "";
+                var item = job.Request.Items[index]; var state = "success"; var code = ""; string? resultSha = null;
                 try
                 {
                     await using var scope = scopes.CreateAsyncScope(); RequestLanguage.Current = job.Language;
                     var profiles = scope.ServiceProvider.GetRequiredService<IGitProfileService>();
-                    var r = item.Execution.Request;
+                    var r = Scope(item);
                     var profile = await profiles.ResolveAsync(new(r.RepositoryId, r.WorkspaceId), item.ProfileId, linked.Token);
                     using var context = GitProfileExecution.Enter(profile);
-                    var result = await scope.ServiceProvider.GetRequiredService<IRepositoryBranchService>().ExecuteAsync(item.Execution, linked.Token);
-                    if (!result.Success || result.Result is null) { state = "failed"; code = "failed"; }
+                    if (item.Commit is { } commit)
+                    {
+                        var result = await scope.ServiceProvider.GetRequiredService<IRepositoryEditService>().ExecuteAsync(commit, linked.Token);
+                        if (!result.Success || result.Result is not { Committed: true }) { state = "failed"; code = "failed"; }
+                        else if (result.Result.Head is { Length: 40 or 64 } head && head.All(Uri.IsHexDigit)) resultSha = head;
+                        else { state = "uncertain"; code = "unknown"; }
+                    }
+                    else if (item.Stash is { } stash)
+                    {
+                        var result = await scope.ServiceProvider.GetRequiredService<ILocalFilesService>().ExecuteAsync(stash, linked.Token);
+                        if (!result.Success || !result.Result) { state = "failed"; code = "failed"; }
+                    }
+                    else
+                    {
+                        var result = await scope.ServiceProvider.GetRequiredService<IRepositoryBranchService>().ExecuteAsync(item.Execution!, linked.Token);
+                        if (!result.Success || result.Result is null) { state = "failed"; code = "failed"; }
+                    }
                 }
                 catch (OperationCanceledException) { state = "uncertain"; code = "cancelled"; }
                 catch (AppException error) { CaptureDiagnostic(job.Snapshot.Id, index + 1, error); state = error.ErrorCode.Contains("partial", StringComparison.Ordinal) ? "uncertain" : "failed"; code = error.ErrorCode.Contains("authentication", StringComparison.Ordinal) ? "authentication" : "review"; }
                 catch (Exception) { state = "uncertain"; code = "unknown"; }
                 await gate.WaitAsync();
                 try { if (state != "success") job.Stop = true;
-                    await Update(job, index, job.Snapshot.Items[index] with { State = state, Code = code, FinishedAt = DateTimeOffset.UtcNow }); }
+                    await Update(job, index, job.Snapshot.Items[index] with { State = state, Code = code, ResultSha = resultSha, FinishedAt = DateTimeOffset.UtcNow }); }
                 finally { gate.Release(); }
             }
             finally { processes.Release(); }

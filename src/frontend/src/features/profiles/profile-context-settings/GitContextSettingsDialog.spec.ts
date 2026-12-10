@@ -6,6 +6,9 @@ import Dialog from 'primevue/dialog';
 import GitContextSettingsDialog from './GitContextSettingsDialog.vue';
 import ProfileScopePanel from '../profile-scope-panel/ProfileScopePanel.vue';
 import RepositoryRemoveDialog from '../../repositories/repository-remove-dialog/RepositoryRemoveDialog.vue';
+import ContextRenameCard from './ContextRenameCard.vue';
+import InputText from 'primevue/inputtext';
+import { useExplorerAppearance } from '../../../core/preferences/explorer-appearance.store';
 
 vi.mock('primevue/dialog', () => ({ default: {
   name: 'Dialog', props: ['visible', 'header', 'closable'], emits: ['update:visible'],
@@ -13,7 +16,7 @@ vi.mock('primevue/dialog', () => ({ default: {
 } }));
 
 describe('Git context settings dialog', () => {
-  beforeEach(() => setActivePinia(createPinia()));
+  beforeEach(() => { localStorage.clear(); setActivePinia(createPinia()); });
   function render(kind: 'repository' | 'workspace', repositoryId = 0, workspaceId = 0, attachTo?: HTMLElement) {
     return mount(GitContextSettingsDialog, { attachTo, props: { visible: true, kind, repositoryId, workspaceId, contextName: 'GitCosmos' }, global: { plugins: [PrimeVue], stubs: { ProfileScopePanel: true, RepositoryRemoveDialog: true } } });
   }
@@ -49,6 +52,21 @@ describe('Git context settings dialog', () => {
     expect(page.emitted('changed')).toHaveLength(1);
     await page.get('.request-close').trigger('click');
     expect(page.emitted('close')).toHaveLength(1);
+  });
+
+  it('forwards a saved repository alias without closing the settings dialog', async () => {
+    const page = render('repository', 8, 3);
+    try {
+      const rename = page.getComponent(ContextRenameCard);
+      expect(rename.props()).toMatchObject({ kind: 'repository', repositoryId: 8, workspaceId: 3, contextName: 'GitCosmos' });
+      rename.getComponent(InputText).vm.$emit('update:modelValue', ' Renamed repository ');
+      await rename.get('form').trigger('submit');
+      expect(useExplorerAppearance().name(8, 'GitCosmos')).toBe('Renamed repository');
+      expect(page.emitted('changed')).toEqual([[]]);
+      expect(page.emitted('close')).toBeUndefined();
+      expect(page.get('[role="dialog"]').attributes('aria-label')).toBe('Configurações do repositório');
+      expect(rename.get('[role="status"]').text()).toContain('Nome atualizado');
+    } finally { page.unmount(); }
   });
 
   it('opens a separate help dialog with the profile explanation and only a close action', async () => {

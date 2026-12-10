@@ -3,14 +3,17 @@ import { computed, ref, watch } from 'vue';
 import type { GitFileChange, DiffSelection, DiffArea } from '../../../core/repositories/models/repository-changes.model';
 import { useLanguageStore } from '../../../core/i18n/language.store';
 import ResizeHandle from '../../../shared/components/resize-handle/ResizeHandle.vue';
+import { useWorkspaceLayout } from '../../../core/preferences/workspace-layout.store';
 import MaterialIcon from '../../../shared/components/material-icon/MaterialIcon.vue';
 import FileStatusBadge from '../../../shared/components/file-status-badge/FileStatusBadge.vue';
 import { usePanelLayout } from '../../../core/preferences/panel-layout.store';
 import { buildFileTree } from './file-tree';
 import { visibleChangeNodes, selectTreeItems, selectedFilePaths, expandSelectedKeys, type VisibleChangeNode } from './tree-selection';
-const props = withDefaults(defineProps<{ files: readonly GitFileChange[]; selected: DiffSelection | null; disabled?: boolean }>(), { disabled: false });
+const props = withDefaults(defineProps<{ files: readonly GitFileChange[]; selected: DiffSelection | null; disabled?: boolean; layoutKey?: string }>(), { disabled: false });
 const emit = defineEmits<{ select: [selection: DiffSelection]; move: [value: { operation: 'stage' | 'unstage'; paths: string[] }]; context: [value: { path: string; area: DiffArea; paths: string[]; all: string[]; x: number; y: number }] }>();
 const i18n = useLanguageStore(); const layout = usePanelLayout();
+const workspaceLayout=useWorkspaceLayout();
+const unstaged=computed({get:()=>props.layoutKey?workspaceLayout.get(props.layoutKey+':unstaged',50,15,85):layout.sizes.unstaged,set:value=>{if(props.layoutKey)workspaceLayout.set(props.layoutKey+':unstaged',value,15,85);else layout.sizes.unstaged=value;}});
 const collapsed = ref<Record<DiffArea, string[]>>({ working: [], staged: [] });
 const active = ref<DiffArea | null>(null); const chosen = ref<string[]>([]); const anchor = ref<string | null>(null);
 let emitted: DiffSelection | undefined;
@@ -55,7 +58,7 @@ watch(() => props.selected, value => {
 watch(() => props.files, () => { active.value = null; chosen.value = []; anchor.value = null; });
 </script>
 <template>
-  <aside class="file-changes-list" :aria-label="i18n.t('changesFiles')" :style="{ gridTemplateRows: 'minmax(0, ' + layout.sizes.unstaged + '%) 8px minmax(0, 1fr)' }">
+  <aside class="file-changes-list" :aria-label="i18n.t('changesFiles')" :style="{ gridTemplateRows: 'minmax(0, ' + unstaged + '%) 8px minmax(0, 1fr)' }">
     <template v-for="group in groups" :key="group.area"><section>
       <header><h2>{{ i18n.t(group.label) }} <span>{{ group.files.length }}</span></h2><button class="move-files" :disabled="disabled || !paths(group.area, group.files).length" @click="emit('move', { operation: group.operation, paths: paths(group.area, group.files) })">{{ i18n.t(group.operation === 'stage' ? 'editStage' : 'editUnstage') }}</button></header>
       <p v-if="!group.files.length" class="empty-files">{{ i18n.t('changesGroupEmpty') }}</p>
@@ -72,7 +75,7 @@ watch(() => props.files, () => { active.value = null; chosen.value = []; anchor.
           </div>
         </li>
       </ul>
-    </section><ResizeHandle v-if="group.area === 'working'" v-model="layout.sizes.unstaged" axis="y" percent :min="15" :max="85" :label="i18n.t('resizeStaged')" /></template>
+    </section><ResizeHandle v-if="group.area === 'working'" v-model="unstaged" axis="y" percent :min="15" :max="85" :label="i18n.t('resizeStaged')" /></template>
   </aside>
 </template>
 <style scoped>

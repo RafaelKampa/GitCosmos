@@ -14,6 +14,7 @@ import { useRepositoryActions } from '../../../core/repositories/repository-acti
 import { BatchOperationService } from '../../../core/repositories/batch-operation.service';
 import { OperationApiService } from '../../../core/operations/operation-api.service';
 import { useRepositoryOrder } from '../../../core/preferences/repository-order.store';
+import { useLanguageStore } from '../../../core/i18n/language.store';
 import chevronDown from '../../../shared/assets/icons/git/git-chevron-down.svg';
 let wrapper: VueWrapper | undefined;
 beforeEach(() => { localStorage.clear(); setActivePinia(createPinia()); }); afterEach(() => { wrapper?.unmount(); vi.restoreAllMocks(); });
@@ -23,17 +24,33 @@ const repositories: CatalogRepository[] = [
   { id: 3, name: 'Gone', localPath: 'C:/Gone', workspaceIds: [], state: 'unavailable', error: 'Pasta movida', status: null },
 ];
 function render() { wrapper = mount(RepositoryOverview, { props: { repositories, scopeKey: 'all', loading: false }, global: { plugins: [PrimeVue], stubs: { teleport: true, RouterLink: { props: ['to'], template: '<a :href="to"><slot /></a>' } } } }); return wrapper; }
+function selectComponent(page: VueWrapper, selector: string) { return page.findAllComponents(Select).find(component => component.element.matches(selector))!; }
+async function chooseFilter(page: VueWrapper, selector: string, value: string) { selectComponent(page, selector).vm.$emit('update:modelValue', value); await page.vm.$nextTick(); }
+it.each([
+  ['pt-BR','Ordenação manual','Todos os estados'],['en','Manual order','All statuses'],['es','Orden manual','Todos los estados'],
+] as const)('uses translated PrimeVue filters and retains the saved manual order in %s',async(language,manualLabel,allLabel)=>{
+  const page=render();await page.setProps({workspaceId:5});const i18n=useLanguageStore();i18n.setLanguage(language);await page.vm.$nextTick();
+  const status=selectComponent(page,'.repository-status-filter'),sort=selectComponent(page,'.repository-sort-filter');
+  expect(page.findAllComponents(Select)).toHaveLength(3);expect(page.find('.repository-filters select').exists()).toBe(false);
+  expect(status.props('ariaLabel')).toBe(i18n.t('filterStatus'));expect(sort.props('ariaLabel')).toBe(i18n.t('sortRepositories'));
+  expect(status.props('options')).toEqual([{value:'all',label:allLabel},...(['clean','modified','conflicted','unavailable','unknown'] as const).map(value=>({value,label:i18n.t(({clean:'gitClean',modified:'gitModified',conflicted:'gitConflicted',unavailable:'gitUnavailable',unknown:'statusUnknown'} as const)[value])}))]);
+  expect(sort.props('options')).toEqual([{value:'manual',label:manualLabel},{value:'name',label:'A → Z'},{value:'descending',label:'Z → A'}]);
+  await page.get('.repository-entry input').setValue(true);useRepositoryOrder().save('all',[3,1,2]);await page.vm.$nextTick();expect(page.findAll('.repository-entry').map(row=>row.attributes('data-repository-id'))).toEqual(['3','1','2']);
+  await chooseFilter(page,'.repository-status-filter','modified');expect(page.findAll('.repository-entry')).toHaveLength(1);expect(page.get('.repository-entry').attributes('data-repository-id')).toBe('2');
+  await chooseFilter(page,'.repository-status-filter','all');await chooseFilter(page,'.repository-sort-filter','name');expect(page.findAll('.repository-entry').map(row=>row.attributes('data-repository-id'))).toEqual(['1','2','3']);
+  await chooseFilter(page,'.repository-sort-filter','manual');expect(page.findAll('.repository-entry').map(row=>row.attributes('data-repository-id'))).toEqual(['3','1','2']);expect(useExplorerPreferences().selected.all).toEqual([1]);
+});
 it('opens all four batch actions with selected or all repositories and keeps the workspace scope', async () => {
   const page = render(); await page.setProps({ workspaceId: 5 });
   expect(page.get('.bulk-toolbar > label').text()).toBe('Selecionar todos os repositórios visíveis');
   expect(page.get('.bulk-actions .batch-selection-card').text()).toContain('0');
-  expect(page.getComponent(Select).props('options')).toEqual([{ value: 'selected', label: 'Selecionados' }, { value: 'all', label: 'Todos' }]);
-  expect(page.getComponent(Select).props('modelValue')).toBe('all');
+  expect(selectComponent(page,'.batch-scope').props('options')).toEqual([{ value: 'selected', label: 'Selecionados' }, { value: 'all', label: 'Todos' }]);
+  expect(selectComponent(page,'.batch-scope').props('modelValue')).toBe('all');
   expect(page.get('.bulk-actions button').attributes('disabled')).toBeUndefined();
   await page.get('.bulk-actions button').trigger('click');
   expect(page.getComponent(BatchOperationDialog).props('initialSelection')).toEqual([1, 2, 3]);
   page.getComponent(BatchOperationDialog).vm.$emit('close'); await page.vm.$nextTick();
-  page.getComponent(Select).vm.$emit('update:modelValue', 'selected'); await page.vm.$nextTick();
+  await chooseFilter(page, '.batch-scope', 'selected');
   expect(page.get('.bulk-actions button').attributes('disabled')).toBeDefined();
   await page.get('.repository-entry input').setValue(true);
   expect(useExplorerPreferences().selected.all).toEqual([1]);
@@ -45,7 +62,7 @@ it('opens all four batch actions with selected or all repositories and keeps the
     const dialog = page.getComponent(BatchOperationDialog); expect(dialog.props()).toMatchObject({ operation: kind, workspaceId: 5, initialSelection: [1] });
     dialog.vm.$emit('close'); await page.vm.$nextTick();
   }
-  page.getComponent(Select).vm.$emit('update:modelValue', 'all'); await page.vm.$nextTick(); await page.findAll('.bulk-actions button')[0]!.trigger('click');
+  await chooseFilter(page, '.batch-scope', 'all'); await page.findAll('.bulk-actions button')[0]!.trigger('click');
   expect(page.getComponent(BatchOperationDialog).props('initialSelection')).toEqual([1, 2, 3]);
   page.getComponent(BatchOperationDialog).vm.$emit('close'); await page.vm.$nextTick();
   const batch = useBatchOperationStore(); batch.rows = [{ id: 1, workspaceId: 5, name: 'Repo', state: 'running', message: '' }]; batch.phase = 'running';
@@ -98,8 +115,8 @@ it('combines search, status, favorites and sorting across list/cards without los
   expect(page.findAll('.repository-entry')).toHaveLength(1);
   await page.get('.favorite-action').trigger('click'); expect(page.text()).toContain('Nenhum repositório corresponde');
   await page.get('.empty-panel button').trigger('click'); expect(page.findAll('.repository-entry')).toHaveLength(3);
-  await page.get('select[aria-label="Filtrar por estado"]').setValue('modified'); expect(page.findAll('.repository-entry')).toHaveLength(1);
-  await page.get('select[aria-label="Filtrar por estado"]').setValue('all'); await page.get('select[aria-label="Ordenar repositórios"]').setValue('descending');
+  await chooseFilter(page, '.repository-status-filter', 'modified'); expect(page.findAll('.repository-entry')).toHaveLength(1);
+  await chooseFilter(page, '.repository-status-filter', 'all'); await chooseFilter(page, '.repository-sort-filter', 'descending');
   expect(page.get('.repository-open-link strong').text()).toBe('Gone');
   await page.get('.view-toggle button:last-child').trigger('click'); expect(preferences.view).toBe('cards');
   await page.get('.view-toggle button:first-child').trigger('click'); expect(preferences.view).toBe('list');
@@ -157,10 +174,10 @@ it('numbers list rows and moves adjacent repositories without changing selection
   expect(preferences.repositoryTabs[1]).toBeUndefined();
   expect(page.findAll('.repository-position').map(position => position.text())).toEqual(['1', '2', '3']);
   await row(page, 2).get('.repository-move-down').trigger('click'); expect(rowIds(page)).toEqual([1, 2, 3]);
-  await page.get('select[aria-label="Ordenar repositórios"]').setValue('descending'); expect(rowIds(page)).toEqual([3, 2, 1]);
-  await page.get('select[aria-label="Ordenar repositórios"]').setValue('name'); expect(rowIds(page)).toEqual([1, 2, 3]);
+  await chooseFilter(page, '.repository-sort-filter', 'descending'); expect(rowIds(page)).toEqual([3, 2, 1]);
+  await chooseFilter(page, '.repository-sort-filter', 'name'); expect(rowIds(page)).toEqual([1, 2, 3]);
   await row(page, 3).get('.repository-move-up').trigger('click'); expect(rowIds(page)).toEqual([1, 3, 2]);
-  expect((page.get('select[aria-label="Ordenar repositórios"]').element as HTMLSelectElement).value).toBe('manual');
+  expect(selectComponent(page,'.repository-sort-filter').props('modelValue')).toBe('manual');
   await page.get('.view-toggle button:last-child').trigger('click'); expect(page.find('.repository-order-controls').exists()).toBe(false);
   expect(rowIds(page)).toEqual([1, 3, 2]); expect(row(page, 3).get('.repository-position').text()).toBe('2');
 });
@@ -218,9 +235,9 @@ it('keeps hidden repository slots and sends selected/all batches in the displaye
     result: {
       id: request.id, revision: 1, state: 'queued', createdAt: '2026-12-09T12:00:00Z', finishedAt: null, parallelism: request.parallelism,
       items: request.items.map((item, index) => ({
-        position: index + 1, repositoryId: item.execution.request.repositoryId, workspaceId: item.execution.request.workspaceId,
-        name: repositories.find(repo => repo.id === item.execution.request.repositoryId)!.name,
-        operation: item.execution.request.operation, state: 'queued', profile: 'Work', code: '', startedAt: null, finishedAt: null,
+        position: index + 1, repositoryId: item.execution!.request.repositoryId, workspaceId: item.execution!.request.workspaceId,
+        name: repositories.find(repo => repo.id === item.execution!.request.repositoryId)!.name,
+        operation: item.execution!.request.operation, state: 'queued', profile: 'Work', code: '', startedAt: null, finishedAt: null,
       })),
     },
   }));
@@ -233,7 +250,7 @@ it('keeps hidden repository slots and sends selected/all batches in the displaye
   expect(page.getComponent(BatchOperationDialog).props('initialSelection')).toEqual([3, 2, 1]);
   expect((page.getComponent(BatchOperationDialog).props('repositories') as CatalogRepository[]).map(repo => repo.id)).toEqual([3, 2, 1]);
   page.getComponent(BatchOperationDialog).vm.$emit('close'); await page.vm.$nextTick();
-  preferences.selected.all = [1, 3]; page.getComponent(Select).vm.$emit('update:modelValue', 'selected'); await page.vm.$nextTick();
+  preferences.selected.all = [1, 3]; await chooseFilter(page, '.batch-scope', 'selected');
   await page.get('.bulk-actions button').trigger('click'); expect(page.getComponent(BatchOperationDialog).props('initialSelection')).toEqual([3, 1]);
   await flushPromises();
   await page.getComponent(BatchOperationDialog).get('.batch-review').trigger('click'); await flushPromises();
