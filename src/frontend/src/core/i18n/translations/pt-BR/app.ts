@@ -1,4 +1,5 @@
 export default {
+  whCommonBranches: 'Branches em comum',
   batchParallelismWarning: 'O paralelismo pode fazer com que a ordem de execução dos repositórios não seja respeitada.',
   wOperationHistory: 'Histórico de operações',
   wOperationHistoryDialog: 'Abrir histórico em dialog',

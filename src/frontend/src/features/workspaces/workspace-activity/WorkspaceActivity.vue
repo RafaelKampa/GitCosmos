@@ -21,10 +21,11 @@ import { useExplorerAppearance } from '../../../core/preferences/explorer-appear
 
 import WorkspaceHistoryView from './WorkspaceHistoryView.vue';
 import { WorkspaceHistoryApiService,type WorkspaceCommitBatch } from '../../../core/workspaces/workspace-history-api.service';
-import { branchLabels } from '../../../core/workspaces/workspace-history-presentation';
+import { useWorkspaceBranches } from '../../../core/workspaces/workspace-branches.store';
 const props=defineProps<{workspaceId:number;repositories:readonly WorkspaceSource[];mode:'history'|'changes'}>();
 const i18n=useLanguageStore(),activity=useWorkspaceActivity(),explorer=useExplorerStore(),preferences=useExplorerPreferences();
 const appearance=useExplorerAppearance();
+const workspaceBranches=useWorkspaceBranches();
 const operationHistoryOpen=computed(()=>preferences.operationsOpen);
 function showOperationHistory(){preferences.operationsOpen=true;}
 const historyApi=new WorkspaceHistoryApiService(()=>i18n.language,i18n.t);
@@ -39,7 +40,10 @@ const busyRepositories=ref<Record<number,boolean>>({});const editing=computed(()
 const sources=computed(()=>props.repositories.filter(repo=>!repository.value||repo.id===repository.value).map(repo=>({...repo,name:appearance.name(repo.id,repo.name)})));
 const rows=computed(()=>activity.rows.filter(row=>sources.value.some(repo=>repo.id===row.repositoryId)).map(row=>({...row,name:appearance.name(row.repositoryId,row.name)})));
 const choices=computed(()=>[{id:0,name:i18n.t('wbAllRepositories')},...props.repositories.map(repo=>({...repo,name:appearance.name(repo.id,repo.name)}))]);
-const branchChoices=computed(()=>[{label:i18n.t('whAllBranches'),value:''},...[...new Set(rows.value.flatMap(branchLabels))].sort().map(value=>({label:value,value}))]);
+watch([()=>props.workspaceId,()=>props.mode,()=>i18n.language,()=>sources.value.map(source=>source.id+':'+(preferences.resourceVersions[source.id]??0)).join(',')],()=>{
+  if(props.mode==='history')void workspaceBranches.load(sources.value,props.workspaceId);else workspaceBranches.stop();
+},{immediate:true});
+watch(()=>workspaceBranches.busy,reading=>{if(!reading&&!workspaceBranches.error&&branch.value&&!workspaceBranches.names.includes(branch.value)){branch.value='';if(filters.value.branch)apply();}});
 async function refreshBatches(){
   if(disposed||props.mode!=='history')return;
   if(activity.busy||batchRequest){batchDirty=true;return;}
@@ -72,15 +76,16 @@ watch(()=>sources.value.map(repo=>(explorer.localVersions[repo.id]??0)+':'+(pref
   for(const [index,source] of sources.value.entries())if(versions[index]!==previous[index])refreshSource(source.id);
 });
 watch([editing,menu,()=>activity.busy],([busy,open,reading])=>{if(!busy&&!open&&!reading)flushPending();});
-onUnmounted(()=>{disposed=true;cancelBatches();activity.stop();});
+onUnmounted(()=>{disposed=true;cancelBatches();activity.stop();workspaceBranches.stop();});
 </script>
 <template>
   <section class="workspace-activity">
     <WorkspaceBatchPanel :workspace-id="workspaceId" :repositories="repositories" :history-open="operationHistoryOpen" @history="showOperationHistory" />
     <form class="activity-filters" @submit.prevent="apply">
       <label>{{ i18n.t('wbRepository') }}<Select v-model="repository" :aria-label="i18n.t('wbRepository')" :options="choices" option-label="name" option-value="id" /></label>
-      <template v-if="mode==='history'"><label>{{ i18n.t('wbReference') }}<Select v-model="branch" class="history-branch-filter" editable :options="branchChoices" :placeholder="i18n.t('whAllBranches')" option-label="label" option-value="value" :aria-label="i18n.t('wbReference')" /></label><label>{{ i18n.t('wbSearch') }}<InputText v-model="search" /></label><Button type="submit" cosmic-icon="search" :label="i18n.t('wbFilter')" :disabled="activity.busy" /></template>
+      <template v-if="mode==='history'"><label>{{ i18n.t('whCommonBranches') }}<Select v-model="branch" class="history-branch-filter" :options="workspaceBranches.choices" :loading="workspaceBranches.busy" :disabled="workspaceBranches.busy||!!workspaceBranches.error" :placeholder="i18n.t('whAllBranches')" option-label="label" option-value="value" :aria-label="i18n.t('whCommonBranches')" /></label><label>{{ i18n.t('wbSearch') }}<InputText v-model="search" /></label><Button type="submit" cosmic-icon="search" :label="i18n.t('wbFilter')" :disabled="activity.busy" /></template>
     </form>
+    <p v-if="mode==='history'&&workspaceBranches.error" role="alert">{{ workspaceBranches.error }} <Button :label="i18n.t('diffRetry')" @click="workspaceBranches.load(sources,workspaceId)" /></p>
     <CosmicLoadingStatus :active="activity.busy" compact />
     <div v-for="repo in sources.filter(source=>activity.errors[source.id])" :key="repo.id" role="alert">{{ repo.name }}: {{ activity.errors[repo.id] }} <Button severity="secondary" :label="i18n.t('diffRetry')" @click="load()" /></div>
     <template v-if="mode==='history'">

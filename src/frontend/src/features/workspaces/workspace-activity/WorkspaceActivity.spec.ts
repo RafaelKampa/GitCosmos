@@ -1,3 +1,5 @@
+import {RepositoryBranchApiService} from '../../../core/repositories/repository-branch-api.service';
+import {useWorkspaceBranches} from '../../../core/workspaces/workspace-branches.store';
 import {afterEach,beforeEach,expect,it,vi} from 'vitest';
 import {mount,flushPromises} from '@vue/test-utils';
 import {createPinia,setActivePinia} from 'pinia';
@@ -16,7 +18,7 @@ import {WorkspaceHistoryApiService} from '../../../core/workspaces/workspace-his
 import {useExplorerAppearance} from '../../../core/preferences/explorer-appearance.store';
 const repositories=[{id:1,name:'One'},{id:2,name:'Two'}];
 const commit:GitCommit={sha:'a'.repeat(40),parents:[],author:'Author',email:'author@example.com',subject:'Shared SHA',message:'Body',refs:'',authoredAt:'2026-12-09T12:00:00Z'};
-beforeEach(()=>{localStorage.clear();setActivePinia(createPinia());vi.spyOn(WorkspaceHistoryApiService.prototype,'getBatches').mockResolvedValue({success:true,result:{batches:[]},errors:[],messages:[]});});afterEach(()=>{vi.restoreAllMocks();vi.unstubAllGlobals();});
+beforeEach(()=>{vi.spyOn(RepositoryBranchApiService.prototype,'getBranches').mockResolvedValue({success:true,result:{currentBranch:'main',isDetached:false,hasCommits:true,branches:['main','feature'].map(name=>({name,sha:'a',upstream:null,isCurrent:name==='main',isCheckedOut:false}))},errors:[],messages:[]});localStorage.clear();setActivePinia(createPinia());vi.spyOn(WorkspaceHistoryApiService.prototype,'getBatches').mockResolvedValue({success:true,result:{batches:[]},errors:[],messages:[]});});afterEach(()=>{vi.restoreAllMocks();vi.unstubAllGlobals();});
 function setup(mode:'history'|'changes'='history'){
   const store=useWorkspaceActivity();const load=vi.spyOn(store,'load').mockResolvedValue();const read=vi.spyOn(store,'read').mockResolvedValue();const readChanges=vi.spyOn(store,'readChanges').mockResolvedValue();const move=vi.fn(),open=vi.fn();
   const page=mount(WorkspaceActivity,{props:{workspaceId:5,repositories,mode},global:{plugins:[PrimeVue],stubs:{
@@ -30,7 +32,7 @@ function setup(mode:'history'|'changes'='history'){
 }
 it('keeps shared SHAs separate and opens the selected repository commit in the existing inspector',async()=>{
   const f=setup();f.populate();await flushPromises();expect(f.load).toHaveBeenCalledWith(repositories,5,'history',{branch:'',search:''},false);expect(f.page.findAll('.workspace-commit')).toHaveLength(2);
-  expect(f.page.get('.history-branch-filter input').attributes('placeholder')).toBe(useLanguageStore().t('whAllBranches'));
+  expect(f.page.get('.history-branch-filter .p-select-label').text()).toBe(useLanguageStore().t('whAllBranches'));
   await f.page.findAll('.workspace-commit')[1]!.trigger('click');expect(f.page.getComponent({name:'RepositoryHistory'}).props()).toMatchObject({repositoryId:2,workspaceId:5,inspectSha:commit.sha});
   await f.page.findAll('.workspace-commit')[0]!.trigger('contextmenu',{clientX:10,clientY:20});const menu=f.page.getComponent({name:'CommitContextMenu'});expect(menu.props()).toMatchObject({repositoryId:1,workspaceId:5,x:10,y:20});menu.vm.$emit('close');await flushPromises();expect(f.page.find('.menu-probe').exists()).toBe(false);f.page.unmount();
 });
@@ -40,7 +42,7 @@ it('opens commit actions from the keyboard and defers history refresh until the 
   useExplorerStore().localVersions[1]=1;await flushPromises();expect(f.read).not.toHaveBeenCalled();f.page.getComponent({name:'CommitContextMenu'}).vm.$emit('close');await flushPromises();expect(f.read).toHaveBeenCalledWith(repositories[0],5,{branch:'',search:''});f.page.unmount();
 });
 it('applies explicit branch and search filters, repository scope and pagination',async()=>{
-  const f=setup();f.populate();await flushPromises();f.page.findAllComponents(Select).find(select=>select.classes().includes('history-branch-filter'))!.vm.$emit('update:modelValue',' feature ');f.page.getComponent(InputText).vm.$emit('update:modelValue',' fix ');await f.page.get('form').trigger('submit');await flushPromises();
+  const f=setup();f.populate();await flushPromises();f.page.findAllComponents(Select).find(select=>select.classes().includes('history-branch-filter'))!.vm.$emit('update:modelValue','feature');f.page.getComponent(InputText).vm.$emit('update:modelValue',' fix ');await f.page.get('form').trigger('submit');await flushPromises();
   expect(f.load).toHaveBeenLastCalledWith(repositories,5,'history',{branch:'feature',search:'fix'},false);
   f.populate();await flushPromises();const more=f.page.findAll('button').find(button=>button.text()===useLanguageStore().t('historyMore'))!;await more.trigger('click');
   expect(f.load).toHaveBeenLastCalledWith(repositories,5,'history',{branch:'feature',search:'fix'},true);
@@ -112,4 +114,25 @@ it('opens the shared operations drawer without mounting a second inline history'
  await f.page.setProps({mode:'changes'});expect(preferences.operationsOpen).toBe(true);
  preferences.operationsOpen=false;await flushPromises();expect(f.page.getComponent({name:'WorkspaceBatchPanel'}).props('historyOpen')).toBe(false);
  await f.page.setProps({workspaceId:6});expect(f.page.find('.operation-history-probe').exists()).toBe(false);f.page.unmount();
+});
+it('offers common branch names and applies the chosen branch to workspace history queries',async()=>{
+ vi.mocked(RepositoryBranchApiService.prototype.getBranches).mockImplementation(async id=>({success:true,result:{currentBranch:'main',isDetached:false,hasCommits:true,branches:(id===1?['main','develop','one']:['main','develop','two']).map(name=>({name,sha:'a',upstream:null,isCurrent:name==='main',isCheckedOut:false}))},errors:[],messages:[]}));
+ const f=setup();try{await flushPromises();
+ const select=f.page.findAllComponents(Select).find(item=>item.classes().includes('history-branch-filter'))!;
+ expect(select.props('options')).toEqual([{label:useLanguageStore().t('whAllBranches'),value:''},{label:'develop',value:'develop'},{label:'main',value:'main'}]);
+ expect(select.props('editable')).toBe(false);select.vm.$emit('update:modelValue','develop');await f.page.get('form').trigger('submit');await flushPromises();
+ expect(f.load).toHaveBeenLastCalledWith(repositories,5,'history',{branch:'develop',search:''},false);
+ const repoSelect=f.page.findAllComponents(Select)[0]!;repoSelect.vm.$emit('update:modelValue',1);await flushPromises();
+ expect(select.props('options')!.map((item:{value:string})=>item.value)).toEqual(['','develop','main','one']);
+ vi.mocked(RepositoryBranchApiService.prototype.getBranches).mockResolvedValue({success:true,result:{currentBranch:'main',isDetached:false,hasCommits:true,branches:[]},errors:[],messages:[]});
+ useExplorerPreferences().resourceVersions[1]=1;await flushPromises();expect(select.props('modelValue')).toBe('');expect(f.load).toHaveBeenLastCalledWith([repositories[0]!],5,'history',{branch:'',search:''},false);
+ }finally{f.page.unmount();}
+});
+it('shows branch read errors, retries and stops branch loading outside history',async()=>{
+ vi.mocked(RepositoryBranchApiService.prototype.getBranches).mockRejectedValue(new Error('offline'));
+ const f=setup();try{await flushPromises();expect(f.page.findAll('[role=alert]').some(alert=>alert.text().includes(useLanguageStore().t('historyError')))).toBe(true);
+ const branches=useWorkspaceBranches(),load=vi.spyOn(branches,'load');
+ await f.page.findAll('[role=alert]')[0]!.get('button').trigger('click');expect(load).toHaveBeenCalledWith(repositories,5);
+ const stop=vi.spyOn(branches,'stop');await f.page.setProps({mode:'changes'});expect(stop).toHaveBeenCalled();
+ }finally{f.page.unmount();}
 });
