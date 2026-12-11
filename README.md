@@ -1,5 +1,7 @@
 # GitCosmos
 
+[English](README.md) | [Português (Brasil)](README.pt-BR.md)
+
 GitCosmos is a Git client for Windows that brings your repositories together in one place. Organize projects into workspaces, explore commit history and local changes, and run batch operations across multiple repositories from the same interface, including Fetch, Pull, Push, Checkout, Commit, Stash, Merge, Rebase, and tag creation.
 
 With accounts and profiles assigned by context, you can work on personal and professional projects using the right identity for each workspace or repository. The interface supports light and dark themes and is available in Portuguese, English, and Spanish.
