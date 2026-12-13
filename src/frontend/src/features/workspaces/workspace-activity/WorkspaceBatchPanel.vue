@@ -90,14 +90,14 @@ onUnmounted(()=>{controller?.abort();for(const value of discovery.values())value
       <label v-if="kind==='tag'">{{ i18n.t('wbTagName') }}<InputText v-model="tag" :disabled="locked" /></label>
     </div>
     <section v-if="['commit','stash','tag'].includes(kind)" class="batch-shared-editor">
-      <label>{{ i18n.t('commitMessage') }}<InputText v-model="message" class="batch-shared-message" :maxlength="kind==='commit'?useApplicationSettings().resolve(props).subjectLength:200" :spellcheck="useApplicationSettings().resolve(props).spellcheck" :disabled="locked" /></label>
+      <label>{{ i18n.t('commitMessage') }}<InputText v-model="message" class="batch-shared-message" maxlength="200" :spellcheck="useApplicationSettings().resolve(props).spellcheck" :disabled="locked" /></label>
       <label v-if="kind==='commit'||kind==='tag'">{{ i18n.t('editDescription') }}<Textarea v-model="description" class="batch-shared-description" rows="3" :disabled="locked" /></label>
     </section>
     <fieldset v-if="scope==='selected'"><legend>{{ i18n.t('wbSelected') }}</legend><label v-for="repo in repositories" :key="repo.id" class="check"><input type="checkbox" :checked="preferences.selected[key]?.includes(repo.id)" :disabled="locked" @change="preferences.toggleSelection(key,repo.id)" />{{ appearance.name(repo.id,repo.name) }}</label></fieldset>
     <p>{{ targets.length }} · {{ i18n.t('wbOrdered') }}</p><p v-if="kind==='stashApply'">{{ i18n.t('wbSelectStash') }}</p>
     <details v-for="(repo,index) in targets" :key="repo.id" class="batch-repository" @toggle="discover(repo,$event)"><summary>{{ index+1 }}. {{ repo.name }}</summary>
       <CosmicLoadingStatus :active="!!discovering[repo.id]" compact /><p v-if="destinations[repo.id]">{{ i18n.t('wbTarget') }}: <strong>{{ destinations[repo.id] }}</strong></p>
-      <label v-if="['commit','stash','tag'].includes(kind)">{{ i18n.t('wbMessage') }}<InputText v-model="draft(repo.id).message" class="batch-individual-message" :placeholder="message" :disabled="locked" /></label>
+      <label v-if="['commit','stash','tag'].includes(kind)">{{ i18n.t('wbMessage') }}<InputText v-model="draft(repo.id).message" class="batch-individual-message" maxlength="200" :placeholder="message" :disabled="locked" /></label>
       <label v-if="kind==='commit'||kind==='tag'">{{ i18n.t('editDescription') }}<Textarea v-model="draft(repo.id).description" class="batch-individual-description" :placeholder="description" rows="3" :disabled="locked" /></label>
       <label v-if="['merge','rebase','tag','stashApply'].includes(kind)">{{ i18n.t('wbReference') }}<Select v-model="draft(repo.id).reference" :aria-label="i18n.t('wbReference')+': '+repo.name" :options="choices[repo.id]??[]" option-label="label" option-value="value" :editable="kind!=='stashApply'" :placeholder="reference" :disabled="locked||discovering[repo.id]" /></label>
       <label v-if="kind==='tag'">{{ i18n.t('wbTagName') }}<InputText class="batch-individual-tag" v-model="draft(repo.id).tag" :placeholder="tag" :disabled="locked" /></label>

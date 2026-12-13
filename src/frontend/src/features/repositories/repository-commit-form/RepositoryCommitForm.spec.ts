@@ -127,8 +127,15 @@ it('preserves its draft and refuses commit or whole-file staging during an exter
 
 it.each(['prepare','execute'] as const)('shows an error window for a failed normal commit at %s and keeps the message',async phase=>{const api=mock();api[phase].mockRejectedValueOnce(new ApiError('Commit failed'));const view=render();await fill(view);await view.get('form').trigger('submit');await flushPromises();expect(view.find('.review-dialog').exists()).toBe(true);expect(view.find('.commit-confirm').exists()).toBe(false);expect(view.get<HTMLInputElement>('input:not([type=checkbox])').element.value).toBe(' Subject ');view.getComponent(Dialog).vm.$emit('update:visible',false);await flushPromises();expect(view.find('.review-dialog').exists()).toBe(false);});
 
+it.each([72,80])('keeps the %i-character guide advisory and sends a longer subject intact',async recommended=>{
+ const api=mock();useApplicationSettings().set('subjectLength',recommended);const view=render();const subject='A'.repeat(150);
+ const input=view.get<HTMLInputElement>('input:not([type=checkbox])');expect(input.element.maxLength).toBe(200);await input.setValue(subject);
+ expect(view.get('small').text()).toContain('150 / '+recommended);expect(view.get('small').text()).toContain(useLanguageStore().t('m8_subjectLength'));expect(view.get('.commit-submit').attributes('disabled')).toBeUndefined();
+ await view.get('form').trigger('submit');await flushPromises();expect(api.prepare.mock.calls[0]![0].subject).toBe(subject);expect(api.execute.mock.calls[0]![0].subject).toBe(subject);
+});
+
 it('uses context templates, message preferences and explicit signoff in the reviewed request',async()=>{
  const settings=useApplicationSettings();settings.set('commitTemplate','Template subject\nTemplate body',{workspaceId:1});settings.set('signedOff',true,{workspaceId:1});settings.set('subjectLength',80,{workspaceId:1});settings.set('spellcheck',false,{workspaceId:1});
  const prepare=vi.spyOn(RepositoryEditApiService.prototype,'prepare').mockResolvedValue(ok(plan));vi.spyOn(RepositoryEditApiService.prototype,'execute').mockResolvedValue(ok(result));const view=mount(RepositoryCommitForm,{props:{repositoryId:2,workspaceId:1,files:[file],hasCommits:true}});wrapper=view;
- expect(view.get<HTMLInputElement>('input:not([type=checkbox])').element.value).toBe('Template subject');expect(view.get('input:not([type=checkbox])').attributes('maxlength')).toBe('80');await view.get('form').trigger('submit');await flushPromises();expect(prepare.mock.calls[0]![0]).toMatchObject({subject:'Template subject',description:'Template body',signedOff:true});
+ expect(view.get<HTMLInputElement>('input:not([type=checkbox])').element.value).toBe('Template subject');expect(view.get('input:not([type=checkbox])').attributes('maxlength')).toBe('200');await view.get('form').trigger('submit');await flushPromises();expect(prepare.mock.calls[0]![0]).toMatchObject({subject:'Template subject',description:'Template body',signedOff:true});
 });

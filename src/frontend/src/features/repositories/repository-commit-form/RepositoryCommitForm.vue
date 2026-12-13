@@ -66,8 +66,8 @@ useLoadingScope(() => busy.value, { label: 'loadingOperation', repositoryId: () 
 </script>
 <template>
   <form class="repository-commit-form" :aria-busy="busy" @submit.prevent="prepare(make('commit'))" @keydown.esc="options = false">
-    <label>{{ i18n.t('commitMessage') }}<input v-model="subject" required :maxlength="commitSettings.subjectLength" :spellcheck="commitSettings.spellcheck" :disabled="blocked || disabled" :placeholder="i18n.t('editSubject')" /></label>
-    <small v-if="commitSettings.columnGuide">{{ subject.length }} / {{ commitSettings.subjectLength }}</small>
+    <label>{{ i18n.t('commitMessage') }}<input v-model="subject" required maxlength="200" :spellcheck="commitSettings.spellcheck" :disabled="blocked || disabled" :placeholder="i18n.t('editSubject')" /></label>
+    <small v-if="commitSettings.columnGuide">{{ subject.length }} / {{ commitSettings.subjectLength }} · {{ i18n.t('m8_subjectLength') }}</small>
     <label>{{ i18n.t('editDescription') }}<textarea v-model="description" :spellcheck="commitSettings.spellcheck" maxlength="10000" rows="3" :disabled="blocked || disabled" /></label>
     <p v-if="error" role="alert">{{ error }}</p><p v-if="busy" role="status" class="cosmic-loading-section"><CosmicProgressSpinner variant="planet" size="lg" /> {{ i18n.t('editBusy') }}</p>
     <div class="commit-controls">

@@ -18,6 +18,27 @@ namespace GitCosmos.Application.Tests;
 public class RepositoryEditServiceTests
 {
     [Theory]
+    [InlineData(73)]
+    [InlineData(200)]
+    public async Task PreservesLongCommitSubjectsDuringPreparationAndExecution(int length)
+    {
+        var catalog = new Mock<IRepositoryCatalogRepository>();
+        var editor = new Mock<IRepositoryEditor>();
+        var service = new RepositoryEditService(catalog.Object, Mock.Of<IWorkspaceRepository>(), Mock.Of<IRepositoryLinkRepository>(), editor.Object);
+        var request = new RepositoryEditRequest(1, 0, "commit", [], new string('s', length));
+        var plan = new RepositoryEditPlan(new string('a', 64), "commit", ["file"], 1, "head", false, false, null);
+        var execution = new ExecuteRepositoryEditRequest(request, plan.Token);
+        var result = new RepositoryEditResult("commit", "new-head", true, false, false, null);
+        catalog.Setup(x => x.FindAsync(1, It.IsAny<CancellationToken>())).ReturnsAsync(new GitRepository { Id = 1, Name = "Test", LocalPath = "stored" });
+        editor.Setup(x => x.PrepareAsync("stored", request, It.IsAny<CancellationToken>())).ReturnsAsync(plan);
+        editor.Setup(x => x.ExecuteAsync("stored", execution, It.IsAny<CancellationToken>())).ReturnsAsync(result);
+        Assert.Same(plan, (await service.PrepareAsync(request)).Result);
+        Assert.Same(result, (await service.ExecuteAsync(execution)).Result);
+        editor.Verify(x => x.PrepareAsync("stored", request, It.IsAny<CancellationToken>()), Times.Once);
+        editor.Verify(x => x.ExecuteAsync("stored", execution, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Theory]
     [InlineData("pt-BR")]
     [InlineData("es")]
     [InlineData("en")]

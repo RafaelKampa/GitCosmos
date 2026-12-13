@@ -38,6 +38,14 @@ it('starts collapsed and provides shared and individual descriptions with a sing
   expect(f.prepare.mock.calls[0]![0]).toMatchObject({name:'Renamed',message:'Subject',description:'Individual description'});expect(f.prepare.mock.calls[1]![0].description).toBe('Shared description');
   expect(f.page.findAll('button').filter(button=>button.text()===useLanguageStore().t('wbExecute'))).toHaveLength(1);expect(f.submit).not.toHaveBeenCalled();await f.button('wbDiscard').trigger('click');expect(f.page.find('.batch-review').exists()).toBe(false);f.page.unmount();
 });
+it('reviews and submits shared and individual commit subjects beyond the length guide without truncation',async()=>{
+ const f=setup();const shared='Shared '+ 'x'.repeat(150),individual='Individual '+ 'y'.repeat(160);
+ const sharedInput=f.page.get('.batch-shared-message');expect(sharedInput.attributes('maxlength')).toBe('200');await sharedInput.setValue(shared);
+ const individualInput=f.page.findAll('.batch-individual-message')[0]!;expect(individualInput.attributes('maxlength')).toBe('200');await individualInput.setValue(individual);
+ await f.button('wbReview').trigger('click');await flushPromises();expect(f.prepare.mock.calls.map(call=>call[0].message)).toEqual([individual,shared]);
+ await f.button('wbExecute').trigger('click');await flushPromises();expect(f.submit.mock.calls[0]![0].items.map(item=>item.commit!.request.subject)).toEqual([individual,shared]);f.page.unmount();
+});
+
 it('defaults to all repositories, keeps execution order and submits a reviewed batch only once',async()=>{
   useRepositoryOrder().save('workspace:5',[2,1]);const f=setup();
   f.page.findAllComponents(InputText).find(input=>input.classes().includes('batch-shared-message'))!.vm.$emit('update:modelValue','Shared');await flushPromises();await f.button('wbReview').trigger('click');await flushPromises();
