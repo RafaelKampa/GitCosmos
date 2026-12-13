@@ -47,7 +47,7 @@ public static class DependencyInjection
             .AddSingleton<IWorkingFileEditors, WorkingFileEditors>()
             .AddSingleton<IGitBlobReader>(_ => new GitBlobReader("git", TimeSpan.FromSeconds(10)))
             .AddScoped<ICommitFileDesktop, CommitFileDesktop>()
-            .AddScoped<IRepositoryEditor, RepositoryEditor>()
+            .AddScoped<IRepositoryAdvanced, RepositoryAdvanced>().AddScoped<IRepositoryEditor, RepositoryEditor>()
             .AddScoped<IRepositoryBranches, RepositoryBranches>()
             .AddSingleton<IGitMutationRunner, GitMutationRunner>()
             .AddScoped<IGitRepositoryInspector, GitRepositoryInspector>()

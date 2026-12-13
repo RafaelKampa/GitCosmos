@@ -16,6 +16,13 @@ namespace GitCosmos.Application.Tests;
 
 public class CommitOperationsTests
 {
+    [Theory]
+    [InlineData("commitCheckout",false)][InlineData("commitCreate",true)][InlineData("commitCreate",false)]
+    public async Task CommitCheckoutUsesTheExplicitSubmoduleOption(string operation,bool checkout)
+    {
+        using var f=new Fixture();var request=f.Request(operation) with{UpdateSubmodulesAfterCheckout=true,CheckoutAfterCreate=checkout};var plan=await f.Engine.PrepareAsync(f.Root,request,default);await f.Engine.ExecuteAsync(f.Root,request,plan,default);
+        f.Writer.Verify(x=>x.RunAsync(f.Root,CheckoutSubmodules.Arguments,It.IsAny<CancellationToken>()),operation=="commitCheckout"||checkout?Times.Once():Times.Never());
+    }
     [Fact]
     public async Task StashApplyLetsGitDiagnoseOverlappingLocalFilesAndPreservesTheStashOnFailure()
     {

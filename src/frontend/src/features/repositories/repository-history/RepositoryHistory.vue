@@ -33,7 +33,7 @@ const props = defineProps<{ workspaceId: number; repositoryId: number; inspectSh
 providePreferenceContext(props);
 const i18n = useLanguageStore();
 const settings=useApplicationSettings();const hideDetails=ref(false),hideTags=ref(false),hideStashes=ref(false);
-watch(()=>settings.resolve(props).historyOrder,()=>void load());
+watch([()=>settings.resolve(props).historyOrder,()=>settings.resolve(props).firstParent],()=>void load());
 function activeOnly(){const name=useExplorerStore().index.repositories.find(repo=>repo.id===props.repositoryId)?.status?.branch;if(name)applyFilters({branch:name,search:filters.value.search});}
 function locateHead(){const target=commits.value.find(commit=>commit.refs.includes('HEAD'));if(target)void focusCommit(target.sha);}
 function collapseAll(){collapsedMerges.value=new Set(commits.value.filter(commit=>commit.parents.length>1).map(commit=>commit.sha));}

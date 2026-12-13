@@ -29,7 +29,7 @@ let request: RepositoryEditRequest | undefined; let controller: AbortController 
 function message(cause: unknown) { return cause instanceof ApiError ? cause.message : i18n.t('editError'); }
 function make(operation: RepositoryEditRequest['operation'], paths: string[] = [], push = false): RepositoryEditRequest {
   return { repositoryId: props.repositoryId, workspaceId: props.workspaceId, operation, paths,
-    subject: operation === 'commit' ? subject.value.trim() : '', description: operation === 'commit' ? description.value : '', amend: operation === 'commit' && amend.value, push, ...(commitSettings.value.signedOff&&operation==='commit'?{signedOff:true}:{}) };
+    subject: operation === 'commit' ? subject.value.trim() : '', description: operation === 'commit' ? description.value : '', amend: operation === 'commit' && amend.value, push:operation==='commit'&&(push||commitSettings.value.publishAfterCommit), ...(commitSettings.value.signedOff&&operation==='commit'?{signedOff:true}:{}) };
 }
 async function execute(value: RepositoryEditRequest, token: string, signal: AbortSignal) {
   const response = await api.execute(value, token, signal);

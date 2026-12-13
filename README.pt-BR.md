@@ -226,17 +226,18 @@ Acesse pelo navegador a porta 5210 ([http://localhost:5210](http://localhost:521
 
 ### Milestone 9 — Operações Git avançadas
 
-- [ ] Inicializar Git Flow: detectar disponibilidade e configurar branches de produção/desenvolvimento e prefixos; planejar separadamente o ciclo completo de features/releases/hotfixes.
-- [ ] Git LFS: detectar disponibilidade, configurar padrões em .gitattributes, consultar locks e executar fetch/pull/prune/desinicialização com progresso, avisos e confirmações adequadas.
-- [ ] Aplicar patches com seleção, prévia, validação e tratamento de falhas; preservar a exportação já existente.
-- [ ] Bisect guiado com revisão boa/ruim, acompanhamento, resultado e encerramento.
-- [ ] Visualizar Reflog e commits não alcançáveis, distinguindo eventos do histórico comum.
-- [ ] Consultar histórico por primeiro pai com paginação e grafo consistentes, além do recolhimento visual existente.
-- [ ] Configurar atualização de submódulos após checkout e publicação após commit como opções explícitas, sem repetição automática e com resultado de cada etapa.
-- [ ] Clonagem: escolher branch inicial e incluir submódulos, com seus novos dialogs implementados nessa etapa. Referência visual: **Cosmic Dialog System v3**, operação **Clonar repositório**; reutilizar a base em `src/frontend/src/shared/components/cosmic-dialog`.
-- [ ] Revisar estratégias Merge/Rebase no Pull; até lá, preservar fast-forward only.
-- [ ] Revisar Fetch com Prune e todos os remotes; não habilitar antecipadamente.
-- [ ] Configurar inclusão de tags no fetch.
+- [x] Inicializar Git Flow: detectar disponibilidade e configurar branches de produção/desenvolvimento e prefixos; planejar separadamente o ciclo completo de features/releases/hotfixes.
+- [x] Git LFS: detectar disponibilidade, configurar padrões em .gitattributes, consultar locks e executar fetch/pull/prune/desinicialização com progresso, avisos e confirmações adequadas.
+- [x] Aplicar patches com seleção, prévia, validação e tratamento de falhas; preservar a exportação já existente.
+- [x] Bisect guiado com revisão boa/ruim, acompanhamento, resultado e encerramento.
+- [x] Visualizar Reflog e commits não alcançáveis, distinguindo eventos do histórico comum.
+- [x] Consultar histórico por primeiro pai com paginação e grafo consistentes, além do recolhimento visual existente.
+- [x] Configurar atualização de submódulos após checkout e publicação após commit como opções explícitas, sem repetição automática e com resultado de cada etapa.
+- [x] Clonagem: escolher branch inicial e incluir submódulos, com seus novos dialogs implementados nessa etapa. Referência visual: **Cosmic Dialog System v3**, operação **Clonar repositório**; reutilizar a base em `src/frontend/src/shared/components/cosmic-dialog`.
+- [x] Revisar estratégias Merge/Rebase no Pull; até lá, preservar fast-forward only.
+- [x] Revisar Fetch com Prune e todos os remotes; não habilitar antecipadamente.
+- [x] Configurar inclusão de tags no fetch.
+- [x] Expandir Branches automaticamente ao expandir um repositório no sidebar, permitindo que o usuário recolha o submenu.
 - [ ] Validar os fluxos avançados, dependências ausentes, cancelamento, conflitos e efeitos parciais com testes e cobertura exigidos.
 
 ### Milestone 10 — Estatísticas e exploração visual

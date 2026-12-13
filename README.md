@@ -226,17 +226,18 @@ Open port 5210 in your browser ([http://localhost:5210](http://localhost:5210)).
 
 ### Milestone 9 — Advanced Git operations
 
-- [ ] Initialize Git Flow: detect availability and configure production/development branches and prefixes; plan the full feature/release/hotfix lifecycle separately.
-- [ ] Git LFS: detect availability, configure patterns in .gitattributes, inspect locks, and perform fetch/pull/prune/uninitialization with progress, warnings, and appropriate confirmations.
-- [ ] Apply patches with selection, preview, validation, and failure handling; preserve existing export functionality.
-- [ ] Guided bisect with good/bad revision selection, tracking, results, and completion.
-- [ ] Display Reflog and unreachable commits, distinguishing events from regular history.
-- [ ] Query first-parent history with consistent pagination and graphs, in addition to existing visual merge collapsing.
-- [ ] Configure submodule updates after checkout and publishing after commit as explicit options, without automatic retries and with results for each step.
-- [ ] Cloning: choose the initial branch and include submodules, with new dialogs implemented in this milestone. Visual reference: **Cosmic Dialog System v3**, **Clone repository** operation; reuse the foundation in `src/frontend/src/shared/components/cosmic-dialog`.
-- [ ] Review Merge/Rebase strategies for Pull; retain fast-forward-only behavior until then.
-- [ ] Review Fetch with Prune and all remotes; do not enable it ahead of this milestone.
-- [ ] Configure tag inclusion during fetch.
+- [x] Initialize Git Flow: detect availability and configure production/development branches and prefixes; plan the full feature/release/hotfix lifecycle separately.
+- [x] Git LFS: detect availability, configure patterns in .gitattributes, inspect locks, and perform fetch/pull/prune/uninitialization with progress, warnings, and appropriate confirmations.
+- [x] Apply patches with selection, preview, validation, and failure handling; preserve existing export functionality.
+- [x] Guided bisect with good/bad revision selection, tracking, results, and completion.
+- [x] Display Reflog and unreachable commits, distinguishing events from regular history.
+- [x] Query first-parent history with consistent pagination and graphs, in addition to existing visual merge collapsing.
+- [x] Configure submodule updates after checkout and publishing after commit as explicit options, without automatic retries and with results for each step.
+- [x] Cloning: choose the initial branch and include submodules, with new dialogs implemented in this milestone. Visual reference: **Cosmic Dialog System v3**, **Clone repository** operation; reuse the foundation in `src/frontend/src/shared/components/cosmic-dialog`.
+- [x] Review Merge/Rebase strategies for Pull; retain fast-forward-only behavior until then.
+- [x] Review Fetch with Prune and all remotes; do not enable it ahead of this milestone.
+- [x] Configure tag inclusion during fetch.
+- [x] Automatically expand Branches when expanding a repository in the sidebar, while allowing the user to collapse it.
 - [ ] Validate advanced workflows, missing dependencies, cancellation, conflicts, and partial effects with the required tests and coverage.
 
 ### Milestone 10 — Statistics and visual exploration

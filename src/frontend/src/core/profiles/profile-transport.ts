@@ -16,5 +16,5 @@ export function completeProfileAttempt(path:string,body?:BodyInit|null){if(/(?:E
 export function reportAuthentication(response:Response,message:string,partial:boolean,path:string,body?:BodyInit|null){
  const fallback=profileScope(path,body);const scope={repositoryId:Number(response.headers.get('X-GitCosmos-Repository')??fallback.repositoryId),workspaceId:Number(response.headers.get('X-GitCosmos-Workspace')??fallback.workspaceId)};
  let name=response.headers.get('X-GitCosmos-Profile-Name')||'machine';try{name=decodeURIComponent(name);}catch{/* A malformed optional display header does not hide the operation error. */}
- const detail:AuthenticationNotice={...scope,profileName:name,message,partial,operations:partial?['RepositoryBranch:push','RepositoryBranch:tagPush']:[operationKey(path,body)]};window.dispatchEvent(new CustomEvent(authenticationEvent,{detail}));
+ const detail:AuthenticationNotice={...scope,profileName:name,message,partial,operations:partial&&!path.includes('/RepositoryAdvanced/')?['RepositoryBranch:push','RepositoryBranch:tagPush']:[operationKey(path,body)]};window.dispatchEvent(new CustomEvent(authenticationEvent,{detail}));
 }

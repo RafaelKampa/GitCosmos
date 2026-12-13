@@ -20,6 +20,21 @@ namespace GitCosmos.Application.Tests;
 public class RepositoryCloneTests
 {
     private const string Remote = "https://github.com/RafaelKampa/GitCosmosTest2.git";
+    [Theory]
+    [InlineData("",false)][InlineData("develop",false)][InlineData("",true)][InlineData("develop",true)]
+    public void CloneArgumentsKeepBranchAndRecursionExplicit(string branch,bool submodules)
+    {
+        var args=GitCloneRunner.Arguments(Remote,"destination",branch,submodules);Assert.Equal(Remote,args[^2]);Assert.Equal("destination",args[^1]);Assert.Contains("--",args);Assert.Equal(branch.Length>0,args.Contains("--branch="+branch));Assert.Equal(submodules,args.Contains("--recurse-submodules"));Assert.Equal(submodules,args.Contains("protocol.file.allow=never"));
+    }
+    [Fact]
+    public async Task ClonePassesReviewedBranchAndSubmodulesToTheRunner()
+    {
+        var root=Directory.CreateTempSubdirectory("GitCosmos-clone-options-");try{
+        var runner=new Mock<IGitCloneRunner>();var inspector=new Mock<IGitRepositoryInspector>();runner.Setup(x=>x.CloneAsync(Remote,It.IsAny<string>(),"develop",true,It.IsAny<CancellationToken>())).ReturnsAsync(new GitCommandResult(0,""));inspector.Setup(x=>x.InspectAsync(It.IsAny<string>(),It.IsAny<CancellationToken>())).ReturnsAsync((string path,CancellationToken _)=>new LocalGitRepository("Repo",path,path));var cloner=Cloner(runner.Object,inspector.Object);var plan=cloner.Plan(Remote,root.FullName) with{Branch="develop",IncludeSubmodules=true};var result=await cloner.CloneAsync(plan);Assert.Equal(plan.DestinationPath,result.LocalPath);runner.Verify(x=>x.CloneAsync(Remote,It.IsAny<string>(),"develop",true,It.IsAny<CancellationToken>()),Times.Once);
+        Directory.Delete(plan.DestinationPath,true);
+        foreach(var branch in new[]{null!,"-invalid","line\nbreak",new string('a',256)})await Assert.ThrowsAsync<ValidationAppException>(()=>cloner.CloneAsync(plan with{Branch=branch,DestinationPath=Path.Combine(root.FullName,"different")}));
+        }finally{root.Delete(true);}
+    }
 
     [Theory]
     [InlineData("https://github.com/org/repo.git", "repo")]

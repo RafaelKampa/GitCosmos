@@ -14,6 +14,7 @@ internal sealed class CatalogCloneValidator : AbstractValidator<CatalogCloneRequ
 {
     public CatalogCloneValidator()
     {
+        RuleFor(x=>x.Branch).Must(v=>v is not null && v.Length<=255 && !v.StartsWith('-') && !v.Any(char.IsControl)).WithMessage(_=>LocalizedText.Get("clone.invalid_url"));
         RuleFor(x => x.RemoteUrl).Cascade(CascadeMode.Stop).NotEmpty().WithMessage(_ => LocalizedText.Get("clone.invalid_url"))
             .MaximumLength(4096).WithMessage(_ => LocalizedText.Get("clone.invalid_url"));
         RuleFor(x => x.ParentPath).Cascade(CascadeMode.Stop).NotEmpty().WithMessage(_ => LocalizedText.Get("repository.path_required"))

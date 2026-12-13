@@ -112,7 +112,7 @@ public class RepositoryCatalogUseCase(IRepositoryCatalogRepository catalog, IRep
     {
         cancellationToken.ThrowIfCancellationRequested();
         new CatalogCloneValidator().ValidateAndThrowApp(request);
-        return Task.FromResult(CustomResponse<RepositoryClonePlan>.Ok(cloner.Plan(request.RemoteUrl, request.ParentPath)));
+        return Task.FromResult(CustomResponse<RepositoryClonePlan>.Ok(cloner.Plan(request.RemoteUrl, request.ParentPath) with {Branch=request.Branch,IncludeSubmodules=request.IncludeSubmodules}));
     }
     public async Task<CustomResponse<WorkspaceRepositoryResponse>> CloneAsync(CatalogCloneRequest request, CancellationToken cancellationToken = default)
     {

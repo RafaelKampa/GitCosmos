@@ -215,6 +215,7 @@ public class BranchOperationEngine(IBoundedGitProcessRunner reader, IGitMutation
             var restore = await writer.RunAsync(path, ["stash", "pop", "--index"], token);
             if (restore.ExitCode != 0) throw GitFailure.From(restore);
         }
+        if(request.UpdateSubmodulesAfterCheckout && request.Operation=="checkoutRemote")await CheckoutSubmodules.UpdateAsync(writer,path,token);
         if (request.Operation == "tag" && request.PublishTag) await TagPublication.PublishCreated(reader, writer, path, request.Remote, request.NewName, plan.PublishTargetHash, token);
         return request.Operation == "worktree" ? plan.Target : request.Name;
     }

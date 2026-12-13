@@ -7,7 +7,7 @@ namespace GitCosmos.Application;
 public static class DependencyInjection
 {
     public static IServiceCollection AddApplication(this IServiceCollection services) =>
-        services.AddScoped<IApplicationSettingsService, ApplicationSettingsService>().AddScoped<IOperationService, OperationService>()
+        services.AddScoped<IRepositoryAdvancedService, RepositoryAdvancedService>().AddScoped<IApplicationSettingsService, ApplicationSettingsService>().AddScoped<IOperationService, OperationService>()
         .AddScoped<IGitHubLoginService, GitHubLoginService>().AddScoped<IGitSshService, GitSshService>().AddScoped<IGitAccountService, GitAccountService>().AddScoped<IExecutionService, ExecutionService>().AddScoped<IRepositoryInitializationService, RepositoryInitializationService>().AddScoped<IGitProfileService, GitProfileService>().AddScoped<ISystemService, SystemService>()
             .AddScoped<IWorkspaceService, WorkspaceService>()
             .AddScoped<IWorkspaceRepositoryService, WorkspaceRepositoryService>()

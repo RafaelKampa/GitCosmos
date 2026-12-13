@@ -32,6 +32,13 @@ public class RepositoryBranchesTests
         public void Status(string branch = "main", bool detached = false, bool commits = true) => Changes.Setup(x => x.ReadAsync(Root, It.IsAny<CancellationToken>())).ReturnsAsync(new GitChangesSnapshot(new(branch, detached, commits, 0, 0, 0, 0, 0, 0, 0, 0, 0), []));
     }
     [Theory]
+    [InlineData("checkout",false)][InlineData("create",true)][InlineData("create",false)]
+    public async Task UpdatesSubmodulesOnlyAfterAnExplicitlyReviewedCheckout(string operation,bool checkoutAfterCreate)
+    {
+        var f=new Fixture();var request=Request(operation) with{UpdateSubmodulesAfterCheckout=true,CheckoutAfterCreate=checkoutAfterCreate};var plan=await f.Branches.PrepareAsync(Root,request);await f.Branches.ExecuteAsync(Root,new(request,plan.Token));var shouldUpdate=operation=="checkout"||checkoutAfterCreate;
+        f.Writer.Verify(x=>x.RunAsync(Root,CheckoutSubmodules.Arguments,It.IsAny<CancellationToken>()),shouldUpdate?Times.Once():Times.Never());Assert.Equal(shouldUpdate,plan.Commands.Any(command=>command.Contains("submodule update",StringComparison.Ordinal)));
+    }
+    [Theory]
     [InlineData("[ahead 3, behind 2]", 3, 2)]
     [InlineData("[behind 8]", 0, 8)]
     [InlineData("[gone]", 0, 0)]

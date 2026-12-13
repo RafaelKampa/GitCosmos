@@ -156,6 +156,7 @@ public class CommitOperations(IBoundedGitProcessRunner reader, IGitMutationRunne
             var values = await Stashes(root, token, 502); if (values.Length < (original + 2) * 2 || values[0] != renamedStashSha || values[(original + 1) * 2] != context.Sha) throw new ConflictAppException(LocalizedText.Get("edit.stale"));
             var drop = await writer.RunAsync(root, ["stash", "drop", "stash@{" + (original + 1) + "}"], token); if (drop.ExitCode != 0) throw GitFailure.From(drop);
         }
+        if(request.UpdateSubmodulesAfterCheckout && (request.Operation=="commitCheckout" || request.Operation=="commitCreate"&&request.CheckoutAfterCreate))await CheckoutSubmodules.UpdateAsync(writer,root,token);
         return context.Sha;
     }
     private static ValidationAppException Invalid() => new(LocalizedText.Get("branch.invalid"));

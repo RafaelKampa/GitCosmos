@@ -9,6 +9,11 @@ namespace GitCosmos.Application.Tests;
 
 public class BranchOperationEngineTests
 {
+    [Fact]
+    public async Task RemoteCheckoutUpdatesSubmodulesOnlyAfterTheReviewedSwitch()
+    {
+        using var f=new Fixture();var request=Request("checkoutRemote",true) with{UpdateSubmodulesAfterCheckout=true};var plan=await f.Engine.PrepareAsync(f.Root,f.Local,request,default);await f.Engine.ExecuteAsync(f.Root,request,plan,default);f.Writer.Verify(x=>x.RunAsync(f.Root,CheckoutSubmodules.Arguments,It.IsAny<CancellationToken>()),Times.Once);
+    }
     [Theory]
     [InlineData(false)][InlineData(true)]
     public async Task NormalRebaseOnlyAutostashesWhenExplicitlyRequested(bool autoStash)

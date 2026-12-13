@@ -49,14 +49,15 @@ public class RepositoryCloner(IGitCloneRunner runner, IGitRepositoryInspector in
     public async Task<LocalGitRepository> CloneAsync(RepositoryClonePlan plan, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var verified = Plan(plan.RemoteUrl, plan.ParentPath);
+        var verified = Plan(plan.RemoteUrl, plan.ParentPath) with {Branch=plan.Branch,IncludeSubmodules=plan.IncludeSubmodules};
+        if(plan.Branch is null || plan.Branch.Length>255 || plan.Branch.StartsWith('-') || plan.Branch.Any(char.IsControl))throw new ValidationAppException(LocalizedText.Get("clone.invalid_url"));
         if (!string.Equals(verified.DestinationPath, plan.DestinationPath, StringComparison.OrdinalIgnoreCase))
             throw new ValidationAppException(LocalizedText.Get("clone.destination_changed"));
         var staging = Path.Combine(verified.ParentPath, ".gitcosmos-clone-" + Guid.NewGuid().ToString("N"));
         try
         {
             Directory.CreateDirectory(staging);
-            var result = await runner.CloneAsync(verified.RemoteUrl, staging, cancellationToken);
+            var result = await (verified.Branch.Length==0&&!verified.IncludeSubmodules?runner.CloneAsync(verified.RemoteUrl, staging, cancellationToken):runner.CloneAsync(verified.RemoteUrl, staging, verified.Branch, verified.IncludeSubmodules, cancellationToken));
             if (result.ExitCode != 0) throw GitFailure.FromCommand(result);
             cancellationToken.ThrowIfCancellationRequested();
             EnsureAbsent(verified.DestinationPath);

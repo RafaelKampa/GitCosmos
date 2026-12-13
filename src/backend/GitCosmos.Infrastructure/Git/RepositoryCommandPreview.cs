@@ -57,6 +57,7 @@ public static class RepositoryCommandPreview
             }
             if (checkout && request.LocalChangesAction == "stash") Add(["stash", "pop", "--index"]);
         }
+        if(request.UpdateSubmodulesAfterCheckout && ((operation is "checkout" or "checkoutRemote" or "commitCheckout") || (operation is "create" or "commitCreate") && request.CheckoutAfterCreate))Add(CheckoutSubmodules.Arguments);
         if (request.PublishTag) Add(["push", "--no-force", "--no-mirror", "--no-follow-tags", "--recurse-submodules=no", "--", request.Remote, "refs/tags/" + request.NewName + ":refs/tags/" + request.NewName]);
         return result.ToArray();
     }

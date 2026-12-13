@@ -21,6 +21,7 @@ const i18n = useLanguageStore();
 const api = props.workspaceId === 0 ? new CatalogApiService(() => i18n.language, i18n.t) : new RepositoryCloneApiService(() => i18n.language, i18n.t);
 const remoteUrl = ref(props.initialRemoteUrl ?? '');
 const parentPath = ref(useApplicationSettings().resolve({workspaceId:props.workspaceId}).cloneFolder);
+const branch=ref(''),includeSubmodules=ref(false);
 const plan = ref<RepositoryClonePlan | null>(null);
 const reviewing = ref(false);
 const cloning = ref(false);
@@ -32,7 +33,7 @@ let previewRequest: AbortController | undefined;
 let cloneRequest: AbortController | undefined;
 let disposed = false;
 watch(busy, value => emit('busy', value));
-watch([remoteUrl, parentPath], () => { previewRequest?.abort(); reviewing.value = false; plan.value = null; });
+watch([remoteUrl, parentPath,branch,includeSubmodules], () => { previewRequest?.abort(); reviewing.value = false; plan.value = null; });
 
 function showError(cause: unknown) { error.value = cause instanceof ApiError ? cause.message : i18n.t('cloneError'); }
 async function review() {
@@ -41,7 +42,7 @@ async function review() {
   previewRequest = request;
   reviewing.value = true; error.value = ''; message.value = ''; plan.value = null;
   try {
-    const response = await api.preview({ workspaceId: props.workspaceId, remoteUrl: remoteUrl.value.trim(), parentPath: parentPath.value.trim(), ...(props.profileId ? { profileId: props.profileId } : {}) }, request.signal);
+    const response = await api.preview({ workspaceId: props.workspaceId, remoteUrl: remoteUrl.value.trim(), parentPath: parentPath.value.trim(), ...(branch.value?{branch:branch.value}:{}),...(includeSubmodules.value?{includeSubmodules:true}:{}), ...(props.profileId ? { profileId: props.profileId } : {}) }, request.signal);
     if (!request.signal.aborted) {
       if (!response.result) throw new ApiError(i18n.t('cloneError'));
       plan.value = response.result;
@@ -57,7 +58,7 @@ async function confirm() {
   cloning.value = true; error.value = ''; message.value = '';
   try {
     const response = await api.clone({ workspaceId: props.workspaceId, remoteUrl: confirmed.remoteUrl,
-      parentPath: confirmed.parentPath, destinationPath: confirmed.destinationPath, ...(props.profileId ? { profileId: props.profileId } : {}) }, request.signal);
+      parentPath: confirmed.parentPath, destinationPath: confirmed.destinationPath,...(confirmed.branch?{branch:confirmed.branch}:{}),...(confirmed.includeSubmodules?{includeSubmodules:true}:{}), ...(props.profileId ? { profileId: props.profileId } : {}) }, request.signal);
     if (!request.signal.aborted) { message.value = response.messages.join(' '); plan.value = null; emit('changed'); }
     else if (!disposed) message.value = i18n.t('cloneCancelled');
   } catch (cause: unknown) {
@@ -79,6 +80,8 @@ useLoadingScope(() => reviewing.value || cloning.value || selecting.value, { lab
       <InputText id="clone-repository-url" v-model="remoteUrl" required maxlength="4096" autocomplete="off" :disabled="busy || disabled" />
       <FolderPathField id="clone-parent-path" v-model="parentPath" :label="i18n.t('cloneParentPath')" :help="i18n.t('clonePathHelp')"
         :disabled="reviewing || cloning || disabled" @busy="selecting = $event" @error="error = $event" />
+      <label for="clone-branch">{{ i18n.t('a9_cloneBranch') }}</label><InputText id="clone-branch" v-model="branch" maxlength="255" :disabled="busy||disabled" />
+      <label><input v-model="includeSubmodules" type="checkbox" :disabled="busy||disabled" />{{ i18n.t('a9_cloneSubmodules') }}</label>
       <Button cosmic-icon="search" :loading="reviewing" type="submit" :label="i18n.t('cloneReview')" :aria-label="i18n.t(reviewing ? 'cloneReviewing' : 'cloneReview')" :disabled="busy || disabled" />
     </form>
     <p v-if="error" role="alert">{{ error }}</p>
@@ -86,7 +89,7 @@ useLoadingScope(() => reviewing.value || cloning.value || selecting.value, { lab
     <section v-if="plan" class="clone-preview" :aria-label="i18n.t('cloneDestination')">
       <p>{{ i18n.t('cloneWillCreate') }}</p>
       <code>{{ plan.destinationPath }}</code>
-      <CosmicDialogCommand :command="gitCommand(['clone', '--', plan.remoteUrl, plan.destinationPath])" />
+      <CosmicDialogCommand :command="gitCommand(['clone', ...(plan.branch?['--branch='+plan.branch]:[]),...(plan.includeSubmodules?['--recurse-submodules']:[]), '--', plan.remoteUrl, plan.destinationPath])" />
       <Button cosmic-icon="pull" :loading="cloning" type="button" class="clone-confirm" :label="i18n.t('cloneConfirm')" :disabled="busy || disabled" @click="confirm" />
     </section>
     <div v-if="cloning" class="clone-progress">

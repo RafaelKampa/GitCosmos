@@ -8,6 +8,9 @@ public static class LocalizedText
     {
         ["pt-BR"] = new()
         {
+            ["advanced.checkout_partial"] = "O checkout foi concluído, mas a atualização dos submódulos falhou. O checkout não foi desfeito.",
+            ["advanced.invalid"] = "Informe opções válidas para a operação Git avançada.",
+            ["advanced.dependency"] = "A extensão Git necessária não está disponível. Instale Git Flow ou Git LFS e revise novamente.",
             ["workspace.batch_preferences"] = "Informe um intervalo entre 0 e 60 minutos e uma correspondência entre 0 e 100%.",
             ["settings.invalid"] = "Informe nome/e-mail válidos e executáveis existentes com argumentos válidos.",
             ["operation.invalid"] = "Informe um lote válido com até 100 repositórios e paralelismo de 1 a 100.",
@@ -165,6 +168,9 @@ public static class LocalizedText
         },
         ["es"] = new()
         {
+            ["advanced.checkout_partial"] = "El checkout se completó, pero la actualización de submódulos falló. El checkout no se revirtió.",
+            ["advanced.invalid"] = "Indique opciones válidas para la operación Git avanzada.",
+            ["advanced.dependency"] = "La extensión Git necesaria no está disponible. Instale Git Flow o Git LFS y revise de nuevo.",
             ["workspace.batch_preferences"] = "Indique un intervalo entre 0 y 60 minutos y una similitud entre 0 y 100%.",
             ["settings.invalid"] = "Indica nombre/correo válidos y ejecutables existentes con argumentos válidos.",
             ["operation.invalid"] = "Indica un lote válido de hasta 100 repositorios y un paralelismo de 1 a 100.",
@@ -322,6 +328,9 @@ public static class LocalizedText
         },
         ["en"] = new()
         {
+            ["advanced.checkout_partial"] = "Checkout completed, but updating submodules failed. Checkout was not rolled back.",
+            ["advanced.invalid"] = "Provide valid advanced Git operation options.",
+            ["advanced.dependency"] = "The required Git extension is unavailable. Install Git Flow or Git LFS and review again.",
             ["workspace.batch_preferences"] = "Enter a time window between 0 and 60 minutes and a similarity between 0 and 100%.",
             ["settings.invalid"] = "Provide a valid name/email and existing executables with valid arguments.",
             ["operation.invalid"] = "Provide a valid batch of up to 100 repositories and parallelism from 1 to 100.",

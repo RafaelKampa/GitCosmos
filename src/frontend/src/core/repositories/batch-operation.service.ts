@@ -1,6 +1,7 @@
 import { RepositoryBranchApiService } from './repository-branch-api.service';
 import type { RepositoryBranchPlan, RepositoryBranchRequest } from './models/repository-branch.model';
 import type { TranslationKey } from '../i18n/language.store';
+import {useApplicationSettings} from '../preferences/application-settings.store';
 import { ApiError } from '../api/api-error';
 import { profileHeaders } from '../profiles/profile-transport';
 
@@ -34,7 +35,7 @@ export class BatchOperationService {
       if (operation === 'checkout') {
         if (current.name === branch) return { state: 'skipped', message: this.t('batchAlreadyCurrent') };
         if (!local.branches.some(item => item.name === branch)) throw new ApiError(this.t('batchMissingBranch'));
-        Object.assign(request, { operation: 'checkout', name: branch, localChangesAction: 'keep' });
+        Object.assign(request, { ...(useApplicationSettings().resolve({repositoryId:repo.id,workspaceId:repo.workspaceId}).updateSubmodulesAfterCheckout?{updateSubmodulesAfterCheckout:true}:{}), operation: 'checkout', name: branch, localChangesAction: 'keep' });
       } else {
         const prefix = 'refs/remotes/';
         const upstream = current.upstream?.startsWith(prefix) ? current.upstream.slice(prefix.length) : '';

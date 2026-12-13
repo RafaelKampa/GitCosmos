@@ -134,6 +134,10 @@ it.each([72,80])('keeps the %i-character guide advisory and sends a longer subje
  await view.get('form').trigger('submit');await flushPromises();expect(api.prepare.mock.calls[0]![0].subject).toBe(subject);expect(api.execute.mock.calls[0]![0].subject).toBe(subject);
 });
 
+it('requires review before publishing when the context enables publishing after commit',async()=>{
+ const api=mock();useApplicationSettings().set('publishAfterCommit',true,{repositoryId:1});const view=render();await fill(view);await view.get('form').trigger('submit');await flushPromises();expect(api.prepare.mock.calls[0]![0].push).toBe(true);expect(api.execute).not.toHaveBeenCalled();await view.get('.commit-confirm').trigger('click');await flushPromises();expect(api.execute.mock.calls[0]![0].push).toBe(true);
+});
+
 it('uses context templates, message preferences and explicit signoff in the reviewed request',async()=>{
  const settings=useApplicationSettings();settings.set('commitTemplate','Template subject\nTemplate body',{workspaceId:1});settings.set('signedOff',true,{workspaceId:1});settings.set('subjectLength',80,{workspaceId:1});settings.set('spellcheck',false,{workspaceId:1});
  const prepare=vi.spyOn(RepositoryEditApiService.prototype,'prepare').mockResolvedValue(ok(plan));vi.spyOn(RepositoryEditApiService.prototype,'execute').mockResolvedValue(ok(result));const view=mount(RepositoryCommitForm,{props:{repositoryId:2,workspaceId:1,files:[file],hasCommits:true}});wrapper=view;

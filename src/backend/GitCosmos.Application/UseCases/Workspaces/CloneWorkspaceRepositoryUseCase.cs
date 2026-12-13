@@ -19,12 +19,12 @@ public class CloneWorkspaceRepositoryUseCase(IWorkspaceRepository workspaces, IR
         new PreviewRepositoryCloneRequestValidator().ValidateAndThrowApp(request);
         if (!await workspaces.ExistsAsync(request.WorkspaceId, cancellationToken))
             throw new NotFoundAppException(LocalizedText.Get("workspace.not_found"));
-        return CustomResponse<RepositoryClonePlan>.Ok(cloner.Plan(request.RemoteUrl, request.ParentPath));
+        return CustomResponse<RepositoryClonePlan>.Ok(cloner.Plan(request.RemoteUrl, request.ParentPath) with {Branch=request.Branch,IncludeSubmodules=request.IncludeSubmodules});
     }
 
     public async Task<CustomResponse<WorkspaceRepositoryResponse>> CloneAsync(CloneWorkspaceRepositoryRequest request, CancellationToken cancellationToken = default)
     {
-        var preview = await PreviewAsync(new(request.WorkspaceId, request.RemoteUrl, request.ParentPath), cancellationToken);
+        var preview = await PreviewAsync(new(request.WorkspaceId, request.RemoteUrl, request.ParentPath, request.ProfileId, request.Branch, request.IncludeSubmodules), cancellationToken);
         var plan = preview.Result!;
         if (!string.Equals(request.DestinationPath, plan.DestinationPath, StringComparison.OrdinalIgnoreCase))
             throw new ValidationAppException(LocalizedText.Get("clone.destination_changed"));

@@ -8,6 +8,7 @@ public class PreviewRepositoryCloneRequestValidator : AbstractValidator<PreviewR
 {
     public PreviewRepositoryCloneRequestValidator()
     {
+        RuleFor(x=>x.Branch).Must(v=>v is not null && v.Length<=255 && !v.StartsWith('-') && !v.Any(char.IsControl)).WithMessage(_=>LocalizedText.Get("clone.invalid_url"));
         RuleFor(x => x.WorkspaceId).GreaterThan(0).WithMessage(_ => LocalizedText.Get("workspace.invalid_id"));
         RuleFor(x => x.RemoteUrl).Cascade(CascadeMode.Stop)
             .NotEmpty().WithMessage(_ => LocalizedText.Get("clone.invalid_url"))

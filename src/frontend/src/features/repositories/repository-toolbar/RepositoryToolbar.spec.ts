@@ -3,6 +3,7 @@ import { mount, flushPromises, type VueWrapper } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import RepositoryToolbar from './RepositoryToolbar.vue';
 import RepositoryStashMenu from './RepositoryStashMenu.vue';
+import RepositoryAdvancedDialog from '../repository-advanced/RepositoryAdvancedDialog.vue';
 import FetchOptions from '../../../shared/components/fetch-options/FetchOptions.vue';
 import BranchActionDialog from '../repository-branches/BranchActionDialog.vue';
 import RepositoryConsoleDialog from '../repository-console/RepositoryConsoleDialog.vue';
@@ -18,7 +19,10 @@ const branches = { currentBranch: 'main', isDetached: false, hasCommits: true, b
 let view: VueWrapper | undefined;
 beforeEach(() => { localStorage.clear(); setActivePinia(createPinia()); }); afterEach(() => { view?.unmount(); view = undefined; vi.unstubAllGlobals(); });
 function mock() { return { resources: vi.spyOn(RepositoryBranchApiService.prototype, 'getResources').mockResolvedValue(ok(resources)), branches: vi.spyOn(RepositoryBranchApiService.prototype, 'getBranches').mockResolvedValue(ok(branches)), refresh: vi.spyOn(useExplorerStore(), 'refreshRepository').mockResolvedValue() }; }
-function render() { view = mount(RepositoryToolbar, { props: { repositoryId: 2, workspaceId: 1, disabled: false }, global: { stubs: { BranchActionDialog: true, RepositoryConsoleDialog: true } } }); return view; }
+function render() { view = mount(RepositoryToolbar, { props: { repositoryId: 2, workspaceId: 1, disabled: false }, global: { stubs: { RepositoryAdvancedDialog:true,BranchActionDialog: true, RepositoryConsoleDialog: true } } }); return view; }
+it('opens advanced operations in the original context and unlocks the toolbar after closing',async()=>{
+ mock();const page=render();await page.get('.advanced-action').trigger('click');expect(page.getComponent(RepositoryAdvancedDialog).props()).toMatchObject({repositoryId:2,workspaceId:1});expect(page.get('.fetch-action').attributes('disabled')).toBeDefined();page.getComponent(RepositoryAdvancedDialog).vm.$emit('close');await flushPromises();expect(page.findComponent(RepositoryAdvancedDialog).exists()).toBe(false);expect(page.get('.fetch-action').attributes('disabled')).toBeUndefined();
+});
 it('locks other actions while the Stash menu is active and refreshes metadata after saving a Snapshot', async () => {
   const api = mock(); const page = render(); const stash = page.getComponent(RepositoryStashMenu);
   stash.vm.$emit('busy', true); await flushPromises(); expect(page.get('.push-action').attributes('disabled')).toBeDefined(); expect(page.emitted('busy')!.at(-1)).toEqual([true]);
@@ -28,7 +32,7 @@ it('routes the Fetch dropdown to a scoped local-only refresh', async () => {
   mock(); const actions = useRepositoryActions(); const refresh = vi.spyOn(actions, 'refreshLocal').mockResolvedValue(); const fetch = vi.spyOn(actions, 'fetch').mockResolvedValue(); const page = render(); page.getComponent(FetchOptions).vm.$emit('local'); await flushPromises(); expect(refresh).toHaveBeenCalledWith(2); expect(fetch).not.toHaveBeenCalled(); await page.setProps({ disabled: true }); expect(page.getComponent(FetchOptions).props('disabled')).toBe(true);
 });
 it('offers square Git actions and a scoped console chooser while sharing fetch state with the sidebar', async () => {
-  mock(); const actions = useRepositoryActions(); const fetch = vi.spyOn(actions, 'fetch').mockResolvedValue(); const page = render(); expect(page.findAll('.git-action span').map(item => item.text())).toEqual(['Fetch', 'Pull', 'Push', 'Stash', 'Console']); expect(page.findAll('.git-icon').map(item => item.attributes('data-git-icon'))).toEqual(['fetch', 'pull', 'push', 'stash', 'console']); await page.get('.fetch-action').trigger('click'); expect(fetch).toHaveBeenCalledWith(2, 1);
+  mock(); const actions = useRepositoryActions(); const fetch = vi.spyOn(actions, 'fetch').mockResolvedValue(); const page = render(); expect(page.findAll('.git-action span').map(item => item.text())).toEqual(['Fetch', 'Pull', 'Push', 'Avançado', 'Stash', 'Console']); expect(page.findAll('.git-icon').map(item => item.attributes('data-git-icon'))).toEqual(['fetch', 'pull', 'push', 'branch', 'stash', 'console']); await page.get('.fetch-action').trigger('click'); expect(fetch).toHaveBeenCalledWith(2, 1);
   actions.busy[2] = true; await flushPromises(); expect(page.get('.push-action').attributes('disabled')).toBeDefined(); expect(page.emitted('busy')!.at(-1)).toEqual([true]); actions.busy[2] = false; actions.errors[2] = 'Fetch failed'; await flushPromises(); expect(page.get('[role=alert]').text()).toBe('Fetch failed');
   await page.get('.console-action').trigger('click'); expect(page.getComponent(RepositoryConsoleDialog).props()).toMatchObject({ repositoryId: 2, workspaceId: 1 }); page.getComponent(RepositoryConsoleDialog).vm.$emit('close'); await flushPromises(); expect(page.findComponent(RepositoryConsoleDialog).exists()).toBe(false);
 });

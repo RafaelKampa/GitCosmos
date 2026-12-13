@@ -34,6 +34,9 @@ it('clones into the standalone catalog without creating an implicit workspace', 
   expect(clone).toHaveBeenCalledWith(expect.objectContaining({ workspaceId: 0, destinationPath: plan.destinationPath }), expect.any(AbortSignal));
   expect(page.emitted('changed')).toHaveLength(1);
 });
+it('reviews and preserves the chosen initial branch and submodules until explicit clone confirmation',async()=>{
+ const requestPlan={...plan,branch:'develop',includeSubmodules:true};const preview=vi.spyOn(RepositoryCloneApiService.prototype,'preview').mockResolvedValue({success:true,result:requestPlan,errors:[],messages:[]});const clone=vi.spyOn(RepositoryCloneApiService.prototype,'clone').mockResolvedValue(completed);const page=render();await fill(page);await page.get('#clone-branch').setValue('develop');await page.get('input[type=checkbox]').setValue(true);await page.get('form').trigger('submit');await flushPromises();expect(preview.mock.calls[0]![0]).toMatchObject({branch:'develop',includeSubmodules:true});expect(clone).not.toHaveBeenCalled();await page.get('.clone-confirm').trigger('click');await flushPromises();expect(clone.mock.calls[0]![0]).toMatchObject({branch:'develop',includeSubmodules:true,destinationPath:plan.destinationPath});
+});
 
 it('previews the exact folder and clones only after explicit confirmation', async () => {
   const api = vi.spyOn(RepositoryCloneApiService.prototype, 'preview').mockResolvedValue(preview);

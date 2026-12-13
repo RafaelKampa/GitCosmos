@@ -3,6 +3,7 @@ import { createPinia, setActivePinia } from 'pinia';
 import { BatchOperationService } from './batch-operation.service';
 import { RepositoryBranchApiService } from './repository-branch-api.service';
 import { useLanguageStore } from '../i18n/language.store';
+import {useApplicationSettings} from '../preferences/application-settings.store';
 import type { BranchResources, LocalGitBranches } from './models/repository-branch.model';
 import {selectAlternative,clearAlternative} from '../profiles/profile-transport';
 const ok = <T,>(result: T | null) => ({ success: true, result, errors: [], messages: [] });
@@ -29,6 +30,9 @@ it.each(['fetch', 'pull', 'push', 'checkout'] as const)('prepares and executes %
   if (kind === 'pull') expect(result.request).toMatchObject({ name: 'origin/main', isRemote: true, remote: 'origin', remoteBranch: 'main' });
   if (kind === 'push') expect(result.request).toMatchObject({ name: 'main', isRemote: false, remote: 'origin', remoteBranch: 'main' });
   if (kind === 'checkout') expect(result.request).toMatchObject({ name: 'feature', localChangesAction: 'keep' });
+});
+it('captures submodule updates in the reviewed workspace checkout only when explicitly enabled',async()=>{
+ useApplicationSettings().set('updateSubmodulesAfterCheckout',true,{workspaceId:5});const f=setup();const row=await f.service.prepare(repo,'checkout','feature',f.signal);expect(row.request?.updateSubmodulesAfterCheckout).toBe(true);expect(f.execute).not.toHaveBeenCalled();
 });
 it('selects a configured fetch remote and explicitly skips repositories without remotes', async () => {
   const f = setup(); f.remote.mockResolvedValueOnce(ok({ ...resources, remotes: ['backup'] }));

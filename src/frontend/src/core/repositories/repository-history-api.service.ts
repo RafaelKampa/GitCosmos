@@ -8,6 +8,7 @@ export class RepositoryHistoryApiService extends ApiBaseService {
     const query = new URLSearchParams({ workspaceId: String(workspaceId), repositoryId: String(repositoryId), page: String(page), pageSize: '50' });
     if (snapshot !== null) query.set('snapshot', snapshot);
     if(getActivePinia()&&useApplicationSettings().resolve({repositoryId,workspaceId}).historyOrder==='date')query.set('order','date');
+    if(getActivePinia()&&useApplicationSettings().resolve({repositoryId,workspaceId}).firstParent)query.set('order','firstParent');
     if (filters?.branch) query.set('branch', filters.branch);
     if (filters?.search) query.set('search', filters.search);
     return this.get<HistoryPage>('/api/RepositoryHistory/GetHistory?' + query, signal);

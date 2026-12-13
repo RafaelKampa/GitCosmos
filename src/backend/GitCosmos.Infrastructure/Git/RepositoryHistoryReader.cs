@@ -94,7 +94,7 @@ public class RepositoryHistoryReader(IBoundedGitProcessRunner runner, IGitReposi
                 cancellationToken.ThrowIfCancellationRequested();
                 var count = scanning ? 200 : pageSize + 1;
                 var output = await RunAsync(localPath,
-                    ["log", "--single-worktree", order=="date"?"--date-order":"--topo-order", "--no-color", "--no-show-signature", "--no-notes", "--encoding=UTF-8", "--decorate=full", "-z",
+                    ["log", ..order=="firstParent"?new[]{"--first-parent"}:Array.Empty<string>(), "--single-worktree", order=="date"?"--date-order":"--topo-order", "--no-color", "--no-show-signature", "--no-notes", "--encoding=UTF-8", "--decorate=full", "-z",
                         "--format=" + GitHistoryParser.Format, "--skip=" + offset, "--max-count=" + count, .. revisions, "--"], cancellationToken);
                 var commits = GitHistoryParser.ParseCommits(output);
                 foreach (var commit in commits)
@@ -103,7 +103,7 @@ public class RepositoryHistoryReader(IBoundedGitProcessRunner runner, IGitReposi
                     var presented = stashes.Any(stash => stash.Sha == commit.Sha) ? PresentStash(commit, stashes) : commit;
                     if (searching && !presented.Sha.StartsWith(search!, StringComparison.OrdinalIgnoreCase) && !presented.Message.Contains(search!, StringComparison.OrdinalIgnoreCase) && !presented.Subject.Contains(search!, StringComparison.OrdinalIgnoreCase)) continue;
                     if (skipMatches > 0) { skipMatches--; continue; }
-                    matches.Add(presented);
+                    matches.Add(order=="firstParent"?presented with{Parents=presented.Parents.Take(1).ToArray()}:presented);
                     if (matches.Count > pageSize) break;
                 }
                 if (!scanning || matches.Count > pageSize || commits.Count < count) break;

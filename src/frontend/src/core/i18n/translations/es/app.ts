@@ -1,6 +1,7 @@
+import advanced from './advanced';
 import preferences from './preferences';
 export default {
-  ...preferences,
+  ...preferences, ...advanced,
   whCommonBranches: 'Branches en común',
   batchParallelismWarning: 'El paralelismo puede hacer que no se respete el orden de ejecución de los repositorios.',
   wOperationHistory: 'Historial de operaciones',

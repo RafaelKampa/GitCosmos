@@ -31,6 +31,9 @@ it('opens workspace controls by mouse and keyboard and applies expansion changes
 });
 it('keeps the repository action dialog mounted through explorer updates until the operation closes it', async () => { localStorage.clear(); setActivePinia(createPinia()); const preferences = useExplorerPreferences(); view = mount(ExplorerSidebar, { global: { stubs: { RouterLink: { template: '<a><slot /></a>' }, RepositoryContextMenu: true } } }); preferences.openRepositoryContext({ repositoryId: 10, workspaceId: 1, name: 'Repo', x: 1, y: 2 }); await flushPromises(); const menu = view.getComponent(RepositoryContextMenu); useExplorerStore().index = { workspaces: [], repositories: [] }; await flushPromises(); expect(view.getComponent(RepositoryContextMenu).vm).toBe(menu.vm); menu.vm.$emit('close'); await flushPromises(); expect(preferences.repositoryContext).toBeNull(); });
 beforeEach(() => { localStorage.clear(); setActivePinia(createPinia()); });
+it('opens Branches with the repository, allows collapsing it and reopens it on the next repository expansion',async()=>{
+ const router=createRouter({history:createMemoryHistory(),routes:[{path:'/:pathMatch(.*)*',component:{template:'<div />'}}]});view=mount(ExplorerRepositoryNode,{props:{repositoryId:2,workspaceId:1,name:'Repo',to:'/workspaces/1/repositories/2',active:false},global:{plugins:[router],stubs:{RepositoryBranches:true,RepositoryStashes:true,RepositoryResources:true}}});await view.get('.repository-toggle').trigger('click');expect((view.get('details').element as HTMLDetailsElement).open).toBe(true);expect(view.findComponent(RepositoryBranches).exists()).toBe(true);const branches=view.get('details');(branches.element as HTMLDetailsElement).open=false;await branches.trigger('toggle');expect(view.findComponent(RepositoryBranches).exists()).toBe(false);await view.get('.repository-toggle').trigger('click');await view.get('.repository-toggle').trigger('click');expect((view.get('details').element as HTMLDetailsElement).open).toBe(true);expect(view.findAllComponents(RepositoryBranches)).toHaveLength(1);
+});
 afterEach(() => view?.unmount());
 
 it('places one search above local changes and forwards it to all repository resources', async () => {
@@ -69,7 +72,7 @@ it('expands without navigating, offers resource groups and preserves contextual 
   expect(view.get('.repository-toggle .material-icon').attributes('data-icon')).toBe('expand_more');
   expect(view.findAll('details')).toHaveLength(5);
   const stashes = view.findAll('details')[3]!; (stashes.element as HTMLDetailsElement).open = true; await stashes.trigger('toggle'); expect(view.getComponent(RepositoryStashes).props()).toMatchObject({ repositoryId: 2, workspaceId: 1 }); (stashes.element as HTMLDetailsElement).open = false; await stashes.trigger('toggle'); expect(view.findComponent(RepositoryStashes).exists()).toBe(false);
-  expect(view.findComponent(RepositoryBranches).exists()).toBe(false);
+  expect(view.getComponent(RepositoryBranches).props('remoteMode')).toBe(false);
   const group = view.get('details'); (group.element as HTMLDetailsElement).open = true; await group.trigger('toggle');
   expect(view.getComponent(RepositoryBranches).props()).toMatchObject({ repositoryId: 2, workspaceId: 1, remoteMode: false });
   (group.element as HTMLDetailsElement).open = false; await group.trigger('toggle');

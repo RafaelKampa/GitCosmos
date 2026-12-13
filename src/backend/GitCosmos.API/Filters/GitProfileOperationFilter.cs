@@ -9,7 +9,7 @@ namespace GitCosmos.API.Filters;
 
 public class GitProfileOperationFilter(IGitProfileService profiles) : IAsyncActionFilter
 {
-    private static readonly HashSet<string> Controllers = ["RepositoryBranch", "RepositoryEdit", "RepositoryLines", "LocalFiles", "RepositoryStash", "RepositoryConflict", "RepositoryClone", "RepositoryCatalog", "CommitExplorer", "RepositoryInitialization"];
+    private static readonly HashSet<string> Controllers = ["RepositoryAdvanced", "RepositoryBranch", "RepositoryEdit", "RepositoryLines", "LocalFiles", "RepositoryStash", "RepositoryConflict", "RepositoryClone", "RepositoryCatalog", "CommitExplorer", "RepositoryInitialization"];
     public async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
     {
         if (!Controllers.Contains(context.RouteData.Values["controller"]?.ToString() ?? "")) { await next(); return; }

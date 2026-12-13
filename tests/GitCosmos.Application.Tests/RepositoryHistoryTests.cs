@@ -67,6 +67,14 @@ public class RepositoryHistoryTests
         var topological=await reader.ReadAsync(Root,0,50,null);Assert.NotEqual(byDate.Snapshot,topological.Snapshot);
         await Assert.ThrowsAsync<ConflictAppException>(()=>reader.ReadOrderedAsync(Root,0,50,byDate.Snapshot,null,null,"topological",default));
     }
+    [Fact]
+    public async Task FirstParentQueriesPruneSecondaryParentsAndBindPaginationToTheQueryMode()
+    {
+        var (reader,runner,_)=Fake();runner.Setup(x=>x.RunLimitedAsync(Root,It.Is<IReadOnlyList<string>>(args=>args.Contains("log")),It.IsAny<int>(),It.IsAny<CancellationToken>())).ReturnsAsync(new LimitedGitOutput(0,Record(parents:Parent+" "+Sha),false));
+        var page=await reader.ReadOrderedAsync(Root,0,50,null,null,null,"firstParent",default);Assert.Single(page.Commits.Single().Parents);
+        runner.Verify(x=>x.RunLimitedAsync(Root,It.Is<IReadOnlyList<string>>(args=>args.Contains("log")&&args.Contains("--first-parent")&&args.Contains("--skip=0")),It.IsAny<int>(),It.IsAny<CancellationToken>()),Times.Once);
+        await Assert.ThrowsAsync<ConflictAppException>(()=>reader.ReadOrderedAsync(Root,0,50,page.Snapshot,null,null,"topological",default));
+    }
 
     [Fact]
     public async Task PaginationKeepsReferenceSnapshotAndRejectsChangedReferences()

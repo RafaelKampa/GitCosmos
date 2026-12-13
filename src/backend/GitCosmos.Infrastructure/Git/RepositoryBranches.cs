@@ -151,6 +151,7 @@ public class RepositoryBranches(IBoundedGitProcessRunner reader, IGitMutationRun
                 var restore = await writer.RunAsync(localPath, ["stash", "pop", "--index"], cancellationToken);
                 if (restore.ExitCode != 0) throw GitFailure.From(restore);
             }
+            if(request.Request.UpdateSubmodulesAfterCheckout && (plan.Operation=="checkout" || plan.Operation=="create"&&request.Request.CheckoutAfterCreate))await CheckoutSubmodules.UpdateAsync(writer,localPath,cancellationToken);
             if (remoteDeletion is not null)
             {
                 try { await _operations.ExecuteAsync(localPath, RemoteRequest(request.Request, remoteDeletion.Name), remoteDeletion, cancellationToken); }

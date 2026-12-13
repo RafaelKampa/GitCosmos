@@ -8,7 +8,7 @@ import {useApplicationSettings,settingDefaults,type SettingKey,type SettingsScop
 import {useLanguageStore,type TranslationKey} from '../../core/i18n/language.store';
 const props=defineProps<SettingsScope>();const settings=useApplicationSettings(),i18n=useLanguageStore();
 const effective=computed(()=>settings.resolve(props));const scoped=computed(()=>!!(props.repositoryId||props.workspaceId));
-const groups=[{title:'m8Folders',keys:['discoveryFolder','cloneFolder']},{title:'m8Diff',keys:['diffFont','diffSize','tabWidth','diffSigns','syntax']},{title:'m8History',keys:['historyOrder','changeIndicators','compactRefs','branchSpaces','avatars']},{title:'m8Commit',keys:['subjectLength','columnGuide','spellcheck','commitTemplate','signedOff']},{title:'m8Git',keys:['mainBranch','noFastForward','autoFetchMinutes','defaultShell']},{title:'m8Issues',keys:['issuePattern','issueUrl']}] as const;
+const groups=[{title:'m8Folders',keys:['discoveryFolder','cloneFolder']},{title:'m8Diff',keys:['diffFont','diffSize','tabWidth','diffSigns','syntax']},{title:'m8History',keys:['historyOrder','firstParent','changeIndicators','compactRefs','branchSpaces','avatars']},{title:'m8Commit',keys:['subjectLength','columnGuide','spellcheck','commitTemplate','signedOff','publishAfterCommit']},{title:'m8Git',keys:['mainBranch','updateSubmodulesAfterCheckout','noFastForward','autoFetchMinutes','defaultShell']},{title:'m8Issues',keys:['issuePattern','issueUrl']}] as const;
 const label=(key:string)=>i18n.t(('m8_'+key) as TranslationKey);
 function update(key:SettingKey,value:unknown){if(value!==null)settings.set(key,value as never,props);}
 </script>

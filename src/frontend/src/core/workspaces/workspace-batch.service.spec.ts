@@ -6,10 +6,14 @@ import {RepositoryChangesApiService} from '../repositories/repository-changes-ap
 import {RepositoryBranchApiService} from '../repositories/repository-branch-api.service';
 import {LocalFilesApiService} from '../repositories/local-files-api.service';
 import {useLanguageStore} from '../i18n/language.store';
+import {useApplicationSettings} from '../preferences/application-settings.store';
 import {selectAlternative,clearAlternative} from '../profiles/profile-transport';
 const ok=<T>(result:T)=>({success:true,result,messages:[],errors:[]});
 const token='a'.repeat(64);
 const input:WorkspaceBatchInput={repositoryId:1,workspaceId:2,name:'Repo',operation:'commit',message:'Subject\nBody',reference:'feature',tag:'v1',remote:'origin',publish:false,drop:false,mergeOption:'default'};
+it('includes configured publication in the reviewed commit batch without executing it',async()=>{
+ useApplicationSettings().set('publishAfterCommit',true,{workspaceId:2});const f=fixture();const reviewed=await f.service.prepare(input,f.signal);expect(f.edit.mock.calls[0]![0].push).toBe(true);expect(reviewed.item?.commit?.request.push).toBe(true);
+});
 it('preserves separately edited descriptions in commit and annotated-tag plans',async()=>{
   const f=fixture();await f.service.prepare({...input,message:'Subject',description:'Explicit body'},f.signal);expect(f.edit.mock.calls[0]![0]).toMatchObject({subject:'Subject',description:'Explicit body'});
   await f.service.prepare({...input,operation:'tag',message:'Release',description:'Release notes'},f.signal);expect(f.branch.mock.calls[0]![0].message).toBe('Release\n\nRelease notes');
