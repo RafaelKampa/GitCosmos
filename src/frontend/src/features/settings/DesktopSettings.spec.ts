@@ -80,3 +80,12 @@ it('saves edited identity and tool executable fields rather than their original 
   expect(tools).toHaveBeenCalledWith({diff:{path:'C:/edited.exe',arguments:['{left}','{right}']},merge:null,shell:null},expect.any(AbortSignal));
  }finally{page.unmount();}
 });
+it.each(['pt-BR','en','es'])('reports malformed tool JSON in %s without sending a settings request',async language=>{
+ useLanguageStore().setLanguage(language);vi.spyOn(ApplicationSettingsApiService.prototype,'getSettings').mockResolvedValue(response);
+ const save=vi.spyOn(ApplicationSettingsApiService.prototype,'saveTools');const page=mount(Settings,{global:{plugins:[PrimeVue]}});
+ try{
+  await flushPromises();page.findAllComponents(InputText)[3]!.vm.$emit('update:modelValue','not-json');await page.vm.$nextTick();
+  await page.findAll('form')[1]!.trigger('submit');await flushPromises();
+  expect(page.get('[role=alert]').text()).toBe(useLanguageStore().t('m8Error'));expect(save).not.toHaveBeenCalled();
+ }finally{page.unmount();}
+});

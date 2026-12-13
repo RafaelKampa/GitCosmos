@@ -206,7 +206,7 @@ Acesse pelo navegador a porta 5210 ([http://localhost:5210](http://localhost:521
 - [x] Validar cenários funcionais com históricos, branches e remotes diferentes, conflitos, perfis por contexto e alternativa explícita, workspaces com múltiplos repositórios, acessibilidade, pt-BR/es/en e Cosmic Dark/Light.
 - [x] Reexecutar suítes e conferir cobertura mínima das correções finais, manualmente pelo usuário. Aprovação confirmada em 10/12/2026.
 
-### Milestone 8 — Central de configurações, preferências e navegação (implementada; validação pendente)
+### Milestone 8 — Central de configurações, preferências e navegação (concluída e validada)
 
 - [x] Organizar configurações gerais em seções/cards; expandir os dialogs de workspace e repositório, indicando a origem e a herança de cada valor.
 - [x] Manter ações Git e controles de visualização em menus próprios; engrenagens abrem configurações com animação discreta, acessível e compatível com movimento reduzido, sem deslocar o conteúdo da página.
@@ -222,7 +222,7 @@ Acesse pelo navegador a porta 5210 ([http://localhost:5210](http://localhost:521
 - [x] Adicionar controles para alterações locais/todos os commits, localizar HEAD, ocultar detalhes/tags/stashes, recolher merges e filtrar a branch ativa, preservando seleção e rolagem.
 - [x] Configurar branch principal e preferência de merge sem fast-forward por contexto.
 - [x] Integrar preferências de fetch automático ao executor da Milestone 7, separadas do monitoramento local e sem executar mutações de publicação implicitamente.
-- [ ] Validar persistência, herança, pt-BR/es/en, Cosmic Dark/Light, teclado e movimento reduzido, com testes e cobertura exigidos.
+- [x] Validar persistência, herança, pt-BR/es/en, Cosmic Dark/Light, teclado e movimento reduzido, com testes e cobertura exigidos.
 
 ### Milestone 9 — Operações Git avançadas
 

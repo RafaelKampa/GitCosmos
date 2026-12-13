@@ -18,7 +18,7 @@ const props = defineProps<{ repositoryId: number; workspaceId: number; branch: B
 const emit = defineEmits<{ close: []; changed: [message: string]; uncertain: []; busy: [value: boolean] }>();
 const i18n = useLanguageStore(); const api = new RepositoryBranchApiService(() => i18n.language, i18n.t);
 const branches = ref<LocalGitBranch[]>([props.branch]); const selected = ref(props.resources.currentBranch || props.branch.name); const destination = ref('');
-const pushAllTags = ref(false); const forcePush = ref(false); const mergeOption = ref<'default' | 'noFastForward' | 'fastForwardOnly' | 'squash'>('default');
+const pushAllTags = ref(false); const forcePush = ref(false); const mergeOption = ref<'default' | 'noFastForward' | 'fastForwardOnly' | 'squash'>(useApplicationSettings().resolve(props).noFastForward ? 'noFastForward' : 'default');
 const busy = ref(false); const loading = ref(false); const error = ref(''); const canMerge = ref<boolean | null>(null);
 let controller: AbortController | undefined; let discovery: AbortController | undefined;
 const active = computed(() => busy.value || loading.value); watch(active, value => emit('busy', value));

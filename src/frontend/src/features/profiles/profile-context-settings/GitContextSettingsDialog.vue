@@ -29,7 +29,7 @@ const title = computed(() => i18n.t(props.kind === 'workspace' ? 'workspaceSetti
       </header>
       <ProfileScopePanel :repository-id="repositoryId" :workspace-id="workspaceId" @changed="emit('changed')" />
     </section>
-    <PreferenceSettings :repository-id="repositoryId" :workspace-id="workspaceId" />
+    <PreferenceSettings :repository-id="kind === 'repository' ? repositoryId : undefined" :workspace-id="kind === 'workspace' ? workspaceId : undefined" />
     <ContextRenameCard :kind="kind" :repository-id="repositoryId" :workspace-id="workspaceId" :context-name="contextName" @changed="emit('changed')" />
     <section v-if="kind === 'repository' && repositoryId" class="settings-section-card repository-registration-card" :aria-label="i18n.t('repositoryRegistration')">
       <header class="settings-section-heading"><h2>{{ i18n.t('repositoryRegistration') }}</h2></header>

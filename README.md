@@ -206,7 +206,7 @@ Open port 5210 in your browser ([http://localhost:5210](http://localhost:5210)).
 - [x] Validate functional scenarios with different histories, branches, and remotes, conflicts, context profiles and explicit alternatives, workspaces containing multiple repositories, accessibility, pt-BR/es/en, and Cosmic Dark/Light.
 - [x] Have the user manually rerun suites and check minimum coverage for the final fixes. Approval confirmed on December 10, 2026.
 
-### Milestone 8 — Settings center, preferences, and navigation (implemented; validation pending)
+### Milestone 8 — Settings center, preferences, and navigation (completed and validated)
 
 - [x] Organize general settings into sections/cards; expand workspace and repository dialogs, indicating the source and inheritance of each value.
 - [x] Keep Git actions and view controls in dedicated menus; settings gears use a subtle, accessible animation that respects reduced motion without shifting page content.
@@ -222,7 +222,7 @@ Open port 5210 in your browser ([http://localhost:5210](http://localhost:5210)).
 - [x] Add controls for local changes/all commits, locating HEAD, hiding details/tags/stashes, collapsing merges, and filtering the active branch while preserving selection and scroll position.
 - [x] Configure the main branch and a no-fast-forward merge preference per context.
 - [x] Integrate automatic fetch preferences with the Milestone 7 executor, separately from local monitoring and without implicitly performing publishing mutations.
-- [ ] Validate persistence, inheritance, pt-BR/es/en, Cosmic Dark/Light, keyboard navigation, and reduced motion, with the required tests and coverage.
+- [x] Validate persistence, inheritance, pt-BR/es/en, Cosmic Dark/Light, keyboard navigation, and reduced motion, with the required tests and coverage.
 
 ### Milestone 9 — Advanced Git operations
 

@@ -28,7 +28,7 @@ async function load(){
 async function save(kind:'identity'|'tools'){
  busy.value=true;error.value='';message.value='';controller=new AbortController();
  try{if(kind==='identity')await api.saveIdentity(identity.value,controller.signal);else{
-  const payload=Object.fromEntries(Object.entries(tools.value).map(([key,tool])=>{const args:unknown=JSON.parse(tool.args);if(!Array.isArray(args)||args.some(arg=>typeof arg!=='string'))throw new Error(i18n.t('m8Error'));return[key,tool.path?{path:tool.path,arguments:args}:null];})) as unknown as DesktopTools;await api.saveTools(payload,controller.signal);
+  const payload=Object.fromEntries(Object.entries(tools.value).map(([key,tool])=>{let args:unknown;try{args=JSON.parse(tool.args);}catch{throw new Error(i18n.t('m8Error'));}if(!Array.isArray(args)||args.some(arg=>typeof arg!=='string'))throw new Error(i18n.t('m8Error'));return[key,tool.path?{path:tool.path,arguments:args}:null];})) as unknown as DesktopTools;await api.saveTools(payload,controller.signal);
  }message.value=i18n.t('m8Saved');}catch(cause){if(!controller.signal.aborted)error.value=cause instanceof Error&&cause.message?cause.message:i18n.t('m8Error');}finally{busy.value=false;}
 }
 onMounted(load);onUnmounted(()=>controller?.abort());

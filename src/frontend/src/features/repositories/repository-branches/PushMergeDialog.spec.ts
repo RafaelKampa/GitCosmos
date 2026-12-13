@@ -5,6 +5,7 @@ import Dialog from '../../../shared/components/cosmic-dialog/CosmicDialog.vue';
 import PushMergeDialog from './PushMergeDialog.vue';
 import { RepositoryBranchApiService } from '../../../core/repositories/repository-branch-api.service';
 import { useLanguageStore } from '../../../core/i18n/language.store';
+import { useApplicationSettings } from '../../../core/preferences/application-settings.store';
 import { ApiError } from '../../../core/api/api-error';
 import type { BranchItem, BranchResources, RepositoryBranchPlan } from '../../../core/repositories/models/repository-branch.model';
 const sha = 'a'.repeat(40); const branch: BranchItem = { name: 'feature', sha, upstream: 'refs/remotes/origin/feature', isCurrent: false, isCheckedOut: false, isRemote: false, remote: 'origin', sourceBranch: 'feature' };
@@ -17,6 +18,14 @@ beforeEach(() => { localStorage.clear(); setActivePinia(createPinia()); }); afte
 function mock() { return { branches: vi.spyOn(RepositoryBranchApiService.prototype, 'getBranches').mockResolvedValue(ok({ currentBranch: 'main', isDetached: false, hasCommits: true, branches: [branch, { ...branch, name: 'main', upstream: null, isCurrent: true }] })), prepare: vi.spyOn(RepositoryBranchApiService.prototype, 'prepare').mockResolvedValue(ok(plan)), execute: vi.spyOn(RepositoryBranchApiService.prototype, 'execute').mockResolvedValue(ok('done')) }; }
 function render(operation: 'push' | 'merge' = 'push', options = resources, item = branch) { page = mount(PushMergeDialog, { props: { repositoryId: 2, workspaceId: 1, operation, branch: item, resources: options }, global: { stubs: { Dialog: { template: '<div role="dialog"><slot /></div>' } } } }); return page; }
 async function submit(view: VueWrapper) { await view.get('form').trigger('submit'); await flushPromises(); }
+it.each([true,false])('uses inherited no-fast-forward preference %s on the first preview and permits an explicit change',async noFastForward=>{
+ const api=mock(),settings=useApplicationSettings();settings.set('noFastForward',true,{repositoryId:2});settings.set('noFastForward',noFastForward,{workspaceId:1});
+ const view=render('merge');await flushPromises();const expected=noFastForward?'noFastForward':'default';
+ expect(view.get<HTMLSelectElement>('.merge-option').element.value).toBe(expected);
+ expect(api.prepare).toHaveBeenCalledWith(expect.objectContaining({mergeOption:expected}),expect.any(AbortSignal));
+ await view.get('.merge-option').setValue('squash');await submit(view);
+ expect(api.execute).toHaveBeenCalledWith(expect.objectContaining({mergeOption:'squash'}),'token',expect.any(AbortSignal));
+});
 it('pushes the selected branch and destination with both options from the first form', async () => {
   const api = mock(); const view = render(); await flushPromises(); expect(api.prepare).not.toHaveBeenCalled(); expect(api.execute).not.toHaveBeenCalled(); expect(view.get('.operation-submit').text()).toBe('Push');
   await view.get('.push-source').setValue('main'); await view.get('.push-target').setValue(JSON.stringify(['origin', 'server-main'])); await view.get('.push-tags').setValue(true); await view.get('.push-force').setValue(true);

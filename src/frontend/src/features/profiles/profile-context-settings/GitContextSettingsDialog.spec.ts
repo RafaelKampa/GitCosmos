@@ -9,6 +9,8 @@ import RepositoryRemoveDialog from '../../repositories/repository-remove-dialog/
 import ContextRenameCard from './ContextRenameCard.vue';
 import InputText from 'primevue/inputtext';
 import { useExplorerAppearance } from '../../../core/preferences/explorer-appearance.store';
+import PreferenceSettings from '../../settings/PreferenceSettings.vue';
+import { useApplicationSettings } from '../../../core/preferences/application-settings.store';
 
 vi.mock('primevue/dialog', () => ({ default: {
   name: 'Dialog', props: ['visible', 'header', 'closable'], emits: ['update:visible'],
@@ -43,6 +45,16 @@ describe('Git context settings dialog', () => {
       await page.get('.repository-remove-open').trigger('click');
       page.getComponent(RepositoryRemoveDialog).vm.$emit('removed'); await flushPromises();
       expect(page.emitted('changed')).toHaveLength(1); expect(page.emitted('close')).toHaveLength(1);
+    } finally { page.unmount(); }
+  });
+  it.each(['repository', 'workspace'] as const)('writes preferences only to the %s selected by the dialog kind', async kind => {
+    const page = render(kind, 8, 3);
+    try {
+      const settings = page.getComponent(PreferenceSettings), store = useApplicationSettings();
+      await settings.get('input[type="checkbox"]').setValue(true);
+      expect(store.has('diffSigns', { repositoryId: 8 })).toBe(kind === 'repository');
+      expect(store.has('diffSigns', { workspaceId: 3 })).toBe(kind === 'workspace');
+      expect(store.global.diffSigns).toBe(false);
     } finally { page.unmount(); }
   });
 
