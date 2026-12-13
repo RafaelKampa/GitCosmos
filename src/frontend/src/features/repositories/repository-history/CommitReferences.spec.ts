@@ -1,3 +1,4 @@
+import {useApplicationSettings} from '../../../core/preferences/application-settings.store';
 import { beforeEach, expect, it } from 'vitest';
 import { mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
@@ -31,4 +32,9 @@ it('renders typed pills and current-branch markers with the complete reference i
   expect(view.get('.remote').attributes('title')).toBe('Remote branch: refs/remotes/origin/main');
   await view.setProps({ value: '' }); expect(view.find('.reference-pill').exists()).toBe(false);
   view.unmount();
+});
+
+it('supports compact labels and display-only spaces while hiding tags explicitly',async()=>{
+ const settings=useApplicationSettings();settings.set('compactRefs',true);settings.set('branchSpaces',true);const view=mount(CommitReferences,{props:{value:'refs/heads/feature_one, tag: refs/tags/v1',hideTags:true}});
+ try{expect(view.get('.commit-refs').classes()).toContain('compact');expect(view.get('.reference-pill').text()).toBe('feature one');expect(view.find('.tag').exists()).toBe(false);await view.setProps({hideTags:false});expect(view.find('.tag').exists()).toBe(true);}finally{view.unmount();}
 });

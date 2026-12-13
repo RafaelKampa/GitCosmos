@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {useApplicationSettings} from '../../../core/preferences/application-settings.store';
 import CosmicActionIndicator from '../../../shared/components/cosmic-loading/CosmicActionIndicator.vue';
 import CosmicLoadingStatus from '../../../shared/components/cosmic-loading/CosmicLoadingStatus.vue';
 import { useLoadingScope } from '../../../shared/composables/use-loading-scope';
@@ -55,7 +56,7 @@ async function submit() {
   finally { if (!signal.aborted) { busy.value = false; if (closeOnFailure) emit('close'); } }
 }
 function close() { if (!busy.value) emit('close'); }
-function reset() { controller?.abort(); discovery?.abort(); busy.value = false; error.value = ''; selected.value = props.resources.currentBranch || props.branch.name; branches.value = [props.branch]; forcePush.value = false; pushAllTags.value = false; mergeOption.value = 'default'; selectDefault(); void load(); }
+function reset() { controller?.abort(); discovery?.abort(); busy.value = false; error.value = ''; selected.value = props.resources.currentBranch || props.branch.name; branches.value = [props.branch]; forcePush.value = false; pushAllTags.value = false; mergeOption.value = useApplicationSettings().resolve(props).noFastForward?'noFastForward':'default'; selectDefault(); void load(); }
 watch([() => props.repositoryId, () => props.workspaceId, () => props.branch.name, () => props.operation], reset);
 onMounted(() => { selectDefault(); void load(); }); onUnmounted(() => { controller?.abort(); discovery?.abort(); emit('busy', false); });
 useLoadingScope(() => busy.value || loading.value, { label: 'loadingOperation', repositoryId: () => props.repositoryId });

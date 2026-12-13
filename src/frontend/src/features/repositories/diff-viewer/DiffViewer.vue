@@ -4,13 +4,15 @@ import type { FileDiff } from '../../../core/repositories/models/repository-chan
 import type { DiffTextContext } from '../../../core/repositories/models/local-files.model';
 import { useLanguageStore } from '../../../core/i18n/language.store';
 import { selectableRows } from './line-selection';
+import {useContextPreferences} from '../../../shared/composables/use-context-preferences';
 import { highlightCodeLines } from './syntax-highlight';
 const props = defineProps<{ diff: FileDiff; selectable?: boolean; selected?: readonly number[]; disabled?: boolean }>();
 const emit = defineEmits<{ selection: [ids: number[]]; action: [operation: 'move' | 'discard', ids: number[]]; context: [value: DiffTextContext] }>();
+const display=useContextPreferences();
 const i18n = useLanguageStore(); const root = ref<HTMLElement>(); const hovered = ref<number | null>(null); const top = ref(0); const nativeSelection = ref(false);
 const rows = computed(() => {
   const source = selectableRows(props.diff.patch).filter(row => row.type === 'addition' || row.type === 'deletion' || row.type === 'context');
-  const highlighted = highlightCodeLines(source.map(line => line.text.slice(1)), props.diff.path);
+  const highlighted = display.value.syntax?highlightCodeLines(source.map(line => line.text.slice(1)), props.diff.path):source.map(line=>[{kind:'plain',text:line.text.slice(1)}]);
   return source.map((line, index) => ({ ...line, tokens: highlighted[index]! }));
 });
 const groups = computed(() => [...new Set(rows.value.map(row => row.hunk))].map(id => ({ id, rows: rows.value.filter(row => row.hunk === id), ids: rows.value.filter(row => row.hunk === id && row.selectable).map(row => row.id) })));
@@ -48,14 +50,14 @@ onMounted(() => document.addEventListener('selectionchange', selectionChanged));
 onUnmounted(() => document.removeEventListener('selectionchange', selectionChanged));
 </script>
 <template>
-  <div v-if="diff.kind === 'text' && rows.length" ref="root" class="diff-viewer" tabindex="0" role="region" :aria-label="i18n.t('changesDiff')" @mouseup="selectionChanged" @keyup="selectionChanged" @contextmenu="context">
+  <div v-if="diff.kind === 'text' && rows.length" ref="root" class="diff-viewer" :style="{fontFamily:display.diffFont,fontSize:display.diffSize+'px',tabSize:display.tabWidth}" tabindex="0" role="region" :aria-label="i18n.t('changesDiff')" @mouseup="selectionChanged" @keyup="selectionChanged" @contextmenu="context">
     <div v-for="group in groups" :key="group.id" class="diff-hunk" :tabindex="selectable ? 0 : undefined" @focus="hovered = group.id; top = 0" @mouseleave="hovered = null">
       <div v-if="selectable && hovered === group.id && (nativeSelection ? selected?.length : group.ids.length || selected?.length)" class="hunk-actions" :style="{ top: top + 'px' }" role="toolbar" :aria-label="i18n.t(selected?.length ? 'localSelectedLines' : 'localWholeBlock')" @mousedown.prevent>
         <button class="hunk-move" :disabled="disabled" @click="action('move', group.ids)">{{ i18n.t(diff.area === 'staged' ? 'editUnstage' : 'editStage') }}<span v-if="selected?.length"> ({{ selected.length }})</span></button>
         <button v-if="diff.area === 'working'" class="hunk-discard" :disabled="disabled" @click="action('discard', group.ids)">{{ i18n.t('localDiscard') }}</button>
       </div>
       <div v-for="line in group.rows" :key="line.id" class="diff-line" :class="[line.type, { 'line-selected': selected?.includes(line.id) }]" @mouseenter="hover(group.id, $event)">
-        <span class="line-number" aria-hidden="true">{{ line.oldLine }}</span><span class="line-number" aria-hidden="true">{{ line.newLine }}</span><code :data-line-id="line.id"><span v-for="(token, tokenIndex) in line.tokens" :key="tokenIndex" :class="`syntax-${token.kind}`">{{ token.text }}</span></code>
+        <span class="line-number" aria-hidden="true">{{ line.oldLine }}</span><span class="line-number" aria-hidden="true">{{ line.newLine }}</span><code :data-line-id="line.id" :style="{fontFamily:display.diffFont}"><span v-if="display.diffSigns" aria-hidden="true" class="diff-sign">{{ line.type==='addition'?'+':line.type==='deletion'?'−':' ' }}</span><span v-for="(token, tokenIndex) in line.tokens" :key="tokenIndex" :class="`syntax-${token.kind}`">{{ token.text }}</span></code>
       </div>
     </div>
   </div>
@@ -65,7 +67,7 @@ onUnmounted(() => document.removeEventListener('selectionchange', selectionChang
 .diff-viewer { overflow: auto; max-height: 70vh; background: var(--gc-bg); font-size: .85rem; line-height: 1.6; }
 .diff-viewer:focus-visible, .diff-hunk:focus-visible { outline: 2px solid var(--gc-violet); outline-offset: -2px; }
 .diff-hunk { position: relative; min-width: 100%; }
-.diff-line { display: flex; min-width: max-content; white-space: pre; font-family: monospace; }
+.diff-line { display: flex; min-width: max-content; white-space: pre; font-family: inherit; }
 .diff-line code { padding-inline: .75rem; color: var(--gc-text); }
 .diff-line code::selection { background: var(--gc-selection-bg); color: var(--gc-text); }
 .line-number { width: 3.5rem; flex-shrink: 0; text-align: right; padding-inline: .5rem; color: var(--gc-text-muted); user-select: none; border-right: 1px solid var(--gc-divider); }

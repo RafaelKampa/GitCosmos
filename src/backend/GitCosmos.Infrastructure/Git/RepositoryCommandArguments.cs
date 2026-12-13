@@ -97,6 +97,7 @@ public static class RepositoryCommandArguments
         };
         if (action.Operation == "commit")
         {
+                if(action.SignedOff)args.Add("--signoff");
                 if (!string.IsNullOrWhiteSpace(action.Description)) { args.Add("-m"); args.Add(action.Description); }
                 if (action.Amend) args.Add("--amend");
         }

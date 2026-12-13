@@ -1,3 +1,4 @@
+import {useApplicationSettings} from '../../../core/preferences/application-settings.store';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
@@ -125,3 +126,9 @@ it('preserves its draft and refuses commit or whole-file staging during an exter
 });
 
 it.each(['prepare','execute'] as const)('shows an error window for a failed normal commit at %s and keeps the message',async phase=>{const api=mock();api[phase].mockRejectedValueOnce(new ApiError('Commit failed'));const view=render();await fill(view);await view.get('form').trigger('submit');await flushPromises();expect(view.find('.review-dialog').exists()).toBe(true);expect(view.find('.commit-confirm').exists()).toBe(false);expect(view.get<HTMLInputElement>('input:not([type=checkbox])').element.value).toBe(' Subject ');view.getComponent(Dialog).vm.$emit('update:visible',false);await flushPromises();expect(view.find('.review-dialog').exists()).toBe(false);});
+
+it('uses context templates, message preferences and explicit signoff in the reviewed request',async()=>{
+ const settings=useApplicationSettings();settings.set('commitTemplate','Template subject\nTemplate body',{workspaceId:1});settings.set('signedOff',true,{workspaceId:1});settings.set('subjectLength',80,{workspaceId:1});settings.set('spellcheck',false,{workspaceId:1});
+ const prepare=vi.spyOn(RepositoryEditApiService.prototype,'prepare').mockResolvedValue(ok(plan));vi.spyOn(RepositoryEditApiService.prototype,'execute').mockResolvedValue(ok(result));const view=mount(RepositoryCommitForm,{props:{repositoryId:2,workspaceId:1,files:[file],hasCommits:true}});wrapper=view;
+ expect(view.get<HTMLInputElement>('input:not([type=checkbox])').element.value).toBe('Template subject');expect(view.get('input:not([type=checkbox])').attributes('maxlength')).toBe('80');await view.get('form').trigger('submit');await flushPromises();expect(prepare.mock.calls[0]![0]).toMatchObject({subject:'Template subject',description:'Template body',signedOff:true});
+});

@@ -58,6 +58,15 @@ public class RepositoryHistoryTests
             .ReturnsAsync(new LimitedGitOutput(0, "R100\0old\0file\0", false));
         return (new(runner.Object, inspector.Object), runner, inspector);
     }
+    [Fact]
+    public async Task HistoryOrderIsExplicitAndPartOfTheSnapshot()
+    {
+        var (reader,runner,_)=Fake();
+        var byDate=await reader.ReadOrderedAsync(Root,0,50,null,null,null,"date",default);
+        runner.Verify(x=>x.RunLimitedAsync(Root,It.Is<IReadOnlyList<string>>(args=>args.Contains("log")&&args.Contains("--date-order")&&!args.Contains("--topo-order")),It.IsAny<int>(),It.IsAny<CancellationToken>()),Times.Once);
+        var topological=await reader.ReadAsync(Root,0,50,null);Assert.NotEqual(byDate.Snapshot,topological.Snapshot);
+        await Assert.ThrowsAsync<ConflictAppException>(()=>reader.ReadOrderedAsync(Root,0,50,byDate.Snapshot,null,null,"topological",default));
+    }
 
     [Fact]
     public async Task PaginationKeepsReferenceSnapshotAndRejectsChangedReferences()

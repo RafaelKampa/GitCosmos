@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import {useContextPreferences} from '../../shared/composables/use-context-preferences';
+import AutoFetchMonitor from '../../features/operations/AutoFetchMonitor.vue';
+import NavigationTabs from '../navigation-tabs/NavigationTabs.vue';
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import CosmicProgressSpinner from '../../shared/components/cosmic-loading/CosmicProgressSpinner.vue';
 import { useLoadingStore } from '../../core/loading/loading.store';
@@ -16,6 +19,7 @@ import { useRepositoryActions } from '../../core/repositories/repository-actions
 import { useExplorerPreferences } from '../../core/preferences/explorer-preferences.store';
 import { useLanguageStore } from '../../core/i18n/language.store';
 const route = useRoute(); const explorer = useExplorerStore(); const preferences = useExplorerPreferences(); const i18n = useLanguageStore();
+const display=useContextPreferences();
 const context = computed(() => {
   const repositoryId = Number(route.params.repositoryId);
   if (repositoryId) return explorer.index.repositories.find(repo => repo.id === repositoryId)?.name ?? i18n.t('changesTitle');
@@ -36,7 +40,7 @@ onUnmounted(() => { actions.cancel(); explorer.cancel(); });
 onMounted(explorer.startAutoRefresh);
 </script>
 <template>
-  <div class="app-shell" :class="{ 'sidebar-collapsed': preferences.collapsed }" :style="{ '--explorer-width': preferences.sidebarWidth + 'px' }">
+  <div class="app-shell" :class="{ 'sidebar-collapsed': preferences.collapsed, 'no-change-indicators':!display.changeIndicators }" :style="{ '--explorer-width': preferences.sidebarWidth + 'px' }">
     <a class="skip-link" href="#app-content">{{ i18n.t('skipToContent') }}</a>
     <AppHeader />
 <ExplorerSidebar :active-repository-id="Number(route.params.repositoryId)" />
@@ -47,6 +51,7 @@ onMounted(explorer.startAutoRefresh);
 <span aria-hidden="true">/</span>
 <span aria-current="page">{{ context }}</span>
 </nav>
+      <NavigationTabs />
       <RouterView v-slot="{ Component }">
 <component :is="Component" @catalog-changed="explorer.refresh" />
 </RouterView>
@@ -55,6 +60,7 @@ onMounted(explorer.startAutoRefresh);
     <AuthenticationRecovery />
     <AccountConnectionMonitor />
     <OperationMonitor />
+    <AutoFetchMonitor />
     <footer class="app-status-bar">
 <span :class="{ offline: explorer.error }">
 <CosmicProgressSpinner v-if="loadingState.operations.some(item => !item.uncertain)" variant="ring" size="xs" />

@@ -5,6 +5,7 @@ namespace GitCosmos.Infrastructure.Data;
 
 public class GitCosmosDbContext(DbContextOptions<GitCosmosDbContext> options) : DbContext(options)
 {
+    public DbSet<DesktopPreferences> DesktopPreferences => Set<DesktopPreferences>();
     public DbSet<OperationHistory> OperationHistory => Set<OperationHistory>();
     public DbSet<BatchCommitMember> BatchCommitMembers => Set<BatchCommitMember>();
     public DbSet<WorkspaceHistoryCheckpoint> WorkspaceHistoryCheckpoints => Set<WorkspaceHistoryCheckpoint>();
@@ -19,6 +20,7 @@ public class GitCosmosDbContext(DbContextOptions<GitCosmosDbContext> options) : 
     public DbSet<GitAccount> GitAccounts => Set<GitAccount>();
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        modelBuilder.Entity<DesktopPreferences>(entity=>{entity.ToTable("desktop_preferences");entity.HasKey(x=>x.Id);});
         modelBuilder.Entity<WorkspaceHistoryPreferences>(entity => { entity.ToTable("workspace_history_preferences"); entity.HasKey(x => x.Id); });
         modelBuilder.Entity<BatchCommitMember>(entity =>
         {

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {useApplicationSettings} from '../../../core/preferences/application-settings.store';
 import CosmicActionIndicator from '../../../shared/components/cosmic-loading/CosmicActionIndicator.vue';
 import { useLoadingScope } from '../../../shared/composables/use-loading-scope';
 import CosmicProgressSpinner from '../../../shared/components/cosmic-loading/CosmicProgressSpinner.vue';
@@ -17,7 +18,9 @@ import type { RepositoryEditPlan, RepositoryEditRequest, RepositoryEditResult, M
 const props = defineProps<{ repositoryId: number; workspaceId: number; files: readonly GitFileChange[]; hasCommits: boolean; disabled?: boolean }>();
 const emit = defineEmits<{ busy: [value: boolean]; changed: [result: RepositoryEditResult, message: string] }>();
 const i18n = useLanguageStore(); const api = new RepositoryEditApiService(() => i18n.language, i18n.t);
-const subject = ref(''); const description = ref(''); const amend = ref(false); const options = ref(false);
+const commitSettings=computed(()=>useApplicationSettings().resolve(props));
+const template=commitSettings.value.commitTemplate.split(/\r?\n/);
+const subject = ref(template.shift()??''); const description = ref(template.join('\n')); const amend = ref(false); const options = ref(false);
 const busy = ref(false); const error = ref(''); const plan = ref<RepositoryEditPlan | null>(null);
 const stagedCount = computed(() => props.files.filter(file => file.indexStatus !== '.' && !file.isConflicted).length);
 const blocked = computed(() => busy.value || plan.value !== null);
@@ -26,7 +29,7 @@ let request: RepositoryEditRequest | undefined; let controller: AbortController 
 function message(cause: unknown) { return cause instanceof ApiError ? cause.message : i18n.t('editError'); }
 function make(operation: RepositoryEditRequest['operation'], paths: string[] = [], push = false): RepositoryEditRequest {
   return { repositoryId: props.repositoryId, workspaceId: props.workspaceId, operation, paths,
-    subject: operation === 'commit' ? subject.value.trim() : '', description: operation === 'commit' ? description.value : '', amend: operation === 'commit' && amend.value, push };
+    subject: operation === 'commit' ? subject.value.trim() : '', description: operation === 'commit' ? description.value : '', amend: operation === 'commit' && amend.value, push, ...(commitSettings.value.signedOff&&operation==='commit'?{signedOff:true}:{}) };
 }
 async function execute(value: RepositoryEditRequest, token: string, signal: AbortSignal) {
   const response = await api.execute(value, token, signal);
@@ -63,8 +66,9 @@ useLoadingScope(() => busy.value, { label: 'loadingOperation', repositoryId: () 
 </script>
 <template>
   <form class="repository-commit-form" :aria-busy="busy" @submit.prevent="prepare(make('commit'))" @keydown.esc="options = false">
-    <label>{{ i18n.t('commitMessage') }}<input v-model="subject" required maxlength="200" :disabled="blocked || disabled" :placeholder="i18n.t('editSubject')" /></label>
-    <label>{{ i18n.t('editDescription') }}<textarea v-model="description" maxlength="10000" rows="3" :disabled="blocked || disabled" /></label>
+    <label>{{ i18n.t('commitMessage') }}<input v-model="subject" required :maxlength="commitSettings.subjectLength" :spellcheck="commitSettings.spellcheck" :disabled="blocked || disabled" :placeholder="i18n.t('editSubject')" /></label>
+    <small v-if="commitSettings.columnGuide">{{ subject.length }} / {{ commitSettings.subjectLength }}</small>
+    <label>{{ i18n.t('editDescription') }}<textarea v-model="description" :spellcheck="commitSettings.spellcheck" maxlength="10000" rows="3" :disabled="blocked || disabled" /></label>
     <p v-if="error" role="alert">{{ error }}</p><p v-if="busy" role="status" class="cosmic-loading-section"><CosmicProgressSpinner variant="planet" size="lg" /> {{ i18n.t('editBusy') }}</p>
     <div class="commit-controls">
       <label class="amend-option"><input v-model="amend" type="checkbox" :disabled="blocked || disabled || !hasCommits" /> Amend</label>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {providePreferenceContext} from '../../../shared/composables/use-context-preferences';
 import CosmicLoadingStatus from '../../../shared/components/cosmic-loading/CosmicLoadingStatus.vue';
 import CosmicProgressSpinner from '../../../shared/components/cosmic-loading/CosmicProgressSpinner.vue';
 import { useLoadingScope } from '../../../shared/composables/use-loading-scope';
@@ -30,6 +31,7 @@ import GitContextSettingsDialog from '../../profiles/profile-context-settings/Gi
 import settingsIcon from '../../../shared/assets/icons/actions/git-settings-cosmic-violet.svg';
 
 const props = defineProps<{ workspaceId: number; repositoryId: number; embedded?: boolean; selectedFile?: DiffSelection }>();
+providePreferenceContext(props);
 const emit = defineEmits<{ busy: [value: boolean]; filesChanged: [value: RepositoryChanges] }>();
 const appearance = useExplorerAppearance();
 const i18n = useLanguageStore();

@@ -1,4 +1,6 @@
+import preferences from './preferences';
 export default {
+  ...preferences,
   whCommonBranches: 'Branches em comum',
   batchParallelismWarning: 'O paralelismo pode fazer com que a ordem de execução dos repositórios não seja respeitada.',
   wOperationHistory: 'Histórico de operações',

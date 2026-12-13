@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
+import {useContextPreferences} from '../../composables/use-context-preferences';
+const preferences=useContextPreferences();
 
 const props = defineProps<{ name: string; email: string }>();
 const source = ref('');
 const initials = computed(() => props.name.trim().split(/\s+/u).filter(Boolean).slice(0, 2).map(part => Array.from(part)[0]).join('').toLocaleUpperCase() || '?');
-watch(() => props.email, async (email, _, onCleanup) => {
+watch(() => preferences.value.avatars?props.email:'', async (email, _, onCleanup) => {
   let active = true;
   onCleanup(() => { active = false; });
   source.value = '';

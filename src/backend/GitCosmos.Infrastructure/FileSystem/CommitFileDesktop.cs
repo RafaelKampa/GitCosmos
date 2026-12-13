@@ -3,9 +3,10 @@ using System.Diagnostics;
 using GitCosmos.Application.Common.Exceptions;
 using GitCosmos.Application.Common.Localization;
 using GitCosmos.Application.Interfaces.Git;
+using GitCosmos.Application.Interfaces.Repositories;
 namespace GitCosmos.Infrastructure.FileSystem;
 
-public class CommitFileDesktop : ICommitFileDesktop
+public class CommitFileDesktop(IConfiguredTools? configured=null) : ICommitFileDesktop
 {
     protected virtual bool SupportsDesktop => OperatingSystem.IsWindows();
     protected virtual bool Exists(string path) => File.Exists(path);
@@ -26,7 +27,13 @@ public class CommitFileDesktop : ICommitFileDesktop
                 }
         return tools;
     }
-    public IReadOnlyList<CommitExternalTool> Tools() => Discover().Select(pair => new CommitExternalTool(pair.Key, pair.Value.Name)).ToArray();
+    public IReadOnlyList<CommitExternalTool> Tools() => Discover().Select(pair => new CommitExternalTool(pair.Key, pair.Value.Name)).Concat(configured?.Get("diff") is not null||configured?.Get("merge") is not null?[new CommitExternalTool("configured","Custom")]:Array.Empty<CommitExternalTool>()).ToArray();
+    private bool Custom(string kind,Dictionary<string,string> values)
+    {
+        var tool=configured?.Get(kind);if(tool is null)return false;
+        if(!SupportsDesktop||!Exists(tool.Path)||!tool.Path.EndsWith(".exe",StringComparison.OrdinalIgnoreCase))throw Failed();
+        Launch(tool.Path,tool.Arguments.Select(argument=>values.Aggregate(argument,(value,item)=>value.Replace("{"+item.Key+"}",item.Value,StringComparison.Ordinal))).ToArray());return true;
+    }
     private void Launch(string executable, params string[] args)
     {
         try
@@ -55,10 +62,11 @@ public class CommitFileDesktop : ICommitFileDesktop
     }
     public void Diff(string tool, string name, byte[] before, byte[] after)
     {
-        if (!Discover().TryGetValue(tool, out var installed)) throw Failed();
         var directory = CreateExportDirectory();
         var oldPath = Export(Path.Combine(directory, "before"), name, before);
         var newPath = Export(Path.Combine(directory, "after"), name, after);
+        if(tool=="configured"){if(!Custom("diff",new(){["left"]=oldPath,["right"]=newPath}))throw Failed();return;}
+        if (!Discover().TryGetValue(tool, out var installed)) throw Failed();
         if (tool == "vscode") Launch(installed.Path, "--new-window", "--disable-extensions", "--diff", oldPath, newPath);
         else Launch(installed.Path, "/diff", oldPath, newPath);
     }
@@ -76,6 +84,10 @@ public class CommitFileDesktop : ICommitFileDesktop
     }
     public void Merge(string tool, string fullPath, byte[] basis, byte[] ours, byte[] theirs)
     {
+        if(tool=="configured"){
+            if(!SupportsDesktop||!File.Exists(fullPath))throw Failed();var folder=CreateExportDirectory();
+            if(!Custom("merge",new(){["base"]=Export(Path.Combine(folder,"base"),Path.GetFileName(fullPath),basis),["left"]=Export(Path.Combine(folder,"ours"),Path.GetFileName(fullPath),ours),["right"]=Export(Path.Combine(folder,"theirs"),Path.GetFileName(fullPath),theirs),["result"]=fullPath}))throw Failed();return;
+        }
         if (!SupportsDesktop || !File.Exists(fullPath) || !Discover().TryGetValue(tool, out var installed)) throw Failed();
         var executable = installed.Path;
         if (tool == "visualstudio")

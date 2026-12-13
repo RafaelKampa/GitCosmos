@@ -1,3 +1,4 @@
+import {useApplicationSettings} from '../../../core/preferences/application-settings.store';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { mount, type VueWrapper } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
@@ -110,4 +111,11 @@ it('ignores text selections made only in the non-code line number columns', asyn
   await wrapper.get('.diff-viewer').trigger('contextmenu');
   expect(wrapper.emitted('context')).toBeUndefined();
   selection.removeAllRanges();
+});
+
+it('applies font, tab, syntax and optional diff signs without changing patch line selection',async()=>{
+ const settings=useApplicationSettings();settings.set('diffSigns',true);settings.set('syntax',false);settings.set('diffFont','Courier New');settings.set('diffSize',16);settings.set('tabWidth',8);
+ wrapper=mount(DiffViewer,{props:{diff:{path:'file.cs',area:'working',kind:'text',patch:'@@ -1,2 +1,2 @@\n context\n-old\n+new\n'}}});
+ expect(wrapper.findAll('.diff-sign').map(sign=>sign.text())).toEqual(['','−','+']);expect(wrapper.get('.diff-viewer').attributes('style')).toContain('16px');expect(wrapper.find('.syntax-keyword').exists()).toBe(false);
+ settings.set('diffSigns',false);await wrapper.vm.$nextTick();expect(wrapper.find('.diff-sign').exists()).toBe(false);
 });

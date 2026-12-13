@@ -4,7 +4,7 @@ using GitCosmos.Application.Common.Exceptions;
 using GitCosmos.Application.Common.Localization;
 using GitCosmos.Application.Interfaces.FileSystem;
 namespace GitCosmos.Infrastructure.FileSystem;
-public class RepositoryConsole : IRepositoryConsole
+public class RepositoryConsole(GitCosmos.Application.Interfaces.Repositories.IConfiguredTools? configured=null) : IRepositoryConsole
 {
     protected virtual bool SupportsDesktop => OperatingSystem.IsWindows();
     protected virtual bool Exists(string path) => File.Exists(path);
@@ -12,6 +12,7 @@ public class RepositoryConsole : IRepositoryConsole
     protected virtual Process? Start(ProcessStartInfo info) => Process.Start(info);
     protected virtual IEnumerable<(string Id, string Name, string Path)> Candidates()
     {
+        if(configured?.Get("shell") is {} custom)yield return ("configured","Custom",custom.Path);
         yield return ("powershell", "PowerShell 7", Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "PowerShell", "7", "pwsh.exe"));
         yield return ("powershell", "Windows PowerShell", Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "WindowsPowerShell", "v1.0", "powershell.exe"));
         foreach (var root in new[] { Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs") })
@@ -34,6 +35,7 @@ public class RepositoryConsole : IRepositoryConsole
         var info = new ProcessStartInfo(installed.Path) { WorkingDirectory = root, UseShellExecute = true, WindowStyle = ProcessWindowStyle.Normal };
         if (tool == "gitbash") info.ArgumentList.Add("--cd=" + root);
         else if (tool == "vscode") { info.ArgumentList.Add("--new-window"); info.ArgumentList.Add(root); }
+        else if(tool=="configured"){foreach(var argument in configured!.Get("shell")!.Arguments)info.ArgumentList.Add(argument.Replace("{result}",root,StringComparison.Ordinal));}
         else { info.ArgumentList.Add("-NoLogo"); info.ArgumentList.Add("-NoExit"); info.ArgumentList.Add("-NoProfile"); }
         try { using var process = Start(info) ?? throw Failed(); }
         catch (Exception cause) when (cause is Win32Exception or IOException or UnauthorizedAccessException) { throw Failed(); }

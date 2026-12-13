@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import {providePreferenceContext} from '../../../shared/composables/use-context-preferences';
+import {useApplicationSettings} from '../../../core/preferences/application-settings.store';
+import IssueLinks from '../../../shared/components/issue-links/IssueLinks.vue';
 import { useLoadingScope } from '../../../shared/composables/use-loading-scope';
 import CosmicProgressSpinner from '../../../shared/components/cosmic-loading/CosmicProgressSpinner.vue';
 import MaterialIcon from '../../../shared/components/material-icon/MaterialIcon.vue';
@@ -27,7 +30,13 @@ import CommitContextMenu from '../commit-context-menu/CommitContextMenu.vue';
 import { sameSnapshot } from '../../../shared/utils/same-snapshot';
 
 const props = defineProps<{ workspaceId: number; repositoryId: number; inspectSha?: string }>();
+providePreferenceContext(props);
 const i18n = useLanguageStore();
+const settings=useApplicationSettings();const hideDetails=ref(false),hideTags=ref(false),hideStashes=ref(false);
+watch(()=>settings.resolve(props).historyOrder,()=>void load());
+function activeOnly(){const name=useExplorerStore().index.repositories.find(repo=>repo.id===props.repositoryId)?.status?.branch;if(name)applyFilters({branch:name,search:filters.value.search});}
+function locateHead(){const target=commits.value.find(commit=>commit.refs.includes('HEAD'));if(target)void focusCommit(target.sha);}
+function collapseAll(){collapsedMerges.value=new Set(commits.value.filter(commit=>commit.parents.length>1).map(commit=>commit.sha));}
 const preferences = useExplorerPreferences();
 const layout = usePanelLayout();
 const workspaceLayout=useWorkspaceLayout();
@@ -43,7 +52,7 @@ const api = new RepositoryHistoryApiService(() => i18n.language, i18n.t);
 const accordionId = useId();
 const commits = ref<readonly GitCommit[]>([]);
 const collapsedMerges = ref(new Set<string>());
-const folded = computed(() => foldMergeHistory(commits.value, collapsedMerges.value));
+const folded = computed(() => foldMergeHistory(hideStashes.value?commits.value.filter(commit=>!commit.stashReference):commits.value, collapsedMerges.value));
 const rowHeight = (commit: GitCommit) => commit.refs.trim() ? 56 : 32;
 const expandedGraph = computed(() => buildCommitGraph(commits.value, rowHeight));
 const graph = computed(() => buildCommitGraph(folded.value.graphCommits, rowHeight,
@@ -187,6 +196,7 @@ useLoadingScope(() => loading.value || detailsLoading.value || diffLoading.value
 <template>
   <section class="repository-history" :class="{ 'repository-history--inspection': inspectSha }" :aria-label="i18n.t('repositoryHistoryTab')">
     <HistoryFilters v-if="!inspectSha" :workspace-id="workspaceId" :repository-id="repositoryId" :branch="filters.branch" :search="filters.search" @apply="applyFilters" />
+    <div v-if="!inspectSha" class="history-view-controls"><button type="button" @click="locateHead">{{ i18n.t('m8Head') }}</button><button type="button" @click="activeOnly">{{ i18n.t('m8Active') }}</button><button type="button" @click="collapseAll">{{ i18n.t('m8Collapse') }}</button><label><input v-model="hideDetails" type="checkbox"/>{{ i18n.t('m8HideDetails') }}</label><label><input v-model="hideTags" type="checkbox"/>{{ i18n.t('m8HideTags') }}</label><label><input v-model="hideStashes" type="checkbox"/>{{ i18n.t('m8HideStashes') }}</label></div>
     <div v-if="error"><p role="alert">{{ error }}</p><button class="history-retry" type="button" @click="load()">{{ i18n.t('diffRetry') }}</button></div>
     <p v-if="focusNotice" role="status">{{ focusNotice }}</p>
     <p v-if="loading" role="status" class="cosmic-loading-section"><CosmicProgressSpinner variant="planet" size="md" /> {{ i18n.t('historyLoading') }}</p>
@@ -205,7 +215,7 @@ useLoadingScope(() => loading.value || detailsLoading.value || diffLoading.value
           </span>
           <span class="commit-summary">
             <HorizontalScroll :content-key="commit.subject"><button type="button" class="commit-choice" :aria-pressed="selected === commit.sha" :title="commit.subject" @click="selectCommit(commit.sha)"><strong>{{ commit.subject }}</strong></button></HorizontalScroll>
-            <HorizontalScroll v-if="commit.refs.trim()" :content-key="commit.refs"><CommitReferences :value="commit.refs" /></HorizontalScroll>
+            <HorizontalScroll v-if="commit.refs.trim()" :content-key="commit.refs"><CommitReferences :value="commit.refs" :hide-tags="hideTags" /></HorizontalScroll>
           </span>
             <span class="commit-author" :title="commit.author + ' <' + commit.email + '>'"><AuthorAvatar :name="commit.author" :email="commit.email" /><span>{{ commit.author }}</span></span>
             <code class="commit-short-sha" :title="commit.sha">{{ commit.sha.slice(0, 8) }}</code>
@@ -215,7 +225,7 @@ useLoadingScope(() => loading.value || detailsLoading.value || diffLoading.value
         <button v-else-if="error" class="history-retry" type="button" :disabled="loading" @click="load(false)">{{ i18n.t('diffRetry') }}</button>
       </section>
       <ResizeHandle v-if="!inspectSha" v-model="layout.sizes.historyGraph" axis="y" :min="120" :max="2000" :label="i18n.t('resizeHistoryGraph')" />
-      <section class="commit-details" :class="{ 'commit-details--browser': detailTab !== 'commit' }" :aria-label="i18n.t('historyDetails')" :aria-busy="detailsLoading || diffLoading" :style="{ height: detailsHeight ? detailsHeight + 'px' : undefined }">
+      <section v-show="!hideDetails" class="commit-details" :class="{ 'commit-details--browser': detailTab !== 'commit' }" :aria-label="i18n.t('historyDetails')" :aria-busy="detailsLoading || diffLoading" :style="{ height: detailsHeight ? detailsHeight + 'px' : undefined }">
         <p v-if="detailsLoading" role="status" class="cosmic-loading-section"><CosmicProgressSpinner variant="planet" size="md" /> {{ i18n.t('historyLoading') }}</p>
         <div v-else-if="detailsError"><p role="alert">{{ detailsError }}</p><button class="commit-retry" type="button" @click="selectCommit(selected)">{{ i18n.t('diffRetry') }}</button></div>
         <template v-else-if="details">
@@ -225,7 +235,7 @@ useLoadingScope(() => loading.value || detailsLoading.value || diffLoading.value
           <template v-else>
           <div class="commit-author-details"><AuthorAvatar class="commit-large-avatar" :name="details.commit.author" :email="details.commit.email" /><div><small>{{ i18n.t('historyAuthor') }}</small><p><strong>{{ details.commit.author }}</strong> &lt;{{ details.commit.email }}&gt;</p><time>{{ formatCommitDate(details.commit.authoredAt, i18n.language) }}</time></div></div>
           <dl class="commit-metadata"><dt>SHA</dt><dd><code class="commit-sha">{{ details.commit.sha }}</code></dd><dt>{{ i18n.t('commitReferences') }}</dt><dd class="commit-detail-refs"><CommitReferences :value="details.commit.refs" /></dd><dt>{{ i18n.t('commitParents') }}</dt><dd class="commit-comparison"><span>{{ i18n.t(details.commit.parents.length ? 'historyFirstParent' : 'historyRoot') }}</span> <code v-for="parent in details.commit.parents" :key="parent">{{ parent }} </code></dd></dl>
-          <h2 class="commit-subject">{{ details.commit.subject }}</h2>
+          <h2 class="commit-subject"><IssueLinks :text="details.commit.subject" /></h2>
           <pre class="commit-message">{{ details.commit.message }}</pre>
           <p v-if="details.files.length === 0">{{ i18n.t('historyNoFiles') }}</p>
           <ul class="commit-files"><li v-for="(file, index) in details.files" :key="file.path">

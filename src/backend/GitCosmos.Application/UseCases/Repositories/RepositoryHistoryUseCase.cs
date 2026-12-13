@@ -28,6 +28,8 @@ public class RepositoryHistoryUseCase(IRepositoryCatalogRepository catalog, IWor
     {
         new RepositoryHistoryRequestValidator().ValidateAndThrowApp(request);
         var repository = await FindAsync(request.RepositoryId, request.WorkspaceId, cancellationToken);
+        if(request.Order is not ("topological" or "date")) throw new ValidationAppException(LocalizedText.Get("history.invalid"));
+        if(request.Order=="date")return CustomResponse<GitHistoryPage>.Ok(await reader.ReadOrderedAsync(repository.LocalPath,request.Page,request.PageSize,request.Snapshot,request.Branch,request.Search,request.Order,cancellationToken));
         return CustomResponse<GitHistoryPage>.Ok(string.IsNullOrEmpty(request.Branch) && string.IsNullOrWhiteSpace(request.Search)
             ? await reader.ReadAsync(repository.LocalPath, request.Page, request.PageSize, request.Snapshot, cancellationToken)
             : await reader.ReadFilteredAsync(repository.LocalPath, request.Page, request.PageSize, request.Snapshot, request.Branch, request.Search, cancellationToken));

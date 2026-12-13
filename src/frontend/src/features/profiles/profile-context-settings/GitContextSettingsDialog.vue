@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PreferenceSettings from '../../settings/PreferenceSettings.vue';
 import { computed, ref } from 'vue';
 import Dialog from '../../../shared/components/cosmic-dialog/CosmicDialog.vue';
 import helpIcon from '../../../shared/assets/icons/actions/git-help-cosmic-violet.svg';
@@ -28,6 +29,7 @@ const title = computed(() => i18n.t(props.kind === 'workspace' ? 'workspaceSetti
       </header>
       <ProfileScopePanel :repository-id="repositoryId" :workspace-id="workspaceId" @changed="emit('changed')" />
     </section>
+    <PreferenceSettings :repository-id="repositoryId" :workspace-id="workspaceId" />
     <ContextRenameCard :kind="kind" :repository-id="repositoryId" :workspace-id="workspaceId" :context-name="contextName" @changed="emit('changed')" />
     <section v-if="kind === 'repository' && repositoryId" class="settings-section-card repository-registration-card" :aria-label="i18n.t('repositoryRegistration')">
       <header class="settings-section-heading"><h2>{{ i18n.t('repositoryRegistration') }}</h2></header>

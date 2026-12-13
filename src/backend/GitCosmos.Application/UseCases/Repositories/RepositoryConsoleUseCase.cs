@@ -39,7 +39,7 @@ public class RepositoryConsoleUseCase(IRepositoryCatalogRepository catalog, IWor
     public async Task<CustomResponse<bool>> OpenAsync(RepositoryConsoleRequest request, CancellationToken ct)
     {
         var root = await Root(request, ct);
-        if (request.Tool is not ("gitbash" or "powershell" or "vscode") || !console.Tools().Any(tool => tool.Id == request.Tool)) throw new ValidationAppException(LocalizedText.Get("console.unavailable"));
+        if (request.Tool is not ("gitbash" or "powershell" or "vscode" or "configured") || !console.Tools().Any(tool => tool.Id == request.Tool)) throw new ValidationAppException(LocalizedText.Get("console.unavailable"));
         ct.ThrowIfCancellationRequested(); console.Open(root, request.Tool); return CustomResponse<bool>.Ok(true);
     }
     private static NotFoundAppException Missing() => new(LocalizedText.Get("repository.link_not_found"));

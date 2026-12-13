@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {useApplicationSettings} from '../../../core/preferences/application-settings.store';
 import CosmicLoadingStatus from '../../../shared/components/cosmic-loading/CosmicLoadingStatus.vue';
 import { useLoadingScope } from '../../../shared/composables/use-loading-scope';
 import CosmicDialogCommand from '../../../shared/components/cosmic-dialog/CosmicDialogCommand.vue';
@@ -19,7 +20,7 @@ const emit = defineEmits<{ busy: [value: boolean]; changed: [] }>();
 const i18n = useLanguageStore();
 const api = props.workspaceId === 0 ? new CatalogApiService(() => i18n.language, i18n.t) : new RepositoryCloneApiService(() => i18n.language, i18n.t);
 const remoteUrl = ref(props.initialRemoteUrl ?? '');
-const parentPath = ref('');
+const parentPath = ref(useApplicationSettings().resolve({workspaceId:props.workspaceId}).cloneFolder);
 const plan = ref<RepositoryClonePlan | null>(null);
 const reviewing = ref(false);
 const cloning = ref(false);

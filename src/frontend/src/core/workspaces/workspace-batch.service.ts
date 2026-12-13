@@ -1,3 +1,4 @@
+import {useApplicationSettings} from '../preferences/application-settings.store';
 import { RepositoryBranchApiService } from '../repositories/repository-branch-api.service';
 import { RepositoryEditApiService } from '../repositories/repository-edit-api.service';
 import { LocalFilesApiService } from '../repositories/local-files-api.service';
@@ -30,7 +31,7 @@ export class WorkspaceBatchService {
     const result:WorkspaceReview={input:{...input},error:'',commands:[],target:''};
     const scope={repositoryId:input.repositoryId,workspaceId:input.workspaceId};
     if(input.operation==='commit') {
-      const request={...scope,operation:'commit' as const,paths:[],subject:input.message.split('\n')[0]!,description:input.description??input.message.split('\n').slice(1).join('\n'),amend:false,push:false};
+      const request={...scope,operation:'commit' as const,paths:[],subject:input.message.split('\n')[0]!,description:input.description??input.message.split('\n').slice(1).join('\n'),amend:false,push:false,...(useApplicationSettings().resolve(input).signedOff?{signedOff:true}:{})};
       const plan=(await this.edit.prepare(request,signal)).result;if(!plan)throw new ApiError(this.t('editError'));
       result.item={commit:{request,token:plan.token},profileId:this.alternative('/api/RepositoryEdit/Execute',{request})};result.commands=[...plan.commands??[]];result.target=plan.head;
     } else if(input.operation==='stash') {

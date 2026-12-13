@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import DesktopSettings from './DesktopSettings.vue';
+import PreferenceSettings from './PreferenceSettings.vue';
 import ProfileSettings from '../profiles/profile-settings/ProfileSettings.vue';
 import AccountSettings from '../profiles/account-settings/AccountSettings.vue';
 import SshKeySettings from '../profiles/account-settings/SshKeySettings.vue';
@@ -14,5 +16,7 @@ const i18n = useLanguageStore();
 <SshKeySettings />
 <ProfileSettings />
 <WorkspaceHistorySettings />
+<PreferenceSettings />
+<DesktopSettings />
 </section>
 </template>

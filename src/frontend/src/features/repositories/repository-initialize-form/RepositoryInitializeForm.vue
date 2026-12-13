@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {useApplicationSettings} from '../../../core/preferences/application-settings.store';
 import CosmicActionIndicator from '../../../shared/components/cosmic-loading/CosmicActionIndicator.vue';
 import CosmicLoadingStatus from '../../../shared/components/cosmic-loading/CosmicLoadingStatus.vue';
 import { useLoadingScope } from '../../../shared/composables/use-loading-scope';
@@ -10,7 +11,7 @@ import ProfileScopePanel from '../../profiles/profile-scope-panel/ProfileScopePa
 import { RepositoryInitializationApiService } from '../../../core/repositories/repository-initialization-api.service';
 import { useLanguageStore } from '../../../core/i18n/language.store';
 import { ApiError } from '../../../core/api/api-error';
-const props=defineProps<{workspaceId:number;disabled?:boolean}>();const emit=defineEmits<{changed:[];busy:[value:boolean]}>();const i18n=useLanguageStore();const api=new RepositoryInitializationApiService(()=>i18n.language,i18n.t);const path=ref('');const branch=ref('main');const busy=ref(false);const selecting=ref(false);const error=ref('');const complete=ref(false);let controller:AbortController|undefined;
+const props=defineProps<{workspaceId:number;disabled?:boolean}>();const emit=defineEmits<{changed:[];busy:[value:boolean]}>();const i18n=useLanguageStore();const api=new RepositoryInitializationApiService(()=>i18n.language,i18n.t);const path=ref('');const branch=ref(useApplicationSettings().resolve(props).mainBranch);const busy=ref(false);const selecting=ref(false);const error=ref('');const complete=ref(false);let controller:AbortController|undefined;
 async function initialize(){if(busy.value||selecting.value||props.disabled||complete.value||!path.value.trim()||!branch.value.trim())return;busy.value=true;emit('busy',true);error.value='';complete.value=false;const signal=(controller=new AbortController()).signal;try{const result=await api.initialize({localPath:path.value.trim(),branch:branch.value.trim(),workspaceId:props.workspaceId},signal);if(!signal.aborted){if(!result.result)throw new Error();complete.value=true;emit('changed');}}catch(cause){if(!signal.aborted)error.value=cause instanceof ApiError?cause.message:i18n.t('initError');}finally{if(!signal.aborted){busy.value=false;emit('busy',false);}}}
 onUnmounted(()=>controller?.abort());
 useLoadingScope(() => busy.value || selecting.value, { label: 'loadingOperation' });

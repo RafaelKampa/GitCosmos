@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {useApplicationSettings} from '../../../core/preferences/application-settings.store';
 import CosmicLoadingStatus from '../../../shared/components/cosmic-loading/CosmicLoadingStatus.vue';
 import { useLoadingScope } from '../../../shared/composables/use-loading-scope';
 import { onUnmounted, ref } from 'vue';
@@ -11,9 +12,10 @@ import { CatalogApiService } from '../../../core/catalog/catalog-api.service';
 import { useLanguageStore } from '../../../core/i18n/language.store';
 import { ApiError } from '../../../core/api/api-error';
 import type { RepositoryImportResponse } from '../../../core/workspaces/models/responses/repository-import-response.model';
+const props=defineProps<{initialMode?:'local'|'clone'|'init'}>();
 const emit = defineEmits<{ close: []; changed: [] }>();
 const i18n = useLanguageStore(); const api = new CatalogApiService(() => i18n.language, i18n.t);
-const mode = ref<'local' | 'clone' | 'init'>('local'); const path = ref(''); const busy = ref(false); const selecting = ref(false);
+const mode = ref<'local' | 'clone' | 'init'>(props.initialMode??'local'); const path = ref(useApplicationSettings().global.discoveryFolder); const busy = ref(false); const selecting = ref(false);
 const error = ref(''); const result = ref<RepositoryImportResponse | null>(null); const message = ref('');
 let request: AbortController | undefined;
 async function add() {

@@ -35,6 +35,21 @@ namespace GitCosmos.Infrastructure.Migrations.Ef
                     b.ToTable("batch_commit_members", (string)null);
                 });
 
+            modelBuilder.Entity("GitCosmos.Domain.Entities.DesktopPreferences", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Json")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("desktop_preferences", (string)null);
+                });
+
             modelBuilder.Entity("GitCosmos.Domain.Entities.GitAccount", b =>
                 {
                     b.Property<int>("Id")
@@ -422,9 +437,9 @@ namespace GitCosmos.Infrastructure.Migrations.Ef
 
                     b.HasIndex("WorkspaceId", "BatchCommitId");
 
-                    b.HasIndex("WorkspaceId", "Timestamp");
-
                     b.HasIndex("WorkspaceId", "Sha");
+
+                    b.HasIndex("WorkspaceId", "Timestamp");
 
                     b.ToTable("workspace_history_commits", (string)null);
                 });

@@ -10,6 +10,7 @@ import { useLanguageStore } from '../../../core/i18n/language.store';
 import { ApiError } from '../../../core/api/api-error';
 import { useExplorerPreferences } from '../../../core/preferences/explorer-preferences.store';
 import { useExplorerStore } from '../../../core/catalog/explorer.store';
+import {useApplicationSettings} from '../../../core/preferences/application-settings.store';
 import CommitContextMenu from '../commit-context-menu/CommitContextMenu.vue';
 import HistoryFilters from './HistoryFilters.vue';
 import CommitFileMenu from '../commit-file-menu/CommitFileMenu.vue';
@@ -37,6 +38,43 @@ function mock() {
   const diff = vi.spyOn(RepositoryHistoryApiService.prototype, 'getDiff').mockResolvedValue(ok(patch));
   return { list, detail, diff };
 }
+it('locates HEAD, filters the active branch and reloads when the configured order changes',async()=>{
+ const api=mock(),view=render();await flushPromises();
+ const controls=view.findAll('.history-view-controls button');
+ await controls[0]!.trigger('click');expect(api.detail).not.toHaveBeenCalled();
+ await controls[1]!.trigger('click');expect(api.list).toHaveBeenCalledTimes(1);
+ const repo={id:2,name:'Repo',localPath:'C:/repo',workspaceIds:[1],state:'clean' as const,status:null,error:null};
+ useExplorerStore().index.repositories=[repo];await controls[1]!.trigger('click');expect(api.list).toHaveBeenCalledTimes(1);
+ useExplorerStore().index.repositories=[{...repo,status:{branch:'main',isDetached:false,hasCommits:true,changedFiles:0,added:0,modified:0,deleted:0,renamed:0,untracked:0,conflicted:0,staged:0,unstaged:0}}];
+ api.list.mockResolvedValue(ok({...page,commits:[{...commit,refs:'HEAD -> refs/heads/main'}]}));
+ await controls[1]!.trigger('click');await flushPromises();
+ expect(view.getComponent(HistoryFilters).props('branch')).toBe('main');
+ expect(api.list).toHaveBeenLastCalledWith(1,2,0,null,expect.any(AbortSignal),{branch:'main',search:''});
+ await controls[0]!.trigger('click');await flushPromises();expect(view.get('.history-row.selected').attributes('data-sha')).toBe(commit.sha);
+ const calls=api.list.mock.calls.length;useApplicationSettings().set('historyOrder','date',{repositoryId:2});await flushPromises();expect(api.list).toHaveBeenCalledTimes(calls+1);
+});
+it('collapses merge lanes and toggles details, tags and stashes without changing Git history',async()=>{
+ const api=mock(),merge={...commit,sha:'merge',parents:['main','side']},stash={...commit,sha:'stash',refs:'stash@{0}',stashReference:'stash@{0}'};
+ api.list.mockResolvedValue(ok({...page,commits:[merge,{...commit,sha:'side',refs:'',parents:['root']},{...commit,sha:'main',parents:['root']},{...commit,sha:'root',refs:'',parents:[]},stash]}));
+ const view=render();await flushPromises();await view.findAll('.history-view-controls button')[2]!.trigger('click');expect(view.get('.merge-toggle').attributes('aria-expanded')).toBe('false');
+ const boxes=view.findAll('.history-view-controls input');
+ const detailsPanel=view.get<HTMLElement>('.commit-details');
+ expect(detailsPanel.element.style.display).not.toBe('none');
+ await boxes[0]!.setValue(true);
+ expect((boxes[0]!.element as HTMLInputElement).checked).toBe(true);
+ expect(detailsPanel.element.style.display).toBe('none');
+ await boxes[0]!.setValue(false);
+ expect((boxes[0]!.element as HTMLInputElement).checked).toBe(false);
+ expect(detailsPanel.element.style.display).not.toBe('none');
+ await boxes[1]!.setValue(true);expect(view.find('.tag').exists()).toBe(false);await boxes[1]!.setValue(false);
+ await view.get('[data-sha="stash"]').trigger('dblclick');await flushPromises();expect(view.getComponent(CommitContextMenu).props('apply')).toBe(true);view.getComponent(CommitContextMenu).vm.$emit('close');await flushPromises();
+ await boxes[2]!.setValue(true);expect(view.find('[data-sha="stash"]').exists()).toBe(false);await boxes[2]!.setValue(false);expect(view.find('[data-sha="stash"]').exists()).toBe(true);
+ await view.get('[data-sha="merge"]').trigger('dblclick');expect(view.findComponent(CommitContextMenu).exists()).toBe(false);expect(api.list).toHaveBeenCalledTimes(1);
+});
+it('retries a failed first page from the list retry control',async()=>{
+ const api=mock();api.list.mockRejectedValueOnce(new ApiError('Unavailable'));const view=render();await flushPromises();
+ await view.get('.history-list .history-retry').trigger('click');await flushPromises();expect(view.find('[role=alert]').exists()).toBe(false);expect(view.find('.history-row').exists()).toBe(true);
+});
 it('inspects a workspace commit directly without requesting or drawing another history graph',async()=>{
   const api=mock();wrapper=mount(RepositoryHistory,{props:{workspaceId:5,repositoryId:2,inspectSha:commit.sha},global:{stubs:{CommitContextMenu:true}}});const view=wrapper;await flushPromises();
   expect(api.detail).toHaveBeenCalledWith(5,2,commit.sha,expect.any(AbortSignal));expect(api.list).not.toHaveBeenCalled();expect(view.findComponent(HistoryFilters).exists()).toBe(false);expect(view.find('.history-list').exists()).toBe(false);expect(view.findAll('.commit-detail-tabs button')).toHaveLength(3);

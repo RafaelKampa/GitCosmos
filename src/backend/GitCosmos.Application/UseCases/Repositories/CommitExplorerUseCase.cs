@@ -33,7 +33,7 @@ public class CommitExplorerUseCase(IRepositoryCatalogRepository catalog, IWorksp
     }
     public async Task<CustomResponse<bool>> DesktopAsync(CommitDesktopRequest r, CancellationToken ct)
     {
-        if (r.Action is not ("open" or "reveal" or "diff") || r.Action == "diff" && r.Tool is not ("vscode" or "visualstudio")) throw new ValidationAppException(LocalizedText.Get("edit.invalid"));
+        if (r.Action is not ("open" or "reveal" or "diff") || r.Action == "diff" && r.Tool is not ("vscode" or "visualstudio" or "configured")) throw new ValidationAppException(LocalizedText.Get("edit.invalid"));
         await explorer.DesktopAsync(await RootAsync(r.File, true, ct), r, ct); return CustomResponse<bool>.Ok(true);
     }
 }

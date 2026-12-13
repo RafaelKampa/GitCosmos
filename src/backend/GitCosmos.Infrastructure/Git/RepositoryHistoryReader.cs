@@ -64,11 +64,12 @@ public class RepositoryHistoryReader(IBoundedGitProcessRunner runner, IGitReposi
     public Task<GitHistoryPage> ReadAsync(string localPath, int page, int pageSize, string? snapshot, CancellationToken cancellationToken = default) =>
         ReadFilteredAsync(localPath, page, pageSize, snapshot, null, null, cancellationToken);
 
-    public Task<GitHistoryPage> ReadFilteredAsync(string localPath, int page, int pageSize, string? snapshot, string? branch, string? search, CancellationToken cancellationToken = default) =>
+    public Task<GitHistoryPage> ReadFilteredAsync(string localPath, int page, int pageSize, string? snapshot, string? branch, string? search, CancellationToken cancellationToken = default) => ReadOrderedAsync(localPath,page,pageSize,snapshot,branch,search,"topological",cancellationToken);
+    public Task<GitHistoryPage> ReadOrderedAsync(string localPath, int page, int pageSize, string? snapshot, string? branch, string? search, string order, CancellationToken cancellationToken) =>
         ReadAsync(localPath, async () =>
         {
             search = search?.Trim();
-            string Scoped(string value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value + "\0" + branch + "\0" + search)));
+            string Scoped(string value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value + "\0" + branch + "\0" + search + "\0" + order)));
             var stashes = await StashesAsync(localPath, cancellationToken);
             string StashSnapshot(IReadOnlyList<GitCommit> entries) => string.Join('\0', entries.Select(entry => entry.Sha));
             var stashSnapshot = StashSnapshot(stashes);
@@ -93,7 +94,7 @@ public class RepositoryHistoryReader(IBoundedGitProcessRunner runner, IGitReposi
                 cancellationToken.ThrowIfCancellationRequested();
                 var count = scanning ? 200 : pageSize + 1;
                 var output = await RunAsync(localPath,
-                    ["log", "--single-worktree", "--topo-order", "--no-color", "--no-show-signature", "--no-notes", "--encoding=UTF-8", "--decorate=full", "-z",
+                    ["log", "--single-worktree", order=="date"?"--date-order":"--topo-order", "--no-color", "--no-show-signature", "--no-notes", "--encoding=UTF-8", "--decorate=full", "-z",
                         "--format=" + GitHistoryParser.Format, "--skip=" + offset, "--max-count=" + count, .. revisions, "--"], cancellationToken);
                 var commits = GitHistoryParser.ParseCommits(output);
                 foreach (var commit in commits)

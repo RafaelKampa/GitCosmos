@@ -1,0 +1,4 @@
+import {it,expect,vi} from 'vitest';import {ApplicationSettingsApiService} from './application-settings-api.service';
+it('uses dedicated settings endpoints and preserves identity and argument payloads',async()=>{
+ const fetch=vi.fn().mockImplementation(async()=>new Response(JSON.stringify({success:true,result:true,errors:[],messages:[]})));vi.stubGlobal('fetch',fetch);try{const api=new ApplicationSettingsApiService(()=>'en',()=>''),identity={name:'User',email:'user@example.com'},tools={diff:null,merge:null,shell:null};await api.getSettings();await api.saveIdentity(identity);await api.saveTools(tools);expect(fetch.mock.calls.map(call=>call[0])).toEqual(['/api/ApplicationSettings/Get','/api/ApplicationSettings/SaveIdentity','/api/ApplicationSettings/SaveTools']);expect(JSON.parse(fetch.mock.calls[1]![1].body)).toEqual(identity);expect(JSON.parse(fetch.mock.calls[2]![1].body)).toEqual(tools);}finally{vi.unstubAllGlobals();}
+});

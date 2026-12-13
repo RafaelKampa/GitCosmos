@@ -1,6 +1,8 @@
+import {createPinia,setActivePinia} from 'pinia';
+import {useApplicationSettings} from '../preferences/application-settings.store';
 import { afterEach, expect, it, vi } from 'vitest';
 import { RepositoryHistoryApiService } from './repository-history-api.service';
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {vi.unstubAllGlobals();setActivePinia(undefined);});
 
 it('encodes scoped history, snapshots, commit identifiers and literal paths with cancellation and language', async () => {
   const fetchMock = vi.fn().mockImplementation(async () => new Response(JSON.stringify({ success: true, result: {}, errors: [], messages: [] })));
@@ -23,4 +25,8 @@ it('encodes scoped history, snapshots, commit identifiers and literal paths with
   ]);
   expect(fetchMock).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ headers: { 'Accept-Language': 'es' } }));
   source.abort(); expect((fetchMock.mock.calls[0]![1] as RequestInit).signal!.aborted).toBe(true);
+});
+
+it('sends the effective context history ordering without changing other filters',async()=>{
+ setActivePinia(createPinia());localStorage.clear();const fetch=vi.fn().mockImplementation(async()=>new Response(JSON.stringify({success:true,result:{},errors:[],messages:[]})));vi.stubGlobal('fetch',fetch);const settings=useApplicationSettings();settings.set('historyOrder','date',{workspaceId:3});const api=new RepositoryHistoryApiService(()=>'en',()=>'error');await api.getHistory(3,1,0,null);expect(fetch.mock.calls[0]![0]).toContain('order=date');await api.getHistory(0,1,0,null);expect(fetch.mock.calls[1]![0]).not.toContain('order=');
 });

@@ -9,6 +9,7 @@ public static class LocalizedText
         ["pt-BR"] = new()
         {
             ["workspace.batch_preferences"] = "Informe um intervalo entre 0 e 60 minutos e uma correspondência entre 0 e 100%.",
+            ["settings.invalid"] = "Informe nome/e-mail válidos e executáveis existentes com argumentos válidos.",
             ["operation.invalid"] = "Informe um lote válido com até 100 repositórios e paralelismo de 1 a 100.",
             ["operation.missing"] = "A execução não está disponível no histórico.",
             ["operation.full"] = "A fila está cheia. Aguarde uma execução terminar.",
@@ -165,6 +166,7 @@ public static class LocalizedText
         ["es"] = new()
         {
             ["workspace.batch_preferences"] = "Indique un intervalo entre 0 y 60 minutos y una similitud entre 0 y 100%.",
+            ["settings.invalid"] = "Indica nombre/correo válidos y ejecutables existentes con argumentos válidos.",
             ["operation.invalid"] = "Indica un lote válido de hasta 100 repositorios y un paralelismo de 1 a 100.",
             ["operation.missing"] = "La ejecución no está disponible en el historial.",
             ["operation.full"] = "La cola está llena. Espera a que termine una ejecución.",
@@ -321,6 +323,7 @@ public static class LocalizedText
         ["en"] = new()
         {
             ["workspace.batch_preferences"] = "Enter a time window between 0 and 60 minutes and a similarity between 0 and 100%.",
+            ["settings.invalid"] = "Provide a valid name/email and existing executables with valid arguments.",
             ["operation.invalid"] = "Provide a valid batch of up to 100 repositories and parallelism from 1 to 100.",
             ["operation.missing"] = "The execution is not available in history.",
             ["operation.full"] = "The queue is full. Wait for an execution to finish.",

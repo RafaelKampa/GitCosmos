@@ -206,22 +206,22 @@ Open port 5210 in your browser ([http://localhost:5210](http://localhost:5210)).
 - [x] Validate functional scenarios with different histories, branches, and remotes, conflicts, context profiles and explicit alternatives, workspaces containing multiple repositories, accessibility, pt-BR/es/en, and Cosmic Dark/Light.
 - [x] Have the user manually rerun suites and check minimum coverage for the final fixes. Approval confirmed on December 10, 2026.
 
-### Milestone 8 — Settings center, preferences, and navigation
+### Milestone 8 — Settings center, preferences, and navigation (implemented; validation pending)
 
-- [ ] Organize general settings into sections/cards; expand workspace and repository dialogs, indicating the source and inheritance of each value.
-- [ ] Keep Git actions and view controls in dedicated menus; settings gears use a subtle, accessible animation that respects reduced motion without shifting page content.
-- [ ] Centralize shortcuts to open, initialize, and clone; implement quick search for repositories, workspaces, and commands.
-- [ ] Define and implement internal tab navigation, opening/closing, and tab restoration, without confusing closing a tab with removing a registration.
-- [ ] Configure default folders for repository discovery and clone destinations.
-- [ ] Configure diff fonts, optional addition/deletion signs (disabled by default), syntax highlighting, and tab width.
-- [ ] Configure topological/date ordering, change indicators, compact labels, and space substitution in branch names.
-- [ ] Configure subject length, a column guide, and message spell checking; global/context-specific templates and a Signed-off-by option.
-- [ ] Explicitly read/edit the global Git identity, distinguish it from context profiles, and offer avatar settings.
-- [ ] Configure external diff/merge tools and the default shell, with validated paths and arguments, preserving already detected tools.
-- [ ] Configure global and context-specific issue links.
-- [ ] Add controls for local changes/all commits, locating HEAD, hiding details/tags/stashes, collapsing merges, and filtering the active branch while preserving selection and scroll position.
-- [ ] Configure the main branch and a no-fast-forward merge preference per context.
-- [ ] Integrate automatic fetch preferences with the Milestone 7 executor, separately from local monitoring and without implicitly performing publishing mutations.
+- [x] Organize general settings into sections/cards; expand workspace and repository dialogs, indicating the source and inheritance of each value.
+- [x] Keep Git actions and view controls in dedicated menus; settings gears use a subtle, accessible animation that respects reduced motion without shifting page content.
+- [x] Centralize shortcuts to open, initialize, and clone; implement quick search for repositories, workspaces, and commands.
+- [x] Define and implement internal tab navigation, opening/closing, and tab restoration, without confusing closing a tab with removing a registration.
+- [x] Configure default folders for repository discovery and clone destinations.
+- [x] Configure diff fonts, optional addition/deletion signs (disabled by default), syntax highlighting, and tab width.
+- [x] Configure topological/date ordering, change indicators, compact labels, and space substitution in branch names.
+- [x] Configure subject length, a column guide, and message spell checking; global/context-specific templates and a Signed-off-by option.
+- [x] Explicitly read/edit the global Git identity, distinguish it from context profiles, and offer avatar settings.
+- [x] Configure external diff/merge tools and the default shell, with validated paths and arguments, preserving already detected tools.
+- [x] Configure global and context-specific issue links.
+- [x] Add controls for local changes/all commits, locating HEAD, hiding details/tags/stashes, collapsing merges, and filtering the active branch while preserving selection and scroll position.
+- [x] Configure the main branch and a no-fast-forward merge preference per context.
+- [x] Integrate automatic fetch preferences with the Milestone 7 executor, separately from local monitoring and without implicitly performing publishing mutations.
 - [ ] Validate persistence, inheritance, pt-BR/es/en, Cosmic Dark/Light, keyboard navigation, and reduced motion, with the required tests and coverage.
 
 ### Milestone 9 — Advanced Git operations

@@ -203,3 +203,6 @@ h3 { font-size: 1.05rem; }
 
 /* Keep the disclosure glyph inset without shrinking the available label area. */
 select { appearance: none; padding-right: 2.2rem; background-image: url('../assets/icons/git/git-chevron-down.svg'); background-repeat: no-repeat; background-position: right 10px center; background-size: 12px; }
+.settings-link, .settings-link:hover { text-decoration: none; }
+.context-settings-trigger:hover img{transform:rotate(45deg)}.context-settings-trigger img{transition:transform .2s ease}@media(prefers-reduced-motion:reduce){.context-settings-trigger img{transition:none;transform:none!important}}
+.no-change-indicators .local-changes-dot{display:none}.app-shell.no-change-indicators .has-local-changes.has-local-changes{color:var(--gc-text)}.history-view-controls{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin-bottom:.5rem}.history-view-controls label{display:flex;align-items:center;gap:.3rem}

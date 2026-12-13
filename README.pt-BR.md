@@ -206,22 +206,22 @@ Acesse pelo navegador a porta 5210 ([http://localhost:5210](http://localhost:521
 - [x] Validar cenários funcionais com históricos, branches e remotes diferentes, conflitos, perfis por contexto e alternativa explícita, workspaces com múltiplos repositórios, acessibilidade, pt-BR/es/en e Cosmic Dark/Light.
 - [x] Reexecutar suítes e conferir cobertura mínima das correções finais, manualmente pelo usuário. Aprovação confirmada em 10/12/2026.
 
-### Milestone 8 — Central de configurações, preferências e navegação
+### Milestone 8 — Central de configurações, preferências e navegação (implementada; validação pendente)
 
-- [ ] Organizar configurações gerais em seções/cards; expandir os dialogs de workspace e repositório, indicando a origem e a herança de cada valor.
-- [ ] Manter ações Git e controles de visualização em menus próprios; engrenagens abrem configurações com animação discreta, acessível e compatível com movimento reduzido, sem deslocar o conteúdo da página.
-- [ ] Centralizar atalhos para abrir, inicializar e clonar; implementar busca rápida de repositórios, workspaces e comandos.
-- [ ] Definir e implementar navegação por abas internas, abertura/fechamento e restauração de abas, sem confundir fechar aba com remover cadastro.
-- [ ] Cadastrar pastas padrão para descoberta de repositórios e destino de clonagens.
-- [ ] Configurar fonte dos diffs, exibição opcional de sinais de adição/remoção (desativados por padrão), destaque de sintaxe e largura de tabulação.
-- [ ] Configurar ordem topológica/por data, indicadores de alterações, labels compactas e substituição de espaços em nomes de branches.
-- [ ] Configurar comprimento do assunto, guia de coluna e correção ortográfica das mensagens; templates globais/por contexto e opção de Signed-off-by.
-- [ ] Ler/editar explicitamente identidade Git global, diferenciando-a dos perfis por contexto, e oferecer configuração de avatares.
-- [ ] Cadastrar ferramentas externas de diff/merge e shell padrão, com caminhos e argumentos validados, preservando as ferramentas já detectadas.
-- [ ] Configurar links de issues globais e por contexto.
-- [ ] Adicionar controles para alterações locais/todos os commits, localizar HEAD, ocultar detalhes/tags/stashes, recolher merges e filtrar a branch ativa, preservando seleção e rolagem.
-- [ ] Configurar branch principal e preferência de merge sem fast-forward por contexto.
-- [ ] Integrar preferências de fetch automático ao executor da Milestone 7, separadas do monitoramento local e sem executar mutações de publicação implicitamente.
+- [x] Organizar configurações gerais em seções/cards; expandir os dialogs de workspace e repositório, indicando a origem e a herança de cada valor.
+- [x] Manter ações Git e controles de visualização em menus próprios; engrenagens abrem configurações com animação discreta, acessível e compatível com movimento reduzido, sem deslocar o conteúdo da página.
+- [x] Centralizar atalhos para abrir, inicializar e clonar; implementar busca rápida de repositórios, workspaces e comandos.
+- [x] Definir e implementar navegação por abas internas, abertura/fechamento e restauração de abas, sem confundir fechar aba com remover cadastro.
+- [x] Cadastrar pastas padrão para descoberta de repositórios e destino de clonagens.
+- [x] Configurar fonte dos diffs, exibição opcional de sinais de adição/remoção (desativados por padrão), destaque de sintaxe e largura de tabulação.
+- [x] Configurar ordem topológica/por data, indicadores de alterações, labels compactas e substituição de espaços em nomes de branches.
+- [x] Configurar comprimento do assunto, guia de coluna e correção ortográfica das mensagens; templates globais/por contexto e opção de Signed-off-by.
+- [x] Ler/editar explicitamente identidade Git global, diferenciando-a dos perfis por contexto, e oferecer configuração de avatares.
+- [x] Cadastrar ferramentas externas de diff/merge e shell padrão, com caminhos e argumentos validados, preservando as ferramentas já detectadas.
+- [x] Configurar links de issues globais e por contexto.
+- [x] Adicionar controles para alterações locais/todos os commits, localizar HEAD, ocultar detalhes/tags/stashes, recolher merges e filtrar a branch ativa, preservando seleção e rolagem.
+- [x] Configurar branch principal e preferência de merge sem fast-forward por contexto.
+- [x] Integrar preferências de fetch automático ao executor da Milestone 7, separadas do monitoramento local e sem executar mutações de publicação implicitamente.
 - [ ] Validar persistência, herança, pt-BR/es/en, Cosmic Dark/Light, teclado e movimento reduzido, com testes e cobertura exigidos.
 
 ### Milestone 9 — Operações Git avançadas

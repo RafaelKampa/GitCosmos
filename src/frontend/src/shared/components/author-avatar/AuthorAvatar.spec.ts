@@ -1,6 +1,9 @@
-import { afterEach, expect, it, vi } from 'vitest';
+import {createPinia,setActivePinia} from 'pinia';
+import {useApplicationSettings} from '../../../core/preferences/application-settings.store';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 import AuthorAvatar from './AuthorAvatar.vue';
+beforeEach(()=>{localStorage.clear();setActivePinia(createPinia());});
 afterEach(() => vi.unstubAllGlobals());
 
 it('uses a hash of the normalized email for the photo and falls back to initials on image errors', async () => {
@@ -36,4 +39,8 @@ it('ignores a hash result after the email changes or the component unmounts', as
   let finish!: (value: ArrayBuffer) => void;
   digest.mockReturnValueOnce(new Promise<ArrayBuffer>(done => { finish = done; }));
   await view.setProps({ email: 'new@example.com' }); view.unmount(); finish(new Uint8Array([2]).buffer); await flushPromises();
+});
+
+it('does not request Gravatar when images are disabled',async()=>{
+ const digest=vi.fn();vi.stubGlobal('crypto',{subtle:{digest}});useApplicationSettings().set('avatars',false);const view=mount(AuthorAvatar,{props:{name:'User Name',email:'user@example.com'}});try{await flushPromises();expect(digest).not.toHaveBeenCalled();expect(view.text()).toBe('UN');}finally{view.unmount();}
 });

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {useApplicationSettings} from '../../../core/preferences/application-settings.store';
 import { computed,onUnmounted,ref,watch } from 'vue';
 import Select from 'primevue/select';
 import InputText from 'primevue/inputtext';
@@ -24,7 +25,8 @@ const appearance=useExplorerAppearance();
 const stashApi=new RepositoryStashApiService(()=>i18n.language,i18n.t),branchApi=new RepositoryBranchApiService(()=>i18n.language,i18n.t);
 const choices=ref<Record<number,{label:string;value:string}[]>>({});const destinations=ref<Record<number,string>>({});const discovering=ref<Record<number,boolean>>({});
 const discovery=new Map<number,AbortController>();
-const kind=ref<WorkspaceOperation>('commit'),scope=ref('all'),message=ref(''),description=ref(''),reference=ref(''),tag=ref('');
+const commitTemplate=useApplicationSettings().resolve(props).commitTemplate.split(/\r?\n/);
+const kind=ref<WorkspaceOperation>('commit'),scope=ref('all'),message=ref(commitTemplate.shift()??''),description=ref(commitTemplate.join('\n')),reference=ref(''),tag=ref('');
 const drafts=ref<Record<number,Partial<WorkspaceBatchInput>>>({});const reviews=ref<WorkspaceReview[]>([]);const reviewing=ref(false);const submitting=ref(false);const executionId=ref('');const error=ref('');
 const key=computed(()=>'workspace:'+props.workspaceId);preferences.scope(key.value);
 const targets=computed(()=>order.ordered(key.value,props.repositories.map(repo=>repo.id)).map(id=>props.repositories.find(repo=>repo.id===id)!).filter(repo=>scope.value==='all'||preferences.selected[key.value]?.includes(repo.id)).map(repo=>({...repo,name:appearance.name(repo.id,repo.name)})));
@@ -34,7 +36,7 @@ const current=computed(()=>operations.executions.find(item=>item.id===executionI
 const readyItems=computed(()=>reviews.value.flatMap(row=>row.item&&!row.error?[row.item]:[]));
 const locked=computed(()=>reviewing.value||submitting.value||!!executionId.value||reviews.value.length>0);
 let controller:AbortController|undefined;
-function draft(id:number){return drafts.value[id]??(drafts.value[id]={mergeOption:'default'});}
+function draft(id:number){return drafts.value[id]??(drafts.value[id]={mergeOption:useApplicationSettings().resolve({repositoryId:id,workspaceId:props.workspaceId}).noFastForward?'noFastForward':'default'});}
 async function discover(repo:WorkspaceSource,event:Event){
   if(!(event.target as HTMLDetailsElement).open||!['stashApply','merge','rebase','tag'].includes(kind.value))return;
   discovery.get(repo.id)?.abort();const controller=new AbortController();discovery.set(repo.id,controller);discovering.value[repo.id]=true;
@@ -88,7 +90,7 @@ onUnmounted(()=>{controller?.abort();for(const value of discovery.values())value
       <label v-if="kind==='tag'">{{ i18n.t('wbTagName') }}<InputText v-model="tag" :disabled="locked" /></label>
     </div>
     <section v-if="['commit','stash','tag'].includes(kind)" class="batch-shared-editor">
-      <label>{{ i18n.t('commitMessage') }}<InputText v-model="message" class="batch-shared-message" :disabled="locked" /></label>
+      <label>{{ i18n.t('commitMessage') }}<InputText v-model="message" class="batch-shared-message" :maxlength="kind==='commit'?useApplicationSettings().resolve(props).subjectLength:200" :spellcheck="useApplicationSettings().resolve(props).spellcheck" :disabled="locked" /></label>
       <label v-if="kind==='commit'||kind==='tag'">{{ i18n.t('editDescription') }}<Textarea v-model="description" class="batch-shared-description" rows="3" :disabled="locked" /></label>
     </section>
     <fieldset v-if="scope==='selected'"><legend>{{ i18n.t('wbSelected') }}</legend><label v-for="repo in repositories" :key="repo.id" class="check"><input type="checkbox" :checked="preferences.selected[key]?.includes(repo.id)" :disabled="locked" @change="preferences.toggleSelection(key,repo.id)" />{{ appearance.name(repo.id,repo.name) }}</label></fieldset>

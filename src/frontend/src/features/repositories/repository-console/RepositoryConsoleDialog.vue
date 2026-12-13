@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {useApplicationSettings} from '../../../core/preferences/application-settings.store';
 import CosmicActionIndicator from '../../../shared/components/cosmic-loading/CosmicActionIndicator.vue';
 import CosmicLoadingStatus from '../../../shared/components/cosmic-loading/CosmicLoadingStatus.vue';
 import { useLoadingScope } from '../../../shared/composables/use-loading-scope';
@@ -17,7 +18,7 @@ let controller: AbortController | undefined;
 function failure(cause: unknown) { return cause instanceof ApiError ? cause.message : i18n.t('consoleError'); }
 async function load() {
   controller?.abort(); const current = new AbortController(); controller = current; tools.value = []; selected.value = ''; loading.value = true; opening.value = false; error.value = '';
-  try { const response = await (props.submodulePath ? api.tools(props.repositoryId, props.workspaceId, current.signal, props.submodulePath) : api.tools(props.repositoryId, props.workspaceId, current.signal)); if (!current.signal.aborted) { if (!response.result) throw new Error(); tools.value = response.result; selected.value = response.result[0]?.id ?? ''; } }
+  try { const response = await (props.submodulePath ? api.tools(props.repositoryId, props.workspaceId, current.signal, props.submodulePath) : api.tools(props.repositoryId, props.workspaceId, current.signal)); if (!current.signal.aborted) { if (!response.result) throw new Error(); tools.value = response.result; selected.value = response.result.find(tool=>tool.id===useApplicationSettings().resolve(props).defaultShell)?.id??response.result[0]?.id??''; } }
   catch (cause) { if (!current.signal.aborted) error.value = failure(cause); }
   finally { if (!current.signal.aborted) loading.value = false; }
 }
