@@ -1,4 +1,8 @@
 export default {
+ translationSettingsTitle:"Traduções",translationGitTerms:"Traduzir termos específicos do Git",translationSettingsDescription:"Desativado: mantém os termos Git em inglês. Ativado: traduz os termos da interface para o idioma escolhido. A preferência é salva neste navegador.",translationHelpTitle:"Tradução dos termos Git",translationHelpDescription:"Equivalências utilizadas na interface, incluindo as formas plurais listadas. Comandos, opções técnicas, mensagens originais do Git, nomes de branches e repositórios, URLs e conteúdo dos arquivos não são traduzidos. Em inglês, os termos permanecem no padrão Git.",
+ tabsActions:"Abas",tabsCloseLeft:"Fechar todas as abas à esquerda",tabsCloseRight:"Fechar todas as abas à direita",tabsCloseOthers:"Fechar todas as abas menos esta",tabsCloseAll:"Fechar todas as abas",
+ gitPullCommitCount:"Commits para receber",gitPushCommitCount:"Commits para enviar",
+ m8NavigationTabs:"Abas de navegação",m8ShowTabs:"Exibir abas de navegação",m8ShowRestore:"Exibir a opção Restaurar aba fechada",
  m8_updateSubmodulesAfterCheckout:"Atualizar submódulos após checkout",
  m8_publishAfterCommit:"Publicar após commit (requer revisão)",
  m8_firstParent:"Consultar somente o primeiro pai",

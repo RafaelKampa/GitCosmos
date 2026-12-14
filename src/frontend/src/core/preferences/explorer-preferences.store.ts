@@ -2,8 +2,8 @@ import { defineStore } from 'pinia';
 import { ref, watch } from 'vue';
 
 export interface RepositoryFilters { search: string; status: string; favoritesOnly: boolean; sort: string; }
-export interface RepositoryContextTarget { repositoryId: number; workspaceId: number; name: string; x: number; y: number; key: number; }
-export interface WorkspaceContextTarget { workspaceId: number; name: string; x: number; y: number; key: number; }
+export interface RepositoryContextTarget { repositoryId: number; workspaceId: number; name: string; x: number; y: number; key: number; tabPath?:string; }
+export interface WorkspaceContextTarget { workspaceId: number; name: string; x: number; y: number; key: number; tabPath?:string; }
 function savedFavorites(): number[] {
   try {
     const value: unknown = JSON.parse(localStorage.getItem('gitcosmos.favorites') ?? '[]');

@@ -44,13 +44,19 @@ describe('repository details', () => {
       RouterLink: { props: ['to'], template: '<a :href="to"><slot /></a>' },
       Button: { props: ['label', 'disabled'], template: '<button :disabled="disabled">{{ label }}</button>' },
       RepositoryHistory: true,
-      RepositoryToolbar: { name: 'RepositoryToolbar', props: ['repositoryId', 'workspaceId', 'disabled'], template: '<button :disabled="disabled" />' },
+      RepositoryToolbar: { name: 'RepositoryToolbar', props: ['repositoryId', 'workspaceId', 'disabled', 'ahead', 'behind'], template: '<button :disabled="disabled" />' },
       RepositoryRecovery: true,
       ConflictResolver: true,
       LocalFileMenu: true,
     } } });
     return wrapper;
   }
+
+  it('passes current tracking counts to the toolbar and clears them after refreshing the repository',async()=>{
+    const load=vi.spyOn(RepositoryChangesApiService.prototype,'getChanges').mockResolvedValueOnce({...changes,result:{...changes.result!,status:{...changes.result!.status,ahead:4,behind:2}}}).mockResolvedValue({...changes,result:{...changes.result!,status:{...changes.result!.status,ahead:0,behind:0}}});
+    const page=render();await flushPromises();expect(page.getComponent(RepositoryToolbar).props()).toMatchObject({ahead:4,behind:2});
+    useExplorerPreferences().repositoryVersions[2]=1;await flushPromises();expect(load).toHaveBeenCalledTimes(2);expect(page.getComponent(RepositoryToolbar).props()).toMatchObject({ahead:0,behind:0});
+  });
 
   it('preserves the mounted commit draft after a manual fetch refresh and locks editing while the toolbar is busy', async () => {
     vi.spyOn(RepositoryChangesApiService.prototype, 'getChanges').mockResolvedValue(changes); const page = render(); await flushPromises(); const form = page.getComponent(RepositoryCommitForm); const element = form.get('form').element; await form.get('input:not([type="checkbox"])').setValue('Keep draft');

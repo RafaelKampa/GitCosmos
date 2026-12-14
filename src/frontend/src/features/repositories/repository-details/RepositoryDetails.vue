@@ -168,7 +168,7 @@ useLoadingScope(() => diffLoading.value || refreshingEdit.value, { label: 'loadi
             <span v-if="!repository.status.hasCommits"> · {{ i18n.t('gitNoCommits') }}</span></p>
         </template>
       </div>
-<RepositoryToolbar v-if="!embedded" :repository-id="repositoryId" :workspace-id="workspaceId" :disabled="loading || !repository || editing" @busy="toolbarBusy = $event" />
+<RepositoryToolbar :ahead="repository?.status.ahead" :behind="repository?.status.behind" v-if="!embedded" :repository-id="repositoryId" :workspace-id="workspaceId" :disabled="loading || !repository || editing" @busy="toolbarBusy = $event" />
     </div>
     <p v-if="editWarning" class="edit-warning" role="alert">{{ editWarning }}</p><p v-else-if="editMessage" role="status">{{ editMessage }}</p>
     <p v-if="savedCommit" class="saved-commit" role="status">{{ i18n.t('a9_savedCommit') }} <code>{{ savedCommit }}</code></p>

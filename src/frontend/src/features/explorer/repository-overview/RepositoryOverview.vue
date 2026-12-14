@@ -108,7 +108,7 @@ function context(repo: CatalogRepository, event: MouseEvent | KeyboardEvent) { i
       <div v-if="batchActions" class="bulk-actions">
         <div class="batch-selection-card" role="status" aria-live="polite"><strong>{{ selectedCount }}</strong><span>{{ i18n.t('selectedRepositories') }}</span></div>
         <Select v-model="batchScope" class="batch-scope" :options="batchScopes" option-label="label" option-value="value" :aria-label="i18n.t('batchScope')" :disabled="loading" />
-        <CosmicButton v-for="kind in (['fetch', 'pull', 'push', 'checkout'] as const)" :key="kind" severity="secondary" :cosmic-icon="kind === 'checkout' ? 'branch' : kind" :disabled="loading || (batchScope === 'all' ? !repositories.length : !selectedCount)" :label="(kind === 'checkout' ? 'Checkout' : kind[0]!.toUpperCase() + kind.slice(1)) + ' ' + i18n.t(batchScope === 'all' ? 'batchAll' : 'selectionScope')" @click="openBatch(kind, batchScope === 'all')" />
+        <CosmicButton v-for="kind in (['fetch', 'pull', 'push', 'checkout'] as const)" :key="kind" severity="secondary" :cosmic-icon="kind === 'checkout' ? 'branch' : kind" :disabled="loading || (batchScope === 'all' ? !repositories.length : !selectedCount)" :label="i18n.git(kind === 'checkout' ? 'Checkout' : kind[0]!.toUpperCase() + kind.slice(1)) + ' ' + i18n.t(batchScope === 'all' ? 'batchAll' : 'selectionScope')" @click="openBatch(kind, batchScope === 'all')" />
         <CosmicButton v-if="batch.rows.length" severity="secondary" cosmic-icon="orbit" :label="i18n.t('batchResults') + (batch.busy ? ' · ' + i18n.t('loadingOperation') : '')" @click="batchOpen = true" />
       </div>
     </div>

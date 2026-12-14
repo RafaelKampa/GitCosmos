@@ -1,0 +1,26 @@
+import {beforeEach,afterEach,expect,it,vi} from 'vitest';
+import {mount,flushPromises} from '@vue/test-utils';
+import {createPinia,setActivePinia} from 'pinia';
+import Settings from './TranslationSettings.vue';
+import Dialog from '../../shared/components/cosmic-dialog/CosmicDialog.vue';
+import {useLanguageStore} from '../../core/i18n/language.store';
+import {gitTerminology} from '../../core/i18n/git-terminology';
+beforeEach(()=>{localStorage.clear();setActivePinia(createPinia());});afterEach(()=>vi.restoreAllMocks());
+const global={stubs:{Dialog:{props:{visible:Boolean,header:String,closable:Boolean,closeOnEscape:Boolean,size:Number,icon:String},emits:['update:visible'],template:'<div v-if="visible" role="dialog"><slot/><footer><slot name="footer"/></footer></div>'},CosmicButton:{props:['label'],emits:['click'],template:'<button @click="$emit(\'click\')">{{ label }}</button>'}}};
+it('defaults to standard terms and saves changes immediately without reloading',async()=>{
+ const page=mount(Settings,{global});try{expect((page.get('input').element as HTMLInputElement).checked).toBe(false);await page.get('input').setValue(true);expect(useLanguageStore().translateGitTerms).toBe(true);expect(localStorage.getItem('gitcosmos.translateGitTerms')).toBe('true');await page.get('input').setValue(false);expect(useLanguageStore().git('Merge')).toBe('Merge');}finally{page.unmount();}
+});
+it.each(['pt-BR','en','es'])('shows the complete glossary and closes the help dialog in %s',async language=>{
+ const i18n=useLanguageStore();i18n.setLanguage(language);i18n.setTranslateGitTerms(true);const page=mount(Settings,{global});
+ try{
+  expect(page.get('h2').text()).toBe(i18n.t('translationSettingsTitle'));expect(page.find('[role=dialog]').exists()).toBe(false);
+  await page.get('.translation-help-open').trigger('click');expect(page.get('.translation-help-open').attributes('aria-expanded')).toBe('true');
+  expect(page.getComponent(Dialog).props()).toMatchObject({visible:true,closable:false,closeOnEscape:true,icon:'help',size:840});
+  for(const term of gitTerminology){expect(page.get('tbody').text()).toContain(term.en);expect(page.get('tbody').text()).toContain(term.pt);expect(page.get('tbody').text()).toContain(term.es);}
+  expect(page.findAll('footer button')).toHaveLength(1);await page.get('footer button').trigger('click');expect(page.find('[role=dialog]').exists()).toBe(false);
+  await page.get('.translation-help-open').trigger('click');page.getComponent(Dialog).vm.$emit('update:visible',false);await flushPromises();expect(page.find('[role=dialog]').exists()).toBe(false);
+ }finally{page.unmount();}
+});
+it('warns about browser storage failures while still applying the preference',async()=>{
+ const page=mount(Settings,{global});try{vi.spyOn(Storage.prototype,'setItem').mockImplementation(()=>{throw new Error('blocked');});await page.get('input').setValue(true);expect(page.get('[role=alert]').text()).toBe(useLanguageStore().t('m8StorageError'));expect(useLanguageStore().translateGitTerms).toBe(true);}finally{page.unmount();}
+});

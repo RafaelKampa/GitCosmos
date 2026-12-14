@@ -19,7 +19,7 @@ Falha ou cancelamento não significa rollback. Confira o resultado de cada etapa
 
 ## Checklist manual
 
-Use somente o workspace **GitCosmos Tests**, com **GitCosmosTest1** e **GitCosmosTest2**, em branches descartáveis. O clone temporário descrito abaixo foi autorizado separadamente e removido ao terminar. A rodada manual de 13/12/2026 concluiu os testes funcionais deste checklist. Build integrado aprovado; suítes e cobertura desta revisão aguardam execução pelo usuário.
+Use somente o workspace **GitCosmos Tests**, com **GitCosmosTest1** e **GitCosmosTest2**, em branches descartáveis. O clone temporário descrito abaixo foi autorizado separadamente e removido ao terminar. A rodada manual de 13/12/2026 concluiu os testes funcionais deste checklist. Build integrado aprovado; testes e cobertura aprovados pelo usuário, com aceite final da Milestone 9 em 14/12/2026.
 
 - [x] Expandir um repositório no sidebar: Branches abre junto. Recolher Branches, confirmar que permanece recolhido e depois recolher/reabrir o repositório: Branches abre novamente, sem navegar de página.
 - [x] Consultar dependências, HEAD e bisect; repetir com Git Flow e LFS indisponíveis e conferir o bloqueio antes de escrever. A ausência foi exercitada com uma cópia do Git instalado sem extensões e ambiente restrito somente ao processo temporário da API; a instalação normal foi preservada.
@@ -42,6 +42,6 @@ Use somente o workspace **GitCosmos Tests**, com **GitCosmosTest1** e **GitCosmo
 - [x] Cancelar consulta e Fetch local com atraso controlado; conferir HTTP 499, liberação do loading, revisão descartada, aviso de efeitos parciais e ausência de reenvio automático.
 - [x] Conferir textos e dialogs em pt-BR/en/es, Cosmic Dark/Light e rolagem. Restaurar tema, idioma e preferências originais ao terminar.
 - [x] Conferir Tab no seletor de operação e Escape no botão Cancelar pela depuração do Chrome: o foco avançou ao próximo controle e Escape fechou o dialog sem executar.
-- [ ] Executar suítes unitárias e confirmar cobertura mínima de 95% antes do aceite final da Milestone 9.
+- [x] Executar suítes unitárias e confirmar cobertura mínima de 95% antes do aceite final da Milestone 9. Aceite final confirmado pelo usuário em 14/12/2026.
 
 As branches descartáveis e seus commits de validação foram preservados. GitCosmosTest1 voltou à branch e ao HEAD originais, com a configuração Git original restaurada. GitCosmosTest2 permaneceu em `main`, preservando os dois documentos não rastreados que já existiam. As correções incluem limpeza de erro/consentimento ao trocar a operação, campo de patch acessível, quebras de linha reais na saída, lista de arquivos selecionados no plano, rótulos de branch nos três idiomas e SHA do commit salvo após falha de publicação.

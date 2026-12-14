@@ -16,6 +16,19 @@ beforeEach(()=>{localStorage.clear();setActivePinia(createPinia());target=docume
 afterEach(()=>{view?.unmount();view=undefined;target.remove();vi.restoreAllMocks();});
 function render(realTransitions=false){view=mount(Toolbar,{attachTo:target,props:{workspaceId:5,repositories,loading:false},global:{plugins:[PrimeVue],stubs:{transition:!realTransitions,BatchOperationDialog:{name:'BatchOperationDialog',props:['operation','repositories','workspaceId','initialSelection'],emits:['close'],template:'<div class="batch-dialog-probe" />'}}}});return view;}
 function dialog(){return view!.getComponent({name:'BatchOperationDialog'});}
+it('translates batch labels while preserving reviewed operation identifiers and repository scope',async()=>{
+ const i18n=useLanguageStore();i18n.setTranslateGitTerms(true);const page=render();expect(page.get('[data-operation=pull] .batch-all-action').text()).toContain('Atualizar');expect(page.get('[data-operation=push] .batch-all-action').text()).toContain('Enviar');
+ await page.get('[data-operation=pull] .batch-all-action').trigger('click');expect(dialog().props()).toMatchObject({operation:'pull',workspaceId:5,initialSelection:[2,1]});
+});
+it('sums commits across all repositories independently of selection and refreshes totals',async()=>{
+ const status={branch:'main',isDetached:false,hasCommits:true,changedFiles:0,modified:0,added:0,deleted:0,renamed:0,untracked:0,conflicted:0,staged:0,unstaged:0};
+ const page=render();expect(page.find('.git-commit-count').exists()).toBe(false);
+ useExplorerPreferences().selected['workspace:5']=[1];
+ await page.setProps({repositories:[{...repositories[0]!,status:{...status,ahead:2,behind:3}},{...repositories[1]!,status:{...status,ahead:4,behind:5}},{...repositories[0]!,id:3,status:null},{...repositories[0]!,id:4,status:{...status,ahead:null}}]});
+ expect(page.get('[data-operation=pull] .git-commit-count').text()).toBe('8');expect(page.get('[data-operation=push] .git-commit-count').text()).toBe('6');
+ expect(page.find('[data-operation=fetch] .git-commit-count').exists()).toBe(false);expect(page.find('[data-operation=checkout] .git-commit-count').exists()).toBe(false);
+ await page.setProps({repositories:[]});expect(page.find('.git-commit-count').exists()).toBe(false);
+});
 async function menuItem(){await flushPromises();const link=document.body.querySelector<HTMLAnchorElement>('[role="menuitem"] a');expect(link).not.toBeNull();link!.click();await flushPromises();await vi.waitFor(()=>expect(document.body.querySelector('[role=menu]')).toBeNull());}
 it.each(['fetch','pull','push','checkout'] as const)('opens %s for all repositories in execution order without requiring a selection',async kind=>{
  const page=render();expect(page.findAll('.batch-selected-toggle')).toHaveLength(1);expect(page.find('[data-operation=fetch] .batch-selected-toggle').exists()).toBe(true);await page.get(`[data-operation="${kind}"] .batch-all-action`).trigger('click');expect(dialog().props()).toMatchObject({operation:kind,workspaceId:5,initialSelection:[2,1]});dialog().vm.$emit('close');await flushPromises();expect(page.find('.batch-dialog-probe').exists()).toBe(false);

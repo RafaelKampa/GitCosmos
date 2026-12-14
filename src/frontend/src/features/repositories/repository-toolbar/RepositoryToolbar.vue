@@ -13,7 +13,8 @@ import { ApiError } from '../../../core/api/api-error';
 import BranchActionDialog from '../repository-branches/BranchActionDialog.vue';
 import RepositoryConsoleDialog from '../repository-console/RepositoryConsoleDialog.vue';
 import RepositoryStashMenu from './RepositoryStashMenu.vue';
-const props = defineProps<{ repositoryId: number; workspaceId: number; disabled: boolean }>();
+import GitCommitCount from '../../../shared/components/git-commit-count/GitCommitCount.vue';
+const props = defineProps<{ repositoryId: number; workspaceId: number; disabled: boolean; ahead?:number|null; behind?:number|null }>();
 const emit = defineEmits<{ busy: [value: boolean] }>();
 const i18n = useLanguageStore(); const actions = useRepositoryActions(); const api = new RepositoryBranchApiService(() => i18n.language, i18n.t);
 const pendingAction = ref<'pull' | 'push' | null>(null);
@@ -48,9 +49,9 @@ useLoadingScope(() => loading.value, { label: 'loadingOperation', repositoryId: 
 <template>
   <div class="repository-toolbar" :aria-label="i18n.t('repositoryActions')">
     <div class="repository-git-actions">
-      <div class="fetch-split"><button class="git-action fetch-action" :disabled="disabled || busy" :title="i18n.t('fetchAndRefresh')" @click="actions.fetch(repositoryId, workspaceId)" :aria-busy="actions.busy[repositoryId]"><CosmicProgressSpinner v-if="actions.busy[repositoryId]" variant="ring" size="sm" /><GitIcon v-else kind="fetch" /><span>Fetch</span></button><FetchOptions :disabled="disabled || busy" @local="actions.refreshLocal(repositoryId)" /></div>
-      <button class="git-action pull-action" :disabled="disabled || busy" @click="choose('pull')" :aria-busy="loading && pendingAction === 'pull'"><CosmicProgressSpinner v-if="loading && pendingAction === 'pull'" variant="ring" size="sm" /><GitIcon v-else kind="pull" /><span>Pull</span></button>
-      <button class="git-action push-action" :disabled="disabled || busy" @click="choose('push')" :aria-busy="loading && pendingAction === 'push'"><CosmicProgressSpinner v-if="loading && pendingAction === 'push'" variant="ring" size="sm" /><GitIcon v-else kind="push" /><span>Push</span></button>
+      <div class="fetch-split"><button class="git-action fetch-action" :disabled="disabled || busy" :title="i18n.t('fetchAndRefresh')" @click="actions.fetch(repositoryId, workspaceId)" :aria-busy="actions.busy[repositoryId]"><CosmicProgressSpinner v-if="actions.busy[repositoryId]" variant="ring" size="sm" /><GitIcon v-else kind="fetch" /><span>{{ i18n.git('Fetch') }}</span></button><FetchOptions :disabled="disabled || busy" @local="actions.refreshLocal(repositoryId)" /></div>
+      <button class="git-action pull-action" :disabled="disabled || busy" @click="choose('pull')" :aria-busy="loading && pendingAction === 'pull'"><CosmicProgressSpinner v-if="loading && pendingAction === 'pull'" variant="ring" size="sm" /><GitIcon v-else kind="pull" /><span>{{ i18n.git('Pull') }}</span><GitCommitCount :count="behind" operation="pull" /></button>
+      <button class="git-action push-action" :disabled="disabled || busy" @click="choose('push')" :aria-busy="loading && pendingAction === 'push'"><CosmicProgressSpinner v-if="loading && pendingAction === 'push'" variant="ring" size="sm" /><GitIcon v-else kind="push" /><span>{{ i18n.git('Push') }}</span><GitCommitCount :count="ahead" operation="push" /></button>
       <button class="git-action advanced-action" :title="i18n.t('a9_title')" :disabled="disabled || busy" @click="advancedOpen = true"><GitIcon kind="branch" /><span>{{ i18n.t('a9_toolbar') }}</span></button><RepositoryStashMenu :repository-id="repositoryId" :workspace-id="workspaceId" :disabled="disabled || busy" @busy="stashBusy = $event" @changed="completed" />
       <button class="git-action console-action" :disabled="disabled || busy" @click="consoleOpen = true"><GitIcon kind="console" /><span>{{ i18n.t('repositoryConsole') }}</span></button>
     </div>
@@ -62,7 +63,7 @@ useLoadingScope(() => loading.value, { label: 'loadingOperation', repositoryId: 
 <style scoped>
 .repository-git-actions { display: flex; flex-wrap: wrap; gap: .45rem; }
 .fetch-split { display: flex; align-items: stretch; gap: .1rem; }
-.git-action { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .35rem; width: 4.5rem; height: 4.5rem; padding: .4rem; border: 1px solid var(--gc-border); border-radius: .4rem; background: var(--gc-surface); color: var(--gc-text); font-size: .78rem; }
+.git-action { position:relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .35rem; width: 4.5rem; height: 4.5rem; padding: .4rem; border: 1px solid var(--gc-border); border-radius: .4rem; background: var(--gc-surface); color: var(--gc-text); font-size: .78rem; }
 .git-action :deep(.git-icon) { width: 1.8rem; height: 1.8rem; }
 .git-action:hover:not(:disabled) { background: var(--gc-surface-raised); }
 [role='alert'] { max-width: 24rem; color: var(--gc-danger); font-size: .8rem; }

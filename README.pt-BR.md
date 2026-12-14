@@ -238,7 +238,7 @@ Acesse pelo navegador a porta 5210 ([http://localhost:5210](http://localhost:521
 - [x] Revisar Fetch com Prune e todos os remotes; não habilitar antecipadamente.
 - [x] Configurar inclusão de tags no fetch.
 - [x] Expandir Branches automaticamente ao expandir um repositório no sidebar, permitindo que o usuário recolha o submenu.
-- [ ] Validar os fluxos avançados, dependências ausentes, cancelamento, conflitos e efeitos parciais com testes e cobertura exigidos.
+- [x] Validar os fluxos avançados, dependências ausentes, cancelamento, conflitos e efeitos parciais com testes e cobertura exigidos.
 
 ### Milestone 10 — Estatísticas e exploração visual
 

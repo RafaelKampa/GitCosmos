@@ -17,11 +17,20 @@ import { ApiError } from '../../core/api/api-error';
 import Dialog from '../../shared/components/cosmic-dialog/CosmicDialog.vue';
 import ContextPopup from '../../shared/components/context-popup/ContextPopup.vue';
 import { useLanguageStore } from '../../core/i18n/language.store';
+import {useNavigationTabs} from '../../core/preferences/navigation-tabs.store';
 const ok = <T,>(result: T | null) => ({ success: true, result, errors: [], messages: [] });
 let view: VueWrapper | undefined;
 beforeEach(() => { localStorage.clear(); setActivePinia(createPinia()); useExplorerStore().index = { workspaces: [{ id: 1, name: 'One' }, { id: 2, name: 'Two' }], repositories: [10, 11].map(id => ({ id, name: 'Repo' + id, localPath: 'C:/repo' + id, workspaceIds: [1], state: 'unknown', status: null, error: null })) }; vi.spyOn(useExplorerStore(), 'refresh').mockResolvedValue(); }); afterEach(() => { view?.unmount(); view = undefined; vi.unstubAllGlobals(); });
 function render(workspace = false, scope = 1) { const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/:pathMatch(.*)*', component: { template: '<div />' } }] }); view = workspace ? mount(WorkspaceContextMenu, { props: { workspaceId: 1, name: 'One', x: 0, y: 0 }, global: { plugins: [router], stubs: { ContextPopup: { template: '<div role="menu"><slot /></div>' }, WorkspaceActionDialog: true } } }) : mount(RepositoryContextMenu, { props: { repositoryId: 10, workspaceId: scope, name: 'Repo10', x: 0, y: 0 }, global: { plugins: [router], stubs: { ContextPopup: { template: '<div role="menu"><slot /></div>' }, Dialog: { template: '<div role="dialog"><slot /></div>' }, RepositoryConsoleDialog: true, RepositoryRemoveDialog: true } } }); return view; }
 async function choose(label: string) { await view!.findAll('button').find(item => item.text().includes(label))!.trigger('click'); await flushPromises(); }
+it.each([false,true])('appends common tab actions after the unchanged sidebar options for workspace=%s',async workspace=>{
+ const page=render(workspace);const original=page.findAll('[role=menuitem]').map(button=>button.text());
+ const path=workspace?'/workspaces/1':'/workspaces/1/repositories/10';const tabs=useNavigationTabs();tabs.open('/settings');tabs.open(path);
+ const catalog=JSON.stringify(useExplorerStore().index);await page.setProps({tabPath:path});
+ const labels=page.findAll('[role=menuitem]').map(button=>button.text());expect(labels.slice(0,original.length)).toEqual(original);
+ expect(labels.slice(-4)).toEqual(['Fechar todas as abas à esquerda','Fechar todas as abas à direita','Fechar todas as abas menos esta','Fechar todas as abas']);
+ await page.get('[data-tab-action=all]').trigger('click');await flushPromises();expect(tabs.paths).toEqual([]);expect(page.emitted('close')).toHaveLength(1);expect(JSON.stringify(useExplorerStore().index)).toBe(catalog);
+});
 it.each([0, 1])('offers registration removal independently of workspace unlinking: scope=%s', async scope => {
   const page = render(false, scope); await choose('Remover repositório do GitCosmos');
   const dialog = page.getComponent(RepositoryRemoveDialog);

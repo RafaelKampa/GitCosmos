@@ -62,7 +62,7 @@ onMounted(() => { selectDefault(); void load(); }); onUnmounted(() => { controll
 useLoadingScope(() => busy.value || loading.value, { label: 'loadingOperation', repositoryId: () => props.repositoryId });
 </script>
 <template>
-  <Dialog :breadcrumb="'GitCosmos / ' + i18n.t('repositoryActions')" :icon="operation === 'push' ? 'push' : 'merge'" visible modal :header="operation === 'push' ? 'Push' : 'Merge'" :closable="!busy" :close-on-escape="!busy" :dismissable-mask="false" class="workspace-action-dialog" @update:visible="close">
+  <Dialog :breadcrumb="'GitCosmos / ' + i18n.t('repositoryActions')" :icon="operation === 'push' ? 'push' : 'merge'" visible modal :header="i18n.git(operation === 'push' ? 'Push' : 'Merge')" :closable="!busy" :close-on-escape="!busy" :dismissable-mask="false" class="workspace-action-dialog" @update:visible="close">
 <CosmicLoadingStatus :active="busy || loading" />
     <form class="push-merge-form" :aria-busy="active" @submit.prevent="submit">
       <OperationIdentity class="merge-description" :description="i18n.t(operation === 'push' ? 'pushDescription' : 'mergeDescription')" />
@@ -80,7 +80,7 @@ useLoadingScope(() => busy.value || loading.value, { label: 'loadingOperation', 
       </template>
       <p v-if="loading && operation === 'push'" role="status"> {{ i18n.t('branchLoading') }}</p><p v-if="error" role="alert">{{ error }}</p>
       <BranchCommandPreview v-if="operation === 'merge' || destination" :request="request()" :disabled="active" />
-      <CosmicDialogFooter><button type="button" class="operation-cancel" :disabled="busy" @click="close">{{ i18n.t('editCancel') }}</button><button class="primary operation-submit" type="submit" :disabled="active || operation === 'push' && (!selected || !destination)" :aria-busy="busy"><CosmicActionIndicator :loading="busy" :icon="operation === 'push' ? 'push' : 'merge'" on-primary />{{ operation === 'push' ? 'Push' : 'Merge' }}</button></CosmicDialogFooter>
+      <CosmicDialogFooter><button type="button" class="operation-cancel" :disabled="busy" @click="close">{{ i18n.t('editCancel') }}</button><button class="primary operation-submit" type="submit" :disabled="active || operation === 'push' && (!selected || !destination)" :aria-busy="busy"><CosmicActionIndicator :loading="busy" :icon="operation === 'push' ? 'push' : 'merge'" on-primary />{{ i18n.git(operation === 'push' ? 'Push' : 'Merge') }}</button></CosmicDialogFooter>
     </form>
   </Dialog>
 </template>

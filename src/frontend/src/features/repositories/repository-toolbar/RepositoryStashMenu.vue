@@ -36,8 +36,8 @@ onUnmounted(() => { controller?.abort(); emit('busy', false); });
 useLoadingScope(() => loading.value, { label: 'loadingOperation', repositoryId: () => props.repositoryId });
 </script>
 <template>
-  <button ref="anchor" class="git-action stash-action" type="button" :disabled="disabled" aria-haspopup="menu" :aria-expanded="open" @click="toggle" @keydown.down.prevent="toggle"><GitIcon kind="stash" /><span>Stash</span></button>
-  <ContextPopup v-if="open" :x="position.x" :y="position.y" label="Stash" @close="close">
+  <button ref="anchor" class="git-action stash-action" type="button" :disabled="disabled" aria-haspopup="menu" :aria-expanded="open" @click="toggle" @keydown.down.prevent="toggle"><GitIcon kind="stash" /><span>{{ i18n.git('Stash') }}</span></button>
+  <ContextPopup v-if="open" :x="position.x" :y="position.y" :label="i18n.git('Stash')" @close="close">
     <small class="recent-stashes">{{ i18n.t('stashRecent') }}</small><p v-if="loading" role="status" class="cosmic-loading-section"><CosmicProgressSpinner variant="planet" size="md" /> {{ i18n.t('stashLoading') }}</p><p v-else-if="error" role="alert">{{ error }}</p><p v-else-if="!entries.length">{{ i18n.t('stashEmpty') }}</p>
     <button v-for="entry in entries" :key="entry.sha + entry.reference" class="recent-stash" role="menuitem" :title="entry.message + ' · ' + entry.reference" @click="select(entry)">{{ entry.reference }} · {{ entry.message }}</button>
     <hr /><button class="snapshot-action" role="menuitem" @click="saveSnapshot">{{ i18n.t('snapshotSave') }}…</button>

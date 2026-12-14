@@ -20,6 +20,14 @@ let view: VueWrapper | undefined;
 beforeEach(() => { localStorage.clear(); setActivePinia(createPinia()); }); afterEach(() => { view?.unmount(); view = undefined; vi.unstubAllGlobals(); });
 function mock() { return { resources: vi.spyOn(RepositoryBranchApiService.prototype, 'getResources').mockResolvedValue(ok(resources)), branches: vi.spyOn(RepositoryBranchApiService.prototype, 'getBranches').mockResolvedValue(ok(branches)), refresh: vi.spyOn(useExplorerStore(), 'refreshRepository').mockResolvedValue() }; }
 function render() { view = mount(RepositoryToolbar, { props: { repositoryId: 2, workspaceId: 1, disabled: false }, global: { stubs: { RepositoryAdvancedDialog:true,BranchActionDialog: true, RepositoryConsoleDialog: true } } }); return view; }
+it('translates Git action labels reactively without changing operation identifiers',async()=>{
+ mock();const page=render(),i18n=useLanguageStore();expect(page.get('.pull-action').text()).toContain('Pull');i18n.setTranslateGitTerms(true);await flushPromises();expect(page.get('.pull-action').text()).toContain('Atualizar');expect(page.get('.push-action').text()).toContain('Enviar');expect(page.get('.fetch-action').text()).toContain('Buscar');i18n.setLanguage('es');await flushPromises();expect(page.get('.pull-action').text()).toContain('Actualizar');i18n.setTranslateGitTerms(false);await flushPromises();expect(page.get('.pull-action').text()).toContain('Pull');
+});
+it('shows behind on Pull and ahead on Push and updates counts after status changes',async()=>{
+ mock();const page=render();expect(page.find('.git-commit-count').exists()).toBe(false);
+ await page.setProps({behind:2,ahead:3});expect(page.get('.pull-action .git-commit-count').text()).toBe('2');expect(page.get('.push-action .git-commit-count').text()).toBe('3');
+ await page.setProps({behind:0,ahead:null});expect(page.find('.git-commit-count').exists()).toBe(false);
+});
 it('opens advanced operations in the original context and unlocks the toolbar after closing',async()=>{
  mock();const page=render();await page.get('.advanced-action').trigger('click');expect(page.getComponent(RepositoryAdvancedDialog).props()).toMatchObject({repositoryId:2,workspaceId:1});expect(page.get('.fetch-action').attributes('disabled')).toBeDefined();page.getComponent(RepositoryAdvancedDialog).vm.$emit('close');await flushPromises();expect(page.findComponent(RepositoryAdvancedDialog).exists()).toBe(false);expect(page.get('.fetch-action').attributes('disabled')).toBeUndefined();
 });

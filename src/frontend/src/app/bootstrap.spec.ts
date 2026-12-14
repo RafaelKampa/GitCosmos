@@ -47,7 +47,10 @@ it('boots Cosmic Explorer, preserves branding, switches themes and languages and
   await router.push('/repositories'); await flushPromises(); expect(document.querySelector('h1')!.textContent).toBe('Todos los repositorios');
   await router.push('/repositories/2'); await flushPromises(); expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining('/api/RepositoryCatalog/GetChanges?'), expect.any(Object));
   await router.push('/settings'); await flushPromises(); expect(document.querySelector('h1')!.textContent).toBe('Configuración');
-  expect(document.querySelector<HTMLInputElement>('.desktop-settings input')!.value).toBe('Global User');
+  expect(document.querySelector<HTMLInputElement>('.desktop-settings input[name="git-author-name"]')!.value).toBe('Global User');
+  expect(document.querySelector<HTMLInputElement>('.desktop-settings input[name="git-author-email"]')!.value).toBe('global@example.com');
+  expect(document.querySelector<HTMLInputElement>('[data-testid="show-navigation-tabs"]')!.checked).toBe(true);
+  expect(document.querySelector<HTMLInputElement>('[data-testid="show-restore-tab"]')!.checked).toBe(false);
   expect(document.querySelector('.desktop-settings [role="alert"]')).toBeNull();
   await router.push('/connection'); await flushPromises(); expect(document.body.textContent).toContain('Tu universo comienza aquí');
   expect(fetchMock).toHaveBeenCalledWith('/api/System/GetStatus', expect.objectContaining({ headers: { 'Accept-Language': 'es' } }));

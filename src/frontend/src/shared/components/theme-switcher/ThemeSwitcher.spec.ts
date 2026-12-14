@@ -10,9 +10,9 @@ describe('theme switcher', () => {
   afterEach(() => { wrapper?.unmount(); document.documentElement.classList.remove('dark'); });
 
   it.each([
-    ['pt-BR', 'Claro', 'Escuro', 'Alternar tema escuro', 'Ativar tema escuro', 'Ativar tema claro'],
-    ['es', 'Claro', 'Oscuro', 'Alternar tema oscuro', 'Activar tema oscuro', 'Activar tema claro'],
-    ['en', 'Light', 'Dark', 'Toggle dark theme', 'Switch to dark theme', 'Switch to light theme'],
+    ['pt-BR', 'Cosmic Light', 'Cosmic Dark', 'Alternar tema escuro', 'Ativar tema escuro', 'Ativar tema claro'],
+    ['es', 'Cosmic Light', 'Cosmic Dark', 'Alternar tema oscuro', 'Activar tema oscuro', 'Activar tema claro'],
+    ['en', 'Cosmic Light', 'Cosmic Dark', 'Toggle dark theme', 'Switch to dark theme', 'Switch to light theme'],
   ])('provides an accessible control in %s', async (language, light, dark, label, activateDark, activateLight) => {
     localStorage.setItem('gitcosmos.theme', 'light');
     useLanguageStore().setLanguage(language);
@@ -35,6 +35,6 @@ describe('theme switcher', () => {
   it('starts with dark mode selected when no preference has been saved', () => {
     wrapper = mount(ThemeSwitcher);
     expect(wrapper.get('button').attributes('aria-pressed')).toBe('true');
-    expect(wrapper.get('button').text()).toContain('Escuro');
+    expect(wrapper.get('button').text()).toContain('Cosmic Dark');
   });
 });

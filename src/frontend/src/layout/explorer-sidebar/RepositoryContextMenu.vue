@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import NavigationTabActions from '../navigation-tabs/NavigationTabActions.vue';
 import CosmicActionIndicator from '../../shared/components/cosmic-loading/CosmicActionIndicator.vue';
 import CosmicLoadingStatus from '../../shared/components/cosmic-loading/CosmicLoadingStatus.vue';
 import { useLoadingScope } from '../../shared/composables/use-loading-scope';
@@ -15,7 +16,7 @@ import { useLanguageStore } from '../../core/i18n/language.store';
 import { WorkspaceRepositoryApiService } from '../../core/workspaces/workspace-repository-api.service';
 import { RepositoryConsoleApiService } from '../../core/repositories/repository-console-api.service';
 import { ApiError } from '../../core/api/api-error';
-const props = defineProps<{ repositoryId: number; workspaceId: number; name: string; x: number; y: number }>(); const emit = defineEmits<{ close: [] }>();
+const props = defineProps<{ repositoryId: number; workspaceId: number; name: string; x: number; y: number; tabPath?:string }>(); const emit = defineEmits<{ close: [] }>();
 const explorer = useExplorerStore(); const appearance = useExplorerAppearance(); const i18n = useLanguageStore(); const router = useRouter(); const route = useRoute();
 const api = new WorkspaceRepositoryApiService(() => i18n.language, i18n.t); const desktop = new RepositoryConsoleApiService(() => i18n.language, i18n.t); const controller = new AbortController();
 const mode = ref<'' | 'rename' | 'move' | 'remove' | 'all' | 'others' | 'console' | 'reveal' | 'unregister'>(''); const busy = ref(false); const error = ref(''); const name = ref(appearance.name(props.repositoryId, props.name)); const target = ref<number | null>(null);
@@ -52,7 +53,7 @@ useLoadingScope(() => busy.value, { label: 'loadingOperation', repositoryId: () 
     <button role="menuitem" :disabled="!workspaceId" @click="mode = 'remove'">{{ i18n.t('repositoryUnlink') }}</button><button role="menuitem" :disabled="!workspaceId" @click="mode = 'all'">{{ i18n.t('repositoryUnlinkAll') }}</button><button role="menuitem" :disabled="!workspaceId || explorer.index.repositories.filter(item => item.workspaceIds.includes(workspaceId)).length < 2" @click="mode = 'others'">{{ i18n.t('repositoryUnlinkOthers') }}</button><hr />
     <button role="menuitem" @click="mode = 'console'">{{ i18n.t('repositoryOpenConsole') }}</button><button role="menuitem" @click="reveal">{{ i18n.t('repositoryReveal') }}</button><button role="menuitem" @click="mode = 'rename'">{{ i18n.t('repositoryRename') }}</button><hr /><button role="menuitem" :disabled="!destinations.length" @click="mode = 'move'; target = destinations[0]!.id">{{ i18n.t('repositoryMove') }}</button><hr /><ExplorerColorPicker :item-key="'repository:' + repositoryId" />
     <hr /><button role="menuitem" @click="mode = 'unregister'">{{ i18n.t('repositoryRemoveSystem') }}</button>
-  </ContextPopup>
+  <NavigationTabActions v-if="tabPath" :path="tabPath" @close="close" /></ContextPopup>
   <RepositoryConsoleDialog v-else-if="mode === 'console'" :repository-id="repositoryId" :workspace-id="workspaceId" @close="close" />
   <RepositoryRemoveDialog v-else-if="mode === 'unregister'" :repository-id="repositoryId" :workspace-id="workspaceId" :name="name" @close="close" @removed="emit('close')" />
   <Dialog :breadcrumb="'GitCosmos / ' + i18n.t('repositoryActions')" :icon="mode === 'rename' || mode === 'move' ? 'branch' : 'warning'" v-else visible modal :closable="!busy" :close-on-escape="!busy" :dismissable-mask="false" :header="i18n.t(mode === 'rename' ? 'repositoryRename' : mode === 'move' ? 'repositoryMove' : mode === 'reveal' ? 'repositoryReveal' : 'repositoryUnlink')" class="workspace-action-dialog" @update:visible="close">

@@ -1,4 +1,8 @@
 export default {
+ translationSettingsTitle:"Translations",translationGitTerms:"Translate Git terminology",translationSettingsDescription:"Off: keep Git terms in English. On: translate interface terms into the selected language. This preference is saved in this browser.",translationHelpTitle:"Git terminology translations",translationHelpDescription:"Interface equivalents, including the listed plural forms. Commands, technical options, original Git messages, branch and repository names, URLs and file content are not translated. English keeps the standard Git terms.",
+ tabsActions:"Tabs",tabsCloseLeft:"Close all tabs to the left",tabsCloseRight:"Close all tabs to the right",tabsCloseOthers:"Close all other tabs",tabsCloseAll:"Close all tabs",
+ gitPullCommitCount:"Commits to pull",gitPushCommitCount:"Commits to push",
+ m8NavigationTabs:"Navigation tabs",m8ShowTabs:"Show navigation tabs",m8ShowRestore:"Show the Restore closed tab option",
  m8_updateSubmodulesAfterCheckout:"Update submodules after checkout",
  m8_publishAfterCommit:"Publish after commit (requires review)",
  m8_firstParent:"Query first-parent history only",

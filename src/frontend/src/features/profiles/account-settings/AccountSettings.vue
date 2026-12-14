@@ -102,7 +102,7 @@ useLoadingScope(() => busy.value, { label: 'loadingOperation' });
 .account-profile-action :deep(.p-button-label) { display:none; }
 .account-settings-heading { display:flex; align-items:center; justify-content:space-between; gap:1rem; }
 .account-settings-heading h2 { margin:0; }
-.account-connection-help-open { display:inline-flex; align-items:center; justify-content:center; width:2.25rem; height:2.25rem; flex:0 0 auto; padding:.35rem; border:1px solid var(--gc-border); border-radius:.35rem; background:var(--gc-surface-raised); cursor:help; }
+.account-connection-help-open { display:inline-flex; align-items:center; justify-content:center; width:2.25rem; height:2.25rem; flex:0 0 auto; padding:.35rem; border:1px solid var(--gc-border); border-radius:.35rem; background:var(--gc-surface-raised); cursor:pointer; }
 .account-connection-help-open img { width:1.4rem; height:1.4rem; }
 .account-card { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:.75rem; padding:1rem; border:1px solid var(--gc-border); border-radius:.6rem; background:var(--gc-surface); margin-block:.6rem; overflow-wrap:anywhere; }
 .account-card p { margin:.3rem 0; color:var(--gc-text-muted); }

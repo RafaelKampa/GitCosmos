@@ -238,7 +238,7 @@ Open port 5210 in your browser ([http://localhost:5210](http://localhost:5210)).
 - [x] Review Fetch with Prune and all remotes; do not enable it ahead of this milestone.
 - [x] Configure tag inclusion during fetch.
 - [x] Automatically expand Branches when expanding a repository in the sidebar, while allowing the user to collapse it.
-- [ ] Validate advanced workflows, missing dependencies, cancellation, conflicts, and partial effects with the required tests and coverage.
+- [x] Validate advanced workflows, missing dependencies, cancellation, conflicts, and partial effects with the required tests and coverage.
 
 ### Milestone 10 — Statistics and visual exploration
 

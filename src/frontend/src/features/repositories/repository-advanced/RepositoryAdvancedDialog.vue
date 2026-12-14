@@ -73,9 +73,9 @@ useLoadingScope(()=>busy.value,{label:'loadingOperation',repositoryId:()=>props.
    <template v-if="kind==='fetch'">
     <label class="check"><input v-model="values.allRemotes" type="checkbox" :disabled="locked" />{{ i18n.t('a9_allRemotes') }}</label>
     <label class="check"><input v-model="values.prune" type="checkbox" :disabled="locked" />Prune</label>
-    <label>Tags<Select v-model="values.tags" :options="[{value:'auto',label:i18n.t('a9_auto')},{value:'all',label:i18n.t('batchAll')},{value:'none',label:i18n.t('a9_none')}]" option-label="label" option-value="value" :disabled="locked" /></label>
+    <label>{{ i18n.git('Tags') }}<Select v-model="values.tags" :options="[{value:'auto',label:i18n.t('a9_auto')},{value:'all',label:i18n.t('batchAll')},{value:'none',label:i18n.t('a9_none')}]" option-label="label" option-value="value" :disabled="locked" /></label>
    </template>
-   <label v-if="kind==='pull'">{{ i18n.t('a9_strategy') }}<Select v-model="values.pullStrategy" :options="[{value:'ffOnly',label:'Fast-forward only'},{value:'merge',label:'Merge'},{value:'rebase',label:'Rebase'}]" option-label="label" option-value="value" :disabled="locked" /></label>
+   <label v-if="kind==='pull'">{{ i18n.t('a9_strategy') }}<Select v-model="values.pullStrategy" :options="[{value:'ffOnly',label:i18n.git('Fast-forward only')},{value:'merge',label:i18n.git('Merge')},{value:'rebase',label:i18n.git('Rebase')}]" option-label="label" option-value="value" :disabled="locked" /></label>
    <label v-if="kind==='checkout'" class="check"><input v-model="values.updateSubmodules" type="checkbox" :disabled="locked" />{{ i18n.t('a9_updateSubmodules') }}</label>
   </div>
   <section v-if="kind==='patch'" class="patch-editor">

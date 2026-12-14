@@ -30,8 +30,8 @@ it('does not fabricate operation results and can close the route-independent dra
 });
 it('keeps settings focused on accounts and profiles without duplicate appearance controls',async()=>{
   useExplorerPreferences().sidebarWidth=320;
-  wrapper=mount(SettingsPage,{global:{stubs:{...links,ProfileSettings:true,AccountSettings:true,SshKeySettings:true,WorkspaceHistorySettings:true,PreferenceSettings:true,DesktopSettings:true}}});
-  for(const section of ['account-settings','ssh-key-settings','profile-settings','workspace-history-settings','preference-settings','desktop-settings'])expect(wrapper.find(`${section}-stub`).exists()).toBe(true);
+  wrapper=mount(SettingsPage,{global:{stubs:{...links,TranslationSettings:true,ProfileSettings:true,AccountSettings:true,SshKeySettings:true,WorkspaceHistorySettings:true,PreferenceSettings:true,DesktopSettings:true}}});
+  for(const section of ['translation-settings','account-settings','ssh-key-settings','profile-settings','workspace-history-settings','preference-settings','desktop-settings'])expect(wrapper.find(`${section}-stub`).exists()).toBe(true);
   expect(wrapper.find('.appearance-controls').exists()).toBe(false);expect(wrapper.find('.theme-switcher').exists()).toBe(false);expect(wrapper.find('.language-switcher').exists()).toBe(false);
   expect(wrapper.find('input[type="range"]').exists()).toBe(false);expect(wrapper.find('a[href="/connection"]').exists()).toBe(false);expect(useExplorerPreferences().sidebarWidth).toBe(320);
 });

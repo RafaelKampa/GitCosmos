@@ -2,8 +2,19 @@ import {beforeEach,afterEach,it,expect,vi} from 'vitest';import {mount,flushProm
 import Settings from './DesktopSettings.vue';import {ApplicationSettingsApiService} from '../../core/settings/application-settings-api.service';
 import type {DesktopSettings} from '../../core/settings/application-settings-api.service';
 import {useLanguageStore} from '../../core/i18n/language.store';
+import {useNavigationTabs} from '../../core/preferences/navigation-tabs.store';
 beforeEach(()=>{setActivePinia(createPinia());});afterEach(()=>vi.restoreAllMocks());
 const response={success:true,result:{identity:{name:'User',email:'user@example.com'},tools:{diff:{path:'C:/tool.exe',arguments:['{left}','{right}']},merge:null,shell:null}},errors:[],messages:[]};
+it('controls navigation tabs independently of Git settings and disables restore preference when tabs are hidden',async()=>{
+ vi.spyOn(ApplicationSettingsApiService.prototype,'getSettings').mockResolvedValue(response);
+ const save=vi.spyOn(ApplicationSettingsApiService.prototype,'saveIdentity');const tabs=useNavigationTabs();tabs.showTabs=true;tabs.showRestore=false;
+ const page=mount(Settings,{global:{plugins:[PrimeVue]}});
+ try{
+  await flushPromises();await page.get('[data-testid="show-restore-tab"]').setValue(true);expect(tabs.showRestore).toBe(true);
+  await page.get('[data-testid="show-navigation-tabs"]').setValue(false);expect(tabs.showTabs).toBe(false);expect(page.get('[data-testid="show-restore-tab"]').attributes('disabled')).toBeDefined();
+  await page.get('[data-testid="show-navigation-tabs"]').setValue(true);expect(tabs.showRestore).toBe(true);expect(page.get('[data-testid="show-restore-tab"]').attributes('disabled')).toBeUndefined();expect(save).not.toHaveBeenCalled();
+ }finally{page.unmount();}
+});
 it('loads global identity and tools, saves explicitly and rejects invalid argument JSON',async()=>{
  vi.spyOn(ApplicationSettingsApiService.prototype,'getSettings').mockResolvedValue(response);const identity=vi.spyOn(ApplicationSettingsApiService.prototype,'saveIdentity').mockResolvedValue({success:true,result:true,messages:[],errors:[]}),tools=vi.spyOn(ApplicationSettingsApiService.prototype,'saveTools').mockResolvedValue({success:true,result:true,messages:[],errors:[]});const page=mount(Settings,{global:{plugins:[PrimeVue]}});
  try{await flushPromises();expect(page.getComponent(InputText).props('modelValue')).toBe('User');await page.findAll('form')[0]!.trigger('submit');await flushPromises();expect(identity).toHaveBeenCalledWith(response.result.identity,expect.any(AbortSignal));await page.findAll('form')[1]!.trigger('submit');await flushPromises();expect(tools).toHaveBeenCalledWith(response.result.tools,expect.any(AbortSignal));expect(page.find('[role=status]').exists()).toBe(true);
