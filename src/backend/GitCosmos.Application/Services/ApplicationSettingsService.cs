@@ -9,4 +9,6 @@ public class ApplicationSettingsService(IApplicationSettingsRepository repositor
  public Task<CustomResponse<ApplicationSettingsResponse>> GetAsync(CancellationToken ct)=>useCase.GetAsync(ct);
  public Task<CustomResponse<bool>> SaveToolsAsync(DesktopToolSettings value,CancellationToken ct)=>useCase.SaveToolsAsync(value,ct);
  public Task<CustomResponse<bool>> SaveIdentityAsync(GlobalIdentitySettings value,CancellationToken ct)=>useCase.SaveIdentityAsync(value,ct);
+ public Task<CustomResponse<UserInterfacePreferences?>> GetPreferencesAsync(CancellationToken ct)=>useCase.GetPreferencesAsync(ct);
+ public Task<CustomResponse<bool>> SavePreferencesAsync(UserInterfacePreferences value,CancellationToken ct)=>useCase.SavePreferencesAsync(value,ct);
 }

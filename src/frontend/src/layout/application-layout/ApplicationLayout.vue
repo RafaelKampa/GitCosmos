@@ -2,6 +2,8 @@
 import {useContextPreferences} from '../../shared/composables/use-context-preferences';
 import AutoFetchMonitor from '../../features/operations/AutoFetchMonitor.vue';
 import NavigationTabs from '../navigation-tabs/NavigationTabs.vue';
+import {useUserPreferences} from '../../core/settings/user-preferences.store';
+onMounted(()=>{void useUserPreferences().load();});
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import CosmicProgressSpinner from '../../shared/components/cosmic-loading/CosmicProgressSpinner.vue';
 import { useLoadingStore } from '../../core/loading/loading.store';

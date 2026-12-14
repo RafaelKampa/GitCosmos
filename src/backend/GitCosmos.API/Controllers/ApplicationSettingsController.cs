@@ -12,4 +12,8 @@ public class ApplicationSettingsController(IApplicationSettingsService service):
  public async Task<IActionResult> SaveTools([FromBody]DesktopToolSettings value,CancellationToken ct)=>Ok(await service.SaveToolsAsync(value,ct));
  [HttpPost("SaveIdentity")]
  public async Task<IActionResult> SaveIdentity([FromBody]GlobalIdentitySettings value,CancellationToken ct)=>Ok(await service.SaveIdentityAsync(value,ct));
+ [HttpGet("GetPreferences")]
+ public async Task<IActionResult> GetPreferences(CancellationToken ct)=>Ok(await service.GetPreferencesAsync(ct));
+ [HttpPost("SavePreferences")]
+ public async Task<IActionResult> SavePreferences([FromBody]UserInterfacePreferences value,CancellationToken ct)=>Ok(await service.SavePreferencesAsync(value,ct));
 }

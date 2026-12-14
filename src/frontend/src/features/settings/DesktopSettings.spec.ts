@@ -3,8 +3,23 @@ import Settings from './DesktopSettings.vue';import {ApplicationSettingsApiServi
 import type {DesktopSettings} from '../../core/settings/application-settings-api.service';
 import {useLanguageStore} from '../../core/i18n/language.store';
 import {useNavigationTabs} from '../../core/preferences/navigation-tabs.store';
+import {ref} from 'vue';
+import {settingsSessionKey,type SettingsParticipant} from './settings-session';
+import {useUserPreferences} from '../../core/settings/user-preferences.store';
 beforeEach(()=>{setActivePinia(createPinia());});afterEach(()=>vi.restoreAllMocks());
 const response={success:true,result:{identity:{name:'User',email:'user@example.com'},tools:{diff:{path:'C:/tool.exe',arguments:['{left}','{right}']},merge:null,shell:null}},errors:[],messages:[]};
+it.each(['identity','tools'] as const)('participates in global save and discard for %s without local save controls',async section=>{
+ vi.spyOn(ApplicationSettingsApiService.prototype,'getSettings').mockResolvedValue(response);const save=vi.spyOn(ApplicationSettingsApiService.prototype,section==='identity'?'saveIdentity':'saveTools').mockResolvedValue({success:true,result:true,messages:[],errors:[]});let participant!:SettingsParticipant;const unregister=vi.fn();
+ const page=mount(Settings,{props:{section},global:{plugins:[PrimeVue],provide:{[settingsSessionKey as symbol]:{busy:ref(false),draft:ref(useUserPreferences().snapshot()),register:(value:SettingsParticipant)=>{participant=value;return unregister;}}}}});
+ try{
+  expect(participant.ready()).toBe(false);await flushPromises();expect(participant.ready()).toBe(true);expect(page.find('button[type=submit]').exists()).toBe(false);expect(page.findAll('form')).toHaveLength(1);participant.validate();await participant.save(new AbortController().signal);expect(save).not.toHaveBeenCalled();
+  const input=page.getComponent(InputText);input.vm.$emit('update:modelValue',section==='identity'?'Changed':'C:/changed.exe');await page.vm.$nextTick();participant.discard();await page.vm.$nextTick();expect(input.props('modelValue')).toBe(section==='identity'?'User':'C:/tool.exe');
+  input.vm.$emit('update:modelValue',section==='identity'?'Changed':'C:/changed.exe');await page.vm.$nextTick();participant.validate();await participant.save(new AbortController().signal);expect(save).toHaveBeenCalledTimes(1);
+  save.mockRejectedValueOnce(new Error('offline'));input.vm.$emit('update:modelValue',section==='identity'?'Another':'C:/other.exe');await page.vm.$nextTick();await expect(participant.save(new AbortController().signal)).rejects.toThrow('offline');
+  if(section==='identity'){input.vm.$emit('update:modelValue','');await page.vm.$nextTick();expect(()=>participant.validate()).toThrow();input.vm.$emit('update:modelValue','Name');page.findAllComponents(InputText)[1]!.vm.$emit('update:modelValue','invalid');await page.vm.$nextTick();expect(()=>participant.validate()).toThrow();}
+  else{page.findAllComponents(InputText)[1]!.vm.$emit('update:modelValue','[1]');await page.vm.$nextTick();expect(()=>participant.validate()).toThrow();}
+ }finally{page.unmount();expect(unregister).toHaveBeenCalledOnce();}
+});
 it('controls navigation tabs independently of Git settings and disables restore preference when tabs are hidden',async()=>{
  vi.spyOn(ApplicationSettingsApiService.prototype,'getSettings').mockResolvedValue(response);
  const save=vi.spyOn(ApplicationSettingsApiService.prototype,'saveIdentity');const tabs=useNavigationTabs();tabs.showTabs=true;tabs.showRestore=false;

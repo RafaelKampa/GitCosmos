@@ -5,7 +5,18 @@ import PrimeVue from 'primevue/config';
 import InputText from 'primevue/inputtext';import InputNumber from 'primevue/inputnumber';import Select from 'primevue/select';import Textarea from 'primevue/textarea';
 import Settings from './PreferenceSettings.vue';
 import {useApplicationSettings} from '../../core/preferences/application-settings.store';
+import {ref} from 'vue';
+import {settingsSessionKey} from './settings-session';
+import {useUserPreferences} from '../../core/settings/user-preferences.store';
 beforeEach(()=>{localStorage.clear();setActivePinia(createPinia());});
+it('separates history settings and edits only the pending global draft inside the settings page',async()=>{
+ const draft=ref(useUserPreferences().snapshot());const page=mount(Settings,{props:{onlyHistory:true},global:{plugins:[PrimeVue],provide:{[settingsSessionKey as symbol]:{draft,busy:ref(false),register:()=>()=>{}}}}});
+ try{
+  expect(page.findAll('.settings-section-card')).toHaveLength(1);await page.get('#pref-avatars').setValue(false);expect(draft.value.scopes.global?.avatars).toBe(false);expect(useApplicationSettings().global.avatars).toBe(true);
+  page.getComponent(Select).vm.$emit('update:modelValue','date');await flushPromises();expect(draft.value.scopes.global?.historyOrder).toBe('date');
+  await page.setProps({onlyHistory:false,excludeHistory:true});expect(page.find('#pref-avatars').exists()).toBe(false);expect(page.findAll('.settings-section-card')).toHaveLength(5);
+ }finally{page.unmount();}
+});
 it('edits each preference type in the workspace context and returns overridden fields to inheritance',async()=>{
  const s=useApplicationSettings(),page=mount(Settings,{props:{repositoryId:2,workspaceId:5},global:{plugins:[PrimeVue]}});
  try{expect(page.findAll('.settings-section-card')).toHaveLength(6);

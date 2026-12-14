@@ -9,6 +9,7 @@ import RepositoryContextMenu from './RepositoryContextMenu.vue';
 import WorkspaceContextMenu from './WorkspaceContextMenu.vue';
 
 import { useExplorerPreferences } from '../../core/preferences/explorer-preferences.store';
+import {useUserPreferences} from '../../core/settings/user-preferences.store';
 import { useExplorerStore } from '../../core/catalog/explorer.store';
 import { useRepositoryActions } from '../../core/repositories/repository-actions.store';
 import { useLanguageStore } from '../../core/i18n/language.store';
@@ -20,6 +21,13 @@ import tagIcon from '../../shared/assets/icons/git/git-tags-cosmic-violet.svg';
 import stashIcon from '../../shared/assets/icons/git/git-stashes-cosmic-violet.svg';
 import submoduleIcon from '../../shared/assets/icons/git/git-submodules-cosmic-violet.svg';
 let view: VueWrapper | undefined;
+it('expands only configured submenus on each opening while permitting manual collapse',async()=>{
+ localStorage.clear();setActivePinia(createPinia());const settings=useUserPreferences();settings.autoExpandGroups=['tags','remotes'];const router=createRouter({history:createMemoryHistory(),routes:[{path:'/:pathMatch(.*)*',component:{template:'<div />'}}]});
+ view=mount(ExplorerRepositoryNode,{props:{repositoryId:2,workspaceId:1,name:'Repo',to:'/workspaces/1/repositories/2',active:false},global:{plugins:[router],stubs:{RepositoryBranches:true,RepositoryStashes:true,RepositoryResources:true,RepositoryGroupActions:true}}});
+ await view.get('.repository-toggle').trigger('click');await flushPromises();let groups=view.findAll('details');expect(groups.map(group=>(group.element as HTMLDetailsElement).open)).toEqual([false,true,true,false,false]);
+ const tags=groups[2]!.element as HTMLDetailsElement;tags.open=false;await groups[2]!.trigger('toggle');await flushPromises();expect((view.findAll('details')[2]!.element as HTMLDetailsElement).open).toBe(false);
+ await view.get('.repository-toggle').trigger('click');settings.autoExpandGroups=['stashes','submodules'];await view.get('.repository-toggle').trigger('click');await flushPromises();groups=view.findAll('details');expect(groups.map(group=>(group.element as HTMLDetailsElement).open)).toEqual([false,false,false,true,true]);
+});
 it('opens each Git resource header menu with right click or keyboard and keeps the sidebar fetch button single', async () => {
   localStorage.clear(); setActivePinia(createPinia()); const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/:pathMatch(.*)*', component: { template: '<div />' } }] }); view = mount(ExplorerRepositoryNode, { props: { repositoryId: 2, workspaceId: 1, name: 'Repo', to: '/workspaces/1/repositories/2', active: false }, global: { plugins: [router], stubs: { RepositoryBranches: true, RepositoryStashes: true, RepositoryResources: true, RepositoryGroupActions: true, RepositoryContextMenu: true } } }); await view.get('.repository-toggle').trigger('click');
   for (const [index, group] of [[0, 'branches'], [1, 'remotes'], [2, 'tags'], [4, 'submodules']] as const) { await view.findAll('summary')[index]!.trigger('contextmenu', { clientX: 123, clientY: 234 }); expect(view.getComponent(RepositoryGroupActions).props()).toMatchObject({ repositoryId: 2, workspaceId: 1, group, x: 123, y: 234 }); view.getComponent(RepositoryGroupActions).vm.$emit('close'); await flushPromises(); }

@@ -1,16 +1,19 @@
 <script setup lang="ts">
-import {ref,useId} from 'vue';
+import {computed,ref,useId} from 'vue';
 import Dialog from '../../shared/components/cosmic-dialog/CosmicDialog.vue';
 import Button from '../../shared/components/cosmic-loading/CosmicButton.vue';
 import {useLanguageStore} from '../../core/i18n/language.store';
 import {gitTerminology} from '../../core/i18n/git-terminology';
 import helpIcon from '../../shared/assets/icons/actions/git-help-cosmic-violet.svg';
+import {useSettingsSession} from './settings-session';
 const i18n=useLanguageStore(),helpOpen=ref(false),helpId=useId();
+const session=useSettingsSession();
+const enabled=computed({get:()=>session?session.draft.value.translateGitTerms:i18n.translateGitTerms,set:value=>{if(session)session.draft.value.translateGitTerms=value;else i18n.setTranslateGitTerms(value);}});
 </script>
 <template>
  <section class="translation-settings settings-panel">
   <header><h2>{{ i18n.t('translationSettingsTitle') }}</h2><button class="translation-help-open" type="button" :title="i18n.t('translationHelpTitle')" :aria-label="i18n.t('translationHelpTitle')" aria-haspopup="dialog" :aria-expanded="helpOpen" :aria-controls="helpId" @click="helpOpen=true"><img :src="helpIcon" alt="" aria-hidden="true"/></button></header>
-  <label class="translation-toggle"><input type="checkbox" :checked="i18n.translateGitTerms" @change="i18n.setTranslateGitTerms(($event.target as HTMLInputElement).checked)"/><span>{{ i18n.t('translationGitTerms') }}</span></label>
+  <label class="translation-toggle"><input v-model="enabled" type="checkbox"/><span>{{ i18n.t('translationGitTerms') }}</span></label>
   <p>{{ i18n.t('translationSettingsDescription') }}</p>
   <p v-if="i18n.translationStorageError" role="alert">{{ i18n.t('m8StorageError') }}</p>
   <Dialog v-if="helpOpen" :id="helpId" visible :header="i18n.t('translationHelpTitle')" icon="help" :size="840" :closable="false" :close-on-escape="true" @update:visible="helpOpen=false">

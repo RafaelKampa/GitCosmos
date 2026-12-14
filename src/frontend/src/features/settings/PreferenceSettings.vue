@@ -6,16 +6,18 @@ import InputNumber from 'primevue/inputnumber';
 import Textarea from 'primevue/textarea';
 import {useApplicationSettings,settingDefaults,type SettingKey,type SettingsScope} from '../../core/preferences/application-settings.store';
 import {useLanguageStore,type TranslationKey} from '../../core/i18n/language.store';
-const props=defineProps<SettingsScope>();const settings=useApplicationSettings(),i18n=useLanguageStore();
-const effective=computed(()=>settings.resolve(props));const scoped=computed(()=>!!(props.repositoryId||props.workspaceId));
+import {useSettingsSession} from './settings-session';
+const props=defineProps<SettingsScope&{onlyHistory?:boolean;excludeHistory?:boolean}>();const settings=useApplicationSettings(),i18n=useLanguageStore(),session=useSettingsSession();
+const effective=computed(()=>session?{...settingDefaults,...session.draft.value.scopes.global}:settings.resolve(props));const scoped=computed(()=>!!(props.repositoryId||props.workspaceId));
 const groups=[{title:'m8Folders',keys:['discoveryFolder','cloneFolder']},{title:'m8Diff',keys:['diffFont','diffSize','tabWidth','diffSigns','syntax']},{title:'m8History',keys:['historyOrder','firstParent','changeIndicators','compactRefs','branchSpaces','avatars']},{title:'m8Commit',keys:['subjectLength','columnGuide','spellcheck','commitTemplate','signedOff','publishAfterCommit']},{title:'m8Git',keys:['mainBranch','updateSubmodulesAfterCheckout','noFastForward','autoFetchMinutes','defaultShell']},{title:'m8Issues',keys:['issuePattern','issueUrl']}] as const;
 const label=(key:string)=>i18n.t(('m8_'+key) as TranslationKey);
-function update(key:SettingKey,value:unknown){if(value!==null)settings.set(key,value as never,props);}
+const visibleGroups=computed(()=>groups.filter(group=>props.onlyHistory?group.title==='m8History':!props.excludeHistory||group.title!=='m8History'));
+function update(key:SettingKey,value:unknown){if(value===null)return;if(session){session.draft.value.scopes.global={...session.draft.value.scopes.global,[key]:value};}else settings.set(key,value as never,props);}
 </script>
 <template>
  <div class="preference-settings">
-  <p>{{ i18n.t('m8Inheritance') }}</p><small>{{ i18n.t('m8FetchWarning') }}</small><p v-if="settings.storageError" role="alert">{{ i18n.t('m8StorageError') }}</p>
-  <section v-for="group in groups" :key="group.title" class="settings-section-card">
+  <template v-if="!session"><p>{{ i18n.t('m8Inheritance') }}</p><small>{{ i18n.t('m8FetchWarning') }}</small><p v-if="settings.storageError" role="alert">{{ i18n.t('m8StorageError') }}</p></template>
+  <section v-for="group in visibleGroups" :key="group.title" class="settings-section-card">
    <h2>{{ i18n.t(group.title) }}</h2>
    <div v-for="key in group.keys" :key="key" class="preference-row">
     <label :for="'pref-'+key">{{ label(key) }}</label>

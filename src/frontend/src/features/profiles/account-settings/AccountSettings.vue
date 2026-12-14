@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref, useId } from 'vue';
+import { computed,onMounted, onUnmounted, ref, useId } from 'vue';
 import Select from 'primevue/select';
 import Dialog from '../../../shared/components/cosmic-dialog/CosmicDialog.vue';
 import CosmicButton from '../../../shared/components/cosmic-loading/CosmicButton.vue';
@@ -16,11 +16,16 @@ import { useExplorerStore } from '../../../core/catalog/explorer.store';
 import { useAccountNotifications } from '../../../core/profiles/account-notifications.store';
 import GitHubLoginDialog from './GitHubLoginDialog.vue';
 import AccountConnectionHelpDialog from './AccountConnectionHelpDialog.vue';
+import {useSettingsSession} from '../../settings/settings-session';
+const settingsSession=useSettingsSession();
 import helpIcon from '../../../shared/assets/icons/actions/git-help-cosmic-violet.svg';
 const i18n = useLanguageStore();
 const api = new GitAccountApiService(() => i18n.language, i18n.t);
 const profileApi = new GitProfileApiService(() => i18n.language, i18n.t); const explorer = useExplorerStore();
 const notifications = useAccountNotifications();
+const notificationMinutes=computed({get:()=>settingsSession?settingsSession.draft.value.notificationMinutes:notifications.minutes,set:value=>{if(settingsSession)settingsSession.draft.value.notificationMinutes=value;else notifications.minutes=value;}});
+function notificationEnabled(id:number){return settingsSession?settingsSession.draft.value.notificationTargets.some(target=>target.id===id):notifications.enabled(id);}
+function toggleNotification(account:GitAccount,value:boolean){if(!settingsSession){notifications.toggle(account,value);return;}settingsSession.draft.value.notificationTargets=settingsSession.draft.value.notificationTargets.filter(target=>target.id!==account.id);if(value)settingsSession.draft.value.notificationTargets.push({id:account.id,name:account.name});}
 const draftProfile = ref<GitProfile>(); const clone = ref<{ url: string; account: GitAccount }>(); const cloneProfiles = ref<GitProfile[]>([]); const cloneProfileId = ref<number>(); const cloning = ref(false);
 const accounts = ref<GitAccount[]>([]); const form = ref<SaveGitAccount>(); const busy = ref(false); const error = ref(''); const notice = ref('');
 const disconnecting = ref<GitAccount>(); const repositories = ref<HostedRepositoryPage>(); const browsing = ref<GitAccount>(); const query = ref('');
@@ -51,7 +56,7 @@ useLoadingScope(() => busy.value, { label: 'loadingOperation' });
 <template>
   <section class="settings-panel account-settings">
     <header class="account-settings-heading"><h2>{{ i18n.t('accountsTitle') }}</h2><button class="account-connection-help-open" type="button" :aria-label="i18n.t('accountHelpTitle')" :title="i18n.t('accountHelpTitle')" aria-haspopup="dialog" :aria-expanded="helpOpen" :aria-controls="helpId" @click="helpOpen = true"><img :src="helpIcon" alt="" aria-hidden="true" /></button></header><p>{{ i18n.t('accountsSecurity') }}</p>
-    <div class="account-notification-settings"><label class="account-notification-interval"><span>{{ i18n.t('accountNotificationInterval') }}</span><Select v-model="notifications.minutes" :options="[5, 15, 60]" :aria-label="i18n.t('accountNotificationInterval')" class="account-interval-select" /></label><p class="account-notification-help">{{ i18n.t('accountNotificationHelp') }}</p></div>
+    <div class="account-notification-settings"><label class="account-notification-interval"><span>{{ i18n.t('accountNotificationInterval') }}</span><Select v-model="notificationMinutes" :options="[5, 15, 60]" :aria-label="i18n.t('accountNotificationInterval')" class="account-interval-select" /></label><p class="account-notification-help">{{ i18n.t('accountNotificationHelp') }}</p></div>
     <CosmicLoadingStatus :active="busy" compact />
     <p v-if="error" role="alert">{{ error }}</p><p v-if="notice" role="status">{{ notice }}</p>
     <div class="account-actions"><CosmicButton class="account-profile-action" cosmic-icon="login" :aria-label="i18n.t('githubLogin')" :title="i18n.t('githubLogin')" :label="i18n.t('githubLogin')" :disabled="busy" @click="githubLogin = {}" /><CosmicButton class="account-profile-action" cosmic-icon="profile-add" :aria-label="i18n.t('accountAdd')" :title="i18n.t('accountAdd')" :label="i18n.t('accountAdd')" :disabled="busy" @click="edit()" /><CosmicButton class="account-profile-action account-refresh" cosmic-icon="fetch" :aria-label="i18n.t('workspaceRefresh')" :title="i18n.t('workspaceRefresh')" :label="i18n.t('workspaceRefresh')" :loading="busy" :disabled="busy" @click="run(load)" /></div>
@@ -62,7 +67,7 @@ useLoadingScope(() => busy.value, { label: 'loadingOperation' });
       </header>
       <p class="account-metadata">{{ account.provider }} · {{ account.username }} · {{ account.serverUrl }}</p>
       <span class="account-credential-status">{{ i18n.t(account.connected ? 'accountConnected' : 'accountDisconnected') }}</span>
-      <label class="account-notifications"><input type="checkbox" :checked="notifications.enabled(account.id)" :disabled="busy" @change="notifications.toggle(account, ($event.target as HTMLInputElement).checked)" /><span>{{ i18n.t('accountNotifications') }}</span></label>
+      <label class="account-notifications"><input type="checkbox" :checked="notificationEnabled(account.id)" :disabled="busy" @change="toggleNotification(account, ($event.target as HTMLInputElement).checked)" /><span>{{ i18n.t('accountNotifications') }}</span></label>
     </article>
   </section>
   <Dialog :visible="!!form" :header="i18n.t('accountAdd')" icon="settings" :size="640" :closable="!busy" @update:visible="!busy && (form = undefined)">

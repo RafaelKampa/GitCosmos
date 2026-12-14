@@ -5,10 +5,23 @@ import PrimeVue from 'primevue/config';
 import Slider from 'primevue/slider';
 import Settings from './WorkspaceHistorySettings.vue';
 import {WorkspaceHistoryApiService} from '../../core/workspaces/workspace-history-api.service';
+import {ref} from 'vue';
+import {settingsSessionKey,type SettingsParticipant} from './settings-session';
+import {useUserPreferences} from '../../core/settings/user-preferences.store';
 const ok=<T,>(result:T)=>({success:true,result,errors:[],messages:[]});let page:VueWrapper|undefined;
 beforeEach(()=>{localStorage.clear();setActivePinia(createPinia());vi.spyOn(WorkspaceHistoryApiService.prototype,'getPreferences').mockResolvedValue(ok({minutes:5,similarityPercent:80}));});
 afterEach(()=>{page?.unmount();page=undefined;vi.restoreAllMocks();vi.unstubAllGlobals();});
 function render(){page=mount(Settings,{global:{plugins:[PrimeVue]}});return page;}
+it('saves and discards history inference preferences through the global session',async()=>{
+ let participant!:SettingsParticipant;const unregister=vi.fn(),save=vi.spyOn(WorkspaceHistoryApiService.prototype,'savePreferences').mockResolvedValue(ok({minutes:10,similarityPercent:80}));
+ page=mount(Settings,{global:{plugins:[PrimeVue],provide:{[settingsSessionKey as symbol]:{busy:ref(false),draft:ref(useUserPreferences().snapshot()),register:(value:SettingsParticipant)=>{participant=value;return unregister;}}}}});
+ expect(participant.ready()).toBe(false);await flushPromises();expect(participant.ready()).toBe(true);expect(page.find('button[type=submit]').exists()).toBe(false);participant.validate();await participant.save(new AbortController().signal);expect(save).not.toHaveBeenCalled();
+ page.getComponent(Slider).vm.$emit('update:modelValue',10);await page.vm.$nextTick();participant.discard();await page.vm.$nextTick();expect(page.getComponent(Slider).props('modelValue')).toBe(5);
+ page.getComponent(Slider).vm.$emit('update:modelValue',10);await page.vm.$nextTick();participant.validate();await participant.save(new AbortController().signal);expect(save).toHaveBeenCalledTimes(1);
+ page.getComponent(Slider).vm.$emit('update:modelValue',11);await page.vm.$nextTick();save.mockRejectedValueOnce(new Error('offline'));await expect(participant.save(new AbortController().signal)).rejects.toThrow('offline');
+ page.getComponent(Slider).vm.$emit('update:modelValue',61);await page.vm.$nextTick();expect(()=>participant.validate()).toThrow();page.getComponent(Slider).vm.$emit('update:modelValue',-1);await page.vm.$nextTick();expect(()=>participant.validate()).toThrow();page.getComponent(Slider).vm.$emit('update:modelValue',10);page.findAllComponents(Slider)[1]!.vm.$emit('update:modelValue',101);await page.vm.$nextTick();expect(()=>participant.validate()).toThrow();page.findAllComponents(Slider)[1]!.vm.$emit('update:modelValue',-1);await page.vm.$nextTick();expect(()=>participant.validate()).toThrow();
+ page.unmount();page=undefined;expect(unregister).toHaveBeenCalledOnce();
+});
 function deferredPreferences(){
   let resolve!:(value:ReturnType<typeof ok<{minutes:number;similarityPercent:number}>>)=>void;
   let reject!:(cause:Error)=>void;

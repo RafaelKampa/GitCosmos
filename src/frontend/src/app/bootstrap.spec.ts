@@ -18,6 +18,7 @@ it('boots Cosmic Explorer, preserves branding, switches themes and languages and
     if (url.includes('/GitProfile/GetAll')) result=[];
     if (url.includes('/Operations/List')) result=[];
     if (url.includes('/ApplicationSettings/Get')) result={identity:{name:'Global User',email:'global@example.com'},tools:{diff:null,merge:null,shell:null}};
+    if (url.includes('/ApplicationSettings/GetPreferences')) result=null;
     if (url.includes('/GitProfile/GetEffective')) result={profileId:null,source:'machine',name:'machine',authorName:'',authorEmail:'',mode:'machine',fingerprint:''};
     if (url.includes('GetStatus')) { result = { name: 'GitCosmos' }; messages = ['Ready']; }
     return new Response(JSON.stringify({ success: true, errors: [], messages, result }));
