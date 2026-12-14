@@ -137,6 +137,12 @@ public class RepositoryAdvancedTests
         await Assert.ThrowsAsync<ValidationAppException>(()=>f.Engine.PrepareAsync(f.Root,request with{Patch=""},default));
     }
     [Fact]
+    public async Task PatchPlanListsOnlyTheFilesSelectedForApplication()
+    {
+        using var f=new Fixture();f.Stats="1\t0\tfile.txt\0"+"1\t0\texcluded.txt\0";var request=new RepositoryAdvancedRequest(1,Operation:"patch",Patch:"patch",Paths:["file.txt"]);
+        var plan=await f.Engine.PrepareAsync(f.Root,request,default);Assert.Equal(new[]{"file.txt"},plan.Paths);Assert.Contains("--include=file.txt",plan.Commands.Single());
+    }
+    [Fact]
     public async Task FlowDoesNotRecreateExistingDevelopmentBranchAndMaintenanceRequiresConfirmation()
     {
         using var f=new Fixture();f.ExistingDevelopment=true;

@@ -175,25 +175,35 @@ public class RepositoryCatalogTests
         Assert.Equal("failed", (await service.AddAsync(new(parent))).Result!.Items.First().Status);
     }
 
-    [Fact]
-    public async Task StandaloneCloneRequiresReviewedDestinationAndPreservesCompletedCloneOnRegistrationFailure()
+    [Theory]
+    [InlineData("", false)]
+    [InlineData("main", false)]
+    [InlineData("", true)]
+    [InlineData("feature/clone", true)]
+    public async Task StandaloneCloneRequiresReviewedDestinationAndPreservesCompletedCloneOnRegistrationFailure(string branch, bool includeSubmodules)
     {
         var catalog = new Mock<IRepositoryCatalogRepository>(); var cloner = new Mock<IRepositoryCloner>();
         var plan = new RepositoryClonePlan("https://example.com/repo.git", "parent", "repo", "destination");
+        var expectedPlan = plan with { Branch = branch, IncludeSubmodules = includeSubmodules };
+        var request = new CatalogCloneRequest(plan.RemoteUrl, plan.ParentPath, plan.DestinationPath, Branch: branch, IncludeSubmodules: includeSubmodules);
         cloner.Setup(x => x.Plan(plan.RemoteUrl, plan.ParentPath)).Returns(plan);
-        cloner.Setup(x => x.CloneAsync(plan, default)).ReturnsAsync(new LocalGitRepository("repo", plan.DestinationPath, "KEY"));
+        cloner.Setup(x => x.CloneAsync(expectedPlan, default)).ReturnsAsync(new LocalGitRepository("repo", plan.DestinationPath, "KEY"));
         catalog.Setup(x => x.RegisterAsync(It.IsAny<GitRepository>(), default)).ReturnsAsync(new RegisteredRepository(new GitRepository { Id = 2, Name = "repo", LocalPath = plan.DestinationPath }, true));
         var service = Service(catalog, cloner: cloner.Object);
         await Assert.ThrowsAsync<ValidationAppException>(() => service.PreviewAsync(new("", "parent")));
         await Assert.ThrowsAsync<ValidationAppException>(() => service.PreviewAsync(new(plan.RemoteUrl, "")));
-        Assert.Same(plan, (await service.PreviewAsync(new(plan.RemoteUrl, plan.ParentPath))).Result);
-        await Assert.ThrowsAsync<ValidationAppException>(() => service.CloneAsync(new(plan.RemoteUrl, plan.ParentPath, "wrong")));
-        Assert.Equal(2, (await service.CloneAsync(new(plan.RemoteUrl, plan.ParentPath, plan.DestinationPath))).Result!.Id);
+        Assert.Equal(expectedPlan, (await service.PreviewAsync(request)).Result);
+        Assert.Equal("", plan.Branch);
+        Assert.False(plan.IncludeSubmodules);
+        await Assert.ThrowsAsync<ValidationAppException>(() => service.CloneAsync(request with { DestinationPath = "wrong" }));
+        cloner.Verify(x => x.CloneAsync(It.IsAny<RepositoryClonePlan>(), default), Times.Never);
+        Assert.Equal(2, (await service.CloneAsync(request)).Result!.Id);
+        cloner.Verify(x => x.CloneAsync(expectedPlan, default), Times.Once);
         catalog.Setup(x => x.RegisterAsync(It.IsAny<GitRepository>(), default)).ThrowsAsync(new IOException("private"));
-        var failure = await Assert.ThrowsAsync<OperationFailedAppException>(() => service.CloneAsync(new(plan.RemoteUrl, plan.ParentPath, plan.DestinationPath)));
+        var failure = await Assert.ThrowsAsync<OperationFailedAppException>(() => service.CloneAsync(request));
         Assert.Contains(plan.DestinationPath, failure.Message); Assert.DoesNotContain("private", failure.Message);
         catalog.Setup(x => x.RegisterAsync(It.IsAny<GitRepository>(), default)).ThrowsAsync(new OperationCanceledException());
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => service.CloneAsync(new(plan.RemoteUrl, plan.ParentPath, plan.DestinationPath)));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => service.CloneAsync(request));
     }
 
     [Theory]

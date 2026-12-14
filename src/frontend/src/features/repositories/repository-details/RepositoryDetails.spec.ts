@@ -232,6 +232,17 @@ describe('repository details', () => {
     expect(page.findAll('.repository-tabs button').every(button => button.attributes('disabled') !== undefined)).toBe(true);
   });
 
+  it.each([false,true])('keeps the saved commit SHA visible after refresh, including a failed push: %s', async pushSucceeded => {
+    vi.spyOn(RepositoryChangesApiService.prototype,'getChanges').mockResolvedValue(changes);
+    const page=render();await flushPromises();const form=page.getComponent(RepositoryCommitForm);
+    expect(page.find('.saved-commit').exists()).toBe(false);
+    form.vm.$emit('changed',{operation:'commit',head:'a'.repeat(40),committed:true,pushAttempted:true,pushSucceeded,warning:pushSucceeded?null:'Push rejected'},'Completed');await flushPromises();
+    expect(page.get('.saved-commit code').text()).toBe('a'.repeat(40));
+    if(!pushSucceeded)expect(page.get('.edit-warning').text()).toBe('Push rejected');
+    form.vm.$emit('changed',{operation:'stage',head:'',committed:false,pushAttempted:false,pushSucceeded:false,warning:null},'');await flushPromises();
+    expect(page.get('.saved-commit code').text()).toBe('a'.repeat(40));
+    await page.setProps({repositoryId:3});await flushPromises();expect(page.find('.saved-commit').exists()).toBe(false);
+  });
   it.each(['success', 'warning', 'api', 'network', 'incomplete', 'aborted'] as const)('refreshes after edits without losing the mounted commit form: %s', async outcome => {
     const pending = deferred<typeof changes>();
     const api = vi.spyOn(RepositoryChangesApiService.prototype, 'getChanges').mockResolvedValueOnce(changes).mockReturnValueOnce(pending.promise).mockResolvedValue(changes);

@@ -107,6 +107,7 @@ public class RepositoryAdvanced(IBoundedGitProcessRunner reader, IGitMutationRun
                 paths=stats.Split('\0',StringSplitOptions.RemoveEmptyEntries).Select(row=>row.Split('\t',3)).Select(row=>row.Length==3?row[2]:throw Invalid()).ToArray();
                 if(paths.Length==0||paths.Length>2000||paths.Sum(file=>file.Length+3)>20000)throw Invalid();foreach(var file in paths)SafePath(path,file);
                 if(r.Paths is {Length:>0}&&r.Paths.Any(file=>!paths.Contains(file,StringComparer.Ordinal)))throw Invalid();
+                if(r.Paths is {Length:>0})paths=paths.Where(file=>r.Paths.Contains(file,StringComparer.Ordinal)).ToArray();
                 var includes=(r.Paths??[]).Select(file=>"--include="+file.Replace("[","[[]").Replace("*","[*]").Replace("?","[?]")).ToArray();
                 string[] args=["apply",..r.Staged?new[]{"--index"}:Array.Empty<string>(),..includes,"--",patch];
                 await Read(path,["apply","--check",..args.Skip(1)],ct);commands.Add(args);break;
@@ -121,7 +122,7 @@ public class RepositoryAdvanced(IBoundedGitProcessRunner reader, IGitMutationRun
             case "fetch":
                 var remotes=r.AllRemotes?(await Read(path,["remote"],ct)).Split('\n',StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries):new[]{r.Remote};
                 if(remotes.Length==0)throw Invalid();
-                foreach(var remote in remotes){if(remote.StartsWith('-')||remote.Length==0)throw Invalid();commands.Add(["fetch",r.Prune?"--prune":"--no-prune",r.Tags switch{"all"=>"--tags","none"=>"--no-tags",_=>"--no-recurse-submodules"},"--no-recurse-submodules","--",remote]);}break;
+                foreach(var remote in remotes){if(remote.StartsWith('-')||remote.Length==0)throw Invalid();commands.Add(["fetch",r.Prune?"--prune":"--no-prune",..r.Tags switch{"all"=>new[]{"--tags"},"none"=>new[]{"--no-tags"},_=>Array.Empty<string>()},"--no-recurse-submodules","--",remote]);}break;
             case "pull":
                 if(status.Length>0)throw new ConflictAppException(LocalizedText.Get("edit.in_progress"));
                 await Branch(path,r.Reference,ct);

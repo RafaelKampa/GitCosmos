@@ -51,7 +51,7 @@ const loading = ref(true); const diffLoading = ref(false);
 const toolbarBusy = ref(false); const operationBusy = ref(false); const lineBusy = ref(false); const menuBusy = ref(false); const fileContext = ref<LocalFileContext | null>(null); const menuRevision = ref(0); const refreshingEdit = ref(false); const editing = computed(() => toolbarBusy.value || operationBusy.value || lineBusy.value || menuBusy.value || refreshingEdit.value);
 watch([editing,fileContext], ([busy,menu]) => emit('busy',busy||!!menu));
 function openFileMenu(value: LocalFileContext) { fileContext.value = value; menuRevision.value++; }
-const editMessage = ref(''); const editWarning = ref('');
+const editMessage = ref(''); const editWarning = ref(''); const savedCommit = ref('');
 const commitForm = ref<InstanceType<typeof RepositoryCommitForm>>();
 const error = ref(''); const diffError = ref('');
 const settingsOpen = ref(false);
@@ -72,6 +72,7 @@ async function stagedLines() {
   void explorer.refreshStatus();
 }
 async function edited(result: RepositoryEditResult, text: string) {
+  if (result.committed) savedCommit.value = result.head;
   editMessage.value = text; editWarning.value = result.warning ?? ''; refreshingEdit.value = true;
   listRequest?.abort(); diffRequest?.abort(); selection.value = null; diff.value = null; diffError.value = ''; diffLoading.value = false;
   const current = new AbortController(); listRequest = current;
@@ -88,7 +89,7 @@ async function edited(result: RepositoryEditResult, text: string) {
 async function load() {
   pendingLocalRefresh = false;
   operationBusy.value = false; lineBusy.value = false; menuBusy.value = false; fileContext.value = null; refreshingEdit.value = false;
-  editMessage.value = ''; editWarning.value = '';
+  editMessage.value = ''; editWarning.value = ''; savedCommit.value = '';
   listRequest?.abort(); diffRequest?.abort();
   const current = new AbortController(); listRequest = current;
   loading.value = true; diffLoading.value = false; error.value = ''; diffError.value = '';
@@ -170,6 +171,7 @@ useLoadingScope(() => diffLoading.value || refreshingEdit.value, { label: 'loadi
 <RepositoryToolbar v-if="!embedded" :repository-id="repositoryId" :workspace-id="workspaceId" :disabled="loading || !repository || editing" @busy="toolbarBusy = $event" />
     </div>
     <p v-if="editWarning" class="edit-warning" role="alert">{{ editWarning }}</p><p v-else-if="editMessage" role="status">{{ editMessage }}</p>
+    <p v-if="savedCommit" class="saved-commit" role="status">{{ i18n.t('a9_savedCommit') }} <code>{{ savedCommit }}</code></p>
     <p v-if="loading && !repository" role="status" class="cosmic-loading-section"><CosmicProgressSpinner variant="planet" size="md" /> {{ i18n.t('changesLoading') }}</p>
     <div v-else-if="error"><p role="alert">{{ error }}</p><button class="page-error-retry" @click="load">{{ i18n.t('diffRetry') }}</button></div>
     <template v-else-if="repository">
@@ -223,6 +225,7 @@ useLoadingScope(() => diffLoading.value || refreshingEdit.value, { label: 'loadi
 .context-settings-trigger:disabled { opacity:.55; cursor:default; }
 .repository-heading h1 { margin: .5rem 0; overflow-wrap: anywhere; font-size: clamp(1.5rem, 2vw, 2rem); line-height: 1.2; }
 .repository-path { color: var(--gc-text-muted); overflow-wrap: anywhere; }
+.saved-commit code { overflow-wrap: anywhere; }
 .repository-workbench { display: grid; grid-template-columns: minmax(0, var(--changes-width)) 8px minmax(0, 1fr); grid-template-rows: var(--changes-height) 8px auto; }
 .changes-height-resize { grid-column: 1 / -1; }
 .repository-commit-panel { grid-column: 1 / -1; min-width: 0; border: 1px solid var(--gc-border); border-radius: .5rem; }

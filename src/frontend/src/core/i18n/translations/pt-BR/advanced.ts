@@ -1,4 +1,5 @@
 export default {
+ a9_savedCommit:"Commit salvo localmente:",
  a9_cancel:"Cancelar operação",
  a9_review:"Revisar",a9_execute:"Executar",a9_toolbar:"Avançado",
  a9_title:"Operações avançadas",
@@ -26,6 +27,7 @@ export default {
  a9_featurePrefix:"Prefixo de features",
  a9_releasePrefix:"Prefixo de releases",
  a9_hotfixPrefix:"Prefixo de hotfixes",
+ a9_reference:"Branch de destino",
  a9_bad:"Revisão ruim",
  a9_good:"Revisão boa",
  a9_pattern:"Padrão de arquivos",

@@ -53,7 +53,7 @@ async function importPatch(event:Event){
  if(file.size>1_000_000){error.value=i18n.t('a9_patchSize');return;}
  try{const text=await file.text();if(!disposed)values.value.patch=text;}catch{if(!disposed)error.value=i18n.t('branchError');}
 }
-watch(kind,()=>{discard();info.value=undefined;result.value=undefined;values.value.paths=[];page.value=0;});
+watch(kind,()=>{discard();info.value=undefined;result.value=undefined;error.value='';values.value.paths=[];values.value.confirm=false;values.value.allRemotes=false;page.value=0;});
 watch(busy,value=>emit('busy',value));
 onUnmounted(()=>{disposed=true;controller?.abort();emit('busy',false);});
 useLoadingScope(()=>busy.value,{label:'loadingOperation',repositoryId:()=>props.repositoryId});
@@ -66,10 +66,10 @@ useLoadingScope(()=>busy.value,{label:'loadingOperation',repositoryId:()=>props.
    <template v-if="kind==='flowInit'">
     <label v-for="field in (['production','development','featurePrefix','releasePrefix','hotfixPrefix'] as const)" :key="field">{{ i18n.t(`a9_${field}`) }}<InputText v-model="values[field]" :disabled="locked" maxlength="255" /></label>
    </template>
-   <label v-if="['pull','checkout','bisectStart'].includes(kind)">{{ i18n.t(kind==='bisectStart'?'a9_bad':'wbReference') }}<InputText v-model="values.reference" :disabled="locked" maxlength="255" /></label>
+   <label v-if="['pull','checkout','bisectStart'].includes(kind)">{{ i18n.t(kind==='bisectStart'?'a9_bad':'a9_reference') }}<InputText v-model="values.reference" :disabled="locked" maxlength="255" /></label>
    <label v-if="kind==='bisectStart'">{{ i18n.t('a9_good') }}<InputText v-model="values.good" :disabled="locked" maxlength="255" /></label>
    <label v-if="kind==='lfsTrack'">{{ i18n.t('a9_pattern') }}<InputText v-model="values.pattern" :disabled="locked" maxlength="255" placeholder="*.psd" /></label>
-   <label v-if="['lfsFetch','lfsPull','lfsLocks','fetch','pull'].includes(kind)">{{ i18n.t('wbRemote') }}<InputText v-model="values.remote" :disabled="locked||values.allRemotes" maxlength="255" /></label>
+   <label v-if="['lfsFetch','lfsPull','lfsLocks','fetch','pull'].includes(kind)">{{ i18n.t('wbRemote') }}<InputText v-model="values.remote" :disabled="locked||kind==='fetch'&&values.allRemotes" maxlength="255" /></label>
    <template v-if="kind==='fetch'">
     <label class="check"><input v-model="values.allRemotes" type="checkbox" :disabled="locked" />{{ i18n.t('a9_allRemotes') }}</label>
     <label class="check"><input v-model="values.prune" type="checkbox" :disabled="locked" />Prune</label>
@@ -79,7 +79,8 @@ useLoadingScope(()=>busy.value,{label:'loadingOperation',repositoryId:()=>props.
    <label v-if="kind==='checkout'" class="check"><input v-model="values.updateSubmodules" type="checkbox" :disabled="locked" />{{ i18n.t('a9_updateSubmodules') }}</label>
   </div>
   <section v-if="kind==='patch'" class="patch-editor">
-   <label>{{ i18n.t('a9_patch') }}<input type="file" accept=".patch,.diff,text/plain" :disabled="locked" @change="importPatch" /><Textarea v-model="values.patch" rows="10" :disabled="locked" maxlength="1000000" /></label>
+   <label>{{ i18n.t('a9_patch') }}<input type="file" accept=".patch,.diff,text/plain" :disabled="locked" @change="importPatch" /></label>
+   <Textarea v-model="values.patch" :aria-label="i18n.t('a9_patch')" rows="10" :disabled="locked" maxlength="1000000" />
    <label class="check"><input v-model="values.staged" type="checkbox" :disabled="locked" />{{ i18n.t('a9_staged') }}</label>
    <label>{{ i18n.t('a9_paths') }}<Textarea :model-value="values.paths.join('\n')" :disabled="locked" rows="3" @update:model-value="values.paths=($event??'').split('\n').map(path=>path.trim()).filter(Boolean)" /></label>
   </section>
@@ -92,7 +93,7 @@ useLoadingScope(()=>busy.value,{label:'loadingOperation',repositoryId:()=>props.
    <div v-if="kind==='reflog'||kind==='unreachable'" class="advanced-pages"><Button :disabled="busy||page===0" :label="i18n.t('a9_previous')" @click="page--;run()" /><span>{{ page+1 }}</span><Button :disabled="busy||!info.hasMore" :label="i18n.t('a9_next')" @click="page++;run()" /></div>
   </section>
   <section v-if="plan" class="advanced-plan"><Command :command="plan.commands.join('\n')" /><pre v-if="plan.paths.length">{{ plan.paths.join('\n') }}</pre></section>
-  <section v-if="result" class="advanced-results" role="status"><p>{{ i18n.t(result.success?'a9_completed':'a9_partial') }}</p><article v-for="(step,index) in result.steps" :key="index"><strong>{{ index+1 }} · {{ i18n.t(step.success?'a9_completed':'a9_failed') }}</strong><pre>{{ step.command }}\n{{ step.output }}</pre></article></section>
+  <section v-if="result" class="advanced-results" role="status"><p>{{ i18n.t(result.success?'a9_completed':'a9_partial') }}</p><article v-for="(step,index) in result.steps" :key="index"><strong>{{ index+1 }} · {{ i18n.t(step.success?'a9_completed':'a9_failed') }}</strong><pre>{{ step.command + '\n' + step.output }}</pre></article></section>
   <Footer>
    <Button severity="secondary" :label="i18n.t('editCancel')" :disabled="busy" @click="emit('close')" />
    <Button v-if="busy" severity="secondary" :label="i18n.t('a9_cancel')" @click="controller?.abort()" />

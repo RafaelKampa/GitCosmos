@@ -86,8 +86,19 @@ it('edits all conditional operation fields using the shared PrimeVue controls',a
 it('shows missing dependencies and empty inspection output without inventing a bisect result',async()=>{
  const f=setup();f.read.mockResolvedValue(ok({...info,flowAvailable:false,lfsAvailable:false,head:'',bisect:'',events:'',hasMore:false}));await f.button('a9_read').trigger('click');await flushPromises();expect(f.view.text()).toContain(useLanguageStore().t('a9_missing'));expect(f.view.find('.advanced-info pre').exists()).toBe(false);
 });
+it('clears the previous error and maintenance consent when switching operations and keeps the remote editable after Fetch all',async()=>{
+ const f=setup();await f.choose('lfsPrune');expect(f.button('a9_review').attributes('disabled')).toBeDefined();await f.view.get('input[type=checkbox]').setValue(true);await f.choose('lfsUninstall');expect(f.view.get<HTMLInputElement>('input[type=checkbox]').element.checked).toBe(false);expect(f.button('a9_review').attributes('disabled')).toBeDefined();
+ await f.choose('fetch');await f.view.findAll('input[type=checkbox]')[0]!.setValue(true);f.prepare.mockRejectedValueOnce(new ApiError('previous failure'));await f.button('a9_review').trigger('click');await flushPromises();expect(f.view.text()).toContain('previous failure');await f.choose('pull');expect(f.view.find('[role=alert]').exists()).toBe(false);expect(f.view.findAllComponents(InputText).at(-1)!.props('disabled')).toBe(false);
+});
+it('labels the patch contents independently and renders actual line breaks in step output',async()=>{
+ const f=setup();await f.choose('patch');expect(f.view.findAllComponents(Textarea)[0]!.attributes('aria-label')).toBe(useLanguageStore().t('a9_patch'));await f.button('a9_review').trigger('click');await flushPromises();await f.button('a9_execute').trigger('click');await flushPromises();expect(f.view.get('.advanced-results pre').text()).toBe('git reviewed-command\ndone');
+});
 it.each(['prepare','execute'] as const)('ignores a late %s response after cancel and never replays a mutation',async phase=>{
  const f=setup();await f.choose('fetch');let resolve!:(value:never)=>void;
  if(phase==='execute'){await f.button('a9_review').trigger('click');await flushPromises();}
  f[phase].mockReturnValue(new Promise<never>(done=>resolve=done));await f.button(phase==='prepare'?'a9_review':'a9_execute').trigger('click');const signal=f[phase].mock.calls[0]!.at(-1) as AbortSignal;await f.button('a9_cancel').trigger('click');expect(signal.aborted).toBe(true);resolve(ok(phase==='prepare'?plan:result) as never);await flushPromises();expect(f.view.find('.advanced-plan').exists()).toBe(false);expect(f.execute).toHaveBeenCalledTimes(phase==='execute'?1:0);
+});
+it.each(['pt-BR','en','es'] as const)('uses a branch label instead of a stash label for advanced transport in %s',async language=>{
+ useLanguageStore().setLanguage(language);const f=setup();for(const operation of ['pull','checkout']){await f.choose(operation);expect(f.view.text()).toContain(useLanguageStore().t('a9_reference'));expect(f.view.text()).not.toContain(useLanguageStore().t('wbReference'));}
+ await f.choose('bisectStart');expect(f.view.text()).toContain(useLanguageStore().t('a9_bad'));
 });

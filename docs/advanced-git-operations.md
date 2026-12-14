@@ -19,22 +19,29 @@ Falha ou cancelamento não significa rollback. Confira o resultado de cada etapa
 
 ## Checklist manual
 
-Use somente o workspace **GitCosmos Tests**, com **GitCosmosTest1** e **GitCosmosTest2**, em branches descartáveis. Os testes abaixo ainda aguardam validação na interface.
+Use somente o workspace **GitCosmos Tests**, com **GitCosmosTest1** e **GitCosmosTest2**, em branches descartáveis. O clone temporário descrito abaixo foi autorizado separadamente e removido ao terminar. A rodada manual de 13/12/2026 concluiu os testes funcionais deste checklist. Build integrado aprovado; suítes e cobertura desta revisão aguardam execução pelo usuário.
 
-- [ ] Expandir um repositório no sidebar: Branches abre junto. Recolher Branches, confirmar que permanece recolhido e depois recolher/reabrir o repositório: Branches abre novamente, sem navegar de página.
-- [ ] Consultar dependências, HEAD e bisect; repetir com a extensão indisponível e conferir que a operação correspondente é bloqueada antes de escrever.
-- [ ] Inicializar Git Flow em árvore limpa com produção existente e desenvolvimento novo; conferir configuração local, prefixos e branch criada. Repetir com desenvolvimento existente e verificar que não foi recriado.
-- [ ] Configurar um padrão LFS; conferir `.gitattributes`. Consultar locks, executar Fetch e Pull com remoto de teste compatível. Revisar Prune/desinicialização e validar a confirmação, os avisos e os efeitos reais.
-- [ ] Importar patch válido, revisar e aplicar; repetir com seleção de arquivos, Stage habilitado e patch incompatível. A falha deve preservar arquivos não envolvidos e mostrar o diagnóstico.
-- [ ] Revisar patch e editar um arquivo envolvido externamente antes de executar: exigir nova revisão. Tentar um caminho fora do repositório: rejeitar.
-- [ ] Iniciar bisect com revisões boa/ruim conhecidas. Classificar candidatos, testar Pular, identificar o resultado e encerrar. Reabrir o dialog durante a busca e conferir HEAD/log.
-- [ ] Consultar várias páginas do Reflog e de commits não alcançáveis sem alterar referências nem criar arquivos de recuperação.
-- [ ] Ativar/desativar primeiro pai, filtrar por branch e paginar. Conferir o grafo e que uma página de outro modo não é reutilizada.
-- [ ] Fazer Fetch em um e em todos os remotos, com e sem Prune e com as três opções de tags. Provocar falha no segundo remoto e conferir a preservação do primeiro resultado.
-- [ ] Fazer Pull nas três estratégias, incluindo divergência e conflito em branches descartáveis; resolver/continuar ou abortar, sem repetição automática.
-- [ ] Ativar atualização de submódulos no contexto, revisar checkout e conferir as duas etapas; provocar falha no submódulo e verificar que o checkout permaneceu concluído.
-- [ ] Ativar publicação após commit e conferir que o envio nunca ocorre antes da revisão, inclusive em lote. Provocar rejeição do Push e conferir que o commit local permanece.
-- [ ] Revisar clone com branch/submódulos, alterar um campo antes de confirmar e conferir que a revisão antiga é descartada; validar clone e branch inicial em destino de teste.
-- [ ] Cancelar consulta e operação demorada; conferir liberação do loading, aviso de efeitos parciais e ausência de reenvio automático.
-- [ ] Validar os novos controles em pt-BR/en/es, Cosmic Dark/Light, teclado e rolagem dos dialogs.
+- [x] Expandir um repositório no sidebar: Branches abre junto. Recolher Branches, confirmar que permanece recolhido e depois recolher/reabrir o repositório: Branches abre novamente, sem navegar de página.
+- [x] Consultar dependências, HEAD e bisect; repetir com Git Flow e LFS indisponíveis e conferir o bloqueio antes de escrever. A ausência foi exercitada com uma cópia do Git instalado sem extensões e ambiente restrito somente ao processo temporário da API; a instalação normal foi preservada.
+- [x] Inicializar Git Flow em árvore limpa com produção existente e desenvolvimento novo; conferir configuração local, prefixos e branch criada. Repetir com desenvolvimento existente e verificar que não foi recriado.
+- [x] Configurar um padrão LFS; conferir `.gitattributes`. Consultar locks, executar Fetch e Pull com remoto de teste compatível e conferir o conteúdo transferido. Revisar Prune/desinicialização, validar confirmação separada para cada operação e preservação do objeto referenciado.
+- [x] Colar patch válido, revisar e aplicar; repetir com seleção de arquivos, Stage habilitado e patch incompatível. Conferir diagnóstico, preservação dos demais arquivos e somente os arquivos selecionados na lista do plano.
+- [x] Importar um arquivo pelo seletor, revisar e aplicar. O usuário selecionou `m9-upload-review.patch` no Chrome; o conteúdo apareceu no editor, a revisão mostrou somente `GitCosmosM9QA/upload-review.txt`, a execução concluiu e o diff exibiu `Milestone 9 uploaded patch review`. Stage permaneceu vazio. Arquivo temporário removido após conferir caminho, conteúdo e ausência de rastreamento; HEAD e branch originais preservados. A seleção manual foi necessária pela permissão de arquivos locais da extensão de automação, sem mudança nas permissões do navegador.
+- [x] Revisar patch e editar um arquivo envolvido externamente antes de executar: exigir nova revisão. Tentar um caminho fora do repositório: rejeitar sem criar o arquivo externo.
+- [x] Iniciar bisect com revisões boa/ruim conhecidas. Classificar candidatos, testar Pular, identificar o primeiro commit ruim e encerrar; conferir HEAD/log e retorno à branch original.
+- [x] Consultar páginas do Reflog e os resultados reais de commits não alcançáveis, sem criar arquivos de recuperação ou alterar referências.
+- [x] Ativar/desativar primeiro pai no repositório e filtrar por uma branch de merge. Conferir a exclusão dos commits do segundo pai e seu retorno ao restaurar o valor herdado.
+- [x] Validar carregar mais commits com primeiro pai ativo e alternar o modo depois da paginação, conferindo que as páginas anteriores são descartadas: a lista ampliada voltou à consulta inicial após restaurar o modo completo.
+- [x] Fazer Fetch em um e em todos os remotos, com e sem Prune e com as três opções de tags. Provocar falha no segundo remoto e conferir a preservação do primeiro resultado e a rejeição de tags divergentes sem sobrescrita.
+- [x] Fazer Pull nas três estratégias, incluindo divergência e conflito em branches descartáveis; resolver e Continuar pela interface, e repetir usando Abortar, sem repetição automática.
+- [x] Ativar atualização de submódulos no contexto, revisar checkout e conferir as duas etapas; provocar falha no submódulo e verificar que o checkout permaneceu concluído.
+- [x] Ativar publicação após commit no repositório e conferir a revisão obrigatória. Provocar falha do Push para um remoto local de teste e conferir que o commit permanece e seu SHA é exibido.
+- [x] Validar pela interface a preferência de publicação após commit também no lote do workspace: revisão incluiu Commit e Push para o repositório com a preferência ativa; a origem sem alterações foi ignorada. Revisão descartada sem execução.
+- [x] Revisar clone com branch/submódulos e conferir que alterar cada opção descarta o preview e a confirmação. Destino existente é recusado sem sobrescrita.
+- [x] Concluir clone com branch inicial/submódulos em destino adicional autorizado. Clonagem local em `C:\Repos\ReposTestes\GitCosmosM9CloneTest`, branch `codex/m9-clone-validation-20261213`, HEAD `324ca4d2ec7e06f11390ed38eedde5c159bce855`; submódulo GitCosmosTest2 inicializado em `468124b21aa46cbef9b60acf33ae32bc31168c9c`. Cadastro restrito ao workspace de teste; clone e cadastro removidos após a conferência.
+- [x] Cancelar consulta e Fetch local com atraso controlado; conferir HTTP 499, liberação do loading, revisão descartada, aviso de efeitos parciais e ausência de reenvio automático.
+- [x] Conferir textos e dialogs em pt-BR/en/es, Cosmic Dark/Light e rolagem. Restaurar tema, idioma e preferências originais ao terminar.
+- [x] Conferir Tab no seletor de operação e Escape no botão Cancelar pela depuração do Chrome: o foco avançou ao próximo controle e Escape fechou o dialog sem executar.
 - [ ] Executar suítes unitárias e confirmar cobertura mínima de 95% antes do aceite final da Milestone 9.
+
+As branches descartáveis e seus commits de validação foram preservados. GitCosmosTest1 voltou à branch e ao HEAD originais, com a configuração Git original restaurada. GitCosmosTest2 permaneceu em `main`, preservando os dois documentos não rastreados que já existiam. As correções incluem limpeza de erro/consentimento ao trocar a operação, campo de patch acessível, quebras de linha reais na saída, lista de arquivos selecionados no plano, rótulos de branch nos três idiomas e SHA do commit salvo após falha de publicação.
