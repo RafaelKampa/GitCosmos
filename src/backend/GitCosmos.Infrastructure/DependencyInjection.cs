@@ -36,6 +36,7 @@ public static class DependencyInjection
             .AddSingleton<IBoundedGitProcessRunner>(_ => new GitProcessRunner("git", TimeSpan.FromSeconds(10)))
             .AddScoped<IRepositoryChangesReader, RepositoryChangesReader>()
             .AddScoped<IRepositoryHistoryReader, RepositoryHistoryReader>()
+            .AddScoped<IRepositoryStatisticsReader, RepositoryStatisticsReader>()
             .AddScoped<IWorkspaceHistoryIndexReader, WorkspaceHistoryIndexReader>()
             .AddScoped<GitCosmos.Application.Interfaces.Repositories.IWorkspaceHistoryRepository, Repositories.WorkspaceHistoryRepository>()
             .AddScoped<ICommitExplorer, CommitExplorer>()

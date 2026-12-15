@@ -129,6 +129,12 @@ describe('repository details', () => {
     const page = render(); await flushPromises();
     expect(page.get('h1').text()).toBe('Repo');
     expect(page.get('.repository-path').text()).toBe('C:/repo');
+    const statistics=page.get('.context-page-actions .statistics-link');
+    expect(statistics.attributes('href')).toBe('/workspaces/1/repositories/2/statistics');
+    expect(statistics.attributes('aria-label')).toBe(useLanguageStore().t('s10Title'));
+    expect(statistics.attributes('title')).toBe(useLanguageStore().t('s10Title'));
+    expect(statistics.text()).toBe('');expect(statistics.get('img').attributes('src')).toContain('git-statistics-cosmic-violet.svg');
+    expect(page.find('.context-page-actions .context-settings-trigger').exists()).toBe(true);
     expect(page.findComponent(GitContextSettingsDialog).exists()).toBe(false);
     await page.get('.context-settings-trigger').trigger('click'); await flushPromises();
     expect(page.getComponent(GitContextSettingsDialog).props()).toMatchObject({ kind: 'repository', repositoryId: 2, workspaceId: 1, visible: true });

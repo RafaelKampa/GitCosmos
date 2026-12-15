@@ -5,6 +5,11 @@ import {useExplorerAppearance} from '../../core/preferences/explorer-appearance.
 import NavigationTabActions from './NavigationTabActions.vue';
 import ContextPopup from '../../shared/components/context-popup/ContextPopup.vue';
 beforeEach(()=>{localStorage.clear();setActivePinia(createPinia());});
+it.each(['/repositories/1/statistics','/workspaces/2/statistics','/workspaces/2/repositories/1/statistics'])('keeps statistics tabs named, colored and scoped to their entity: %s',async path=>{
+ const router=createRouter({history:createMemoryHistory(),routes:[{path:'/:pathMatch(.*)*',component:{template:'<div />'}}]});await router.push(path);
+ useExplorerStore().index={repositories:[{id:1,name:'Repo',localPath:'C:/repo',workspaceIds:[2],state:'clean',status:null,error:null}],workspaces:[{id:2,name:'Team'}]};const repository=path.includes('repositories');useExplorerAppearance().setColor(repository?'repository:1':'workspace:2','green');
+ const page=mount(Tabs,{global:{plugins:[router]}});try{const button=page.get('[aria-current=page]');expect(button.text()).toBe((repository?'Repo':'Team')+' · Estatísticas');expect(button.attributes('style')).toContain('var(--gc-success)');expect(useNavigationTabs().paths).toContain(path);await button.trigger('contextmenu');if(repository)expect(useExplorerPreferences().repositoryContext).toMatchObject({repositoryId:1,workspaceId:path.startsWith('/workspaces')?2:0,tabPath:path});else expect(useExplorerPreferences().workspaceContext).toMatchObject({workspaceId:2,tabPath:path});}finally{page.unmount();}
+});
 it.each([
  ['/repositories/1','repository:1'],
  ['/workspaces/2/repositories/1','repository:1'],

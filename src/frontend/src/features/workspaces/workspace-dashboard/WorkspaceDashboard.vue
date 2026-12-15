@@ -14,6 +14,7 @@ import { useExplorerAppearance } from '../../../core/preferences/explorer-appear
 import WorkspaceBatchToolbar from './WorkspaceBatchToolbar.vue';
 import GitContextSettingsDialog from '../../profiles/profile-context-settings/GitContextSettingsDialog.vue';
 import settingsIcon from '../../../shared/assets/icons/actions/git-settings-cosmic-violet.svg';
+import statisticsIcon from '../../../shared/assets/icons/actions/git-statistics-cosmic-violet.svg';
 import orbitIcon from '../../../shared/assets/icons/git/git-orbit-planet-cosmic-violet.svg';
 const WorkspaceActivity=defineAsyncComponent(()=>import('../workspace-activity/WorkspaceActivity.vue'));
 
@@ -62,7 +63,7 @@ useLoadingScope(() => loading.value, { blocking: true, label: 'dashboardLoading'
 </script>
 <template>
   <section class="workspace-dashboard" :aria-busy="loading">
-    <div class="workspace-page-top"><RouterLink class="overview-back" to="/">{{ i18n.t('missionControl') }}</RouterLink><button type="button" class="context-settings-trigger" :title="i18n.t('workspaceSettings')" :aria-label="i18n.t('workspaceSettings')" :disabled="loading || !dashboard" @click="settingsOpen = true"><img :src="settingsIcon" alt="" aria-hidden="true" /></button></div>
+    <div class="workspace-page-top"><RouterLink class="overview-back" to="/">{{ i18n.t('missionControl') }}</RouterLink><div class="context-page-actions"><RouterLink class="statistics-link" :to="`/workspaces/${workspaceId}/statistics`" :title="i18n.t('s10Title')" :aria-label="i18n.t('s10Title')"><img :src="statisticsIcon" alt="" aria-hidden="true" /></RouterLink><button type="button" class="context-settings-trigger" :title="i18n.t('workspaceSettings')" :aria-label="i18n.t('workspaceSettings')" :disabled="loading || !dashboard" @click="settingsOpen = true"><img :src="settingsIcon" alt="" aria-hidden="true" /></button></div></div>
     <div class="page-heading">
 <div>
 <h1><span v-if="explorer.changedWorkspaceIds.includes(workspaceId)" class="local-changes-dot" aria-hidden="true" />{{ dashboard ? dashboard.name : i18n.t('dashboardTitle') }}</h1>
@@ -86,14 +87,14 @@ useLoadingScope(() => loading.value, { blocking: true, label: 'dashboardLoading'
 <style scoped>
 .workspace-dashboard{--workspace-action-size:5.5rem}
 .workspace-tabs{display:flex;gap:.5rem;margin-block:1rem}.workspace-tabs button{flex:1;padding:.65rem;background:var(--gc-surface);color:var(--gc-text);border:1px solid var(--gc-border);border-radius:.4rem}.workspace-tabs button[aria-pressed=true]{background:var(--gc-selection-bg);border-color:var(--gc-violet)}
-.workspace-page-top { display:flex; justify-content:space-between; align-items:center; }
-.context-settings-trigger { display:inline-flex; align-items:center; justify-content:center; width:2.5rem; height:2.5rem; border:1px solid var(--gc-border); border-radius:.45rem; background:var(--gc-surface); cursor:pointer; }
-.context-settings-trigger img { width:1.5rem; height:1.5rem; }
-.context-settings-trigger:hover:not(:disabled) { background:var(--gc-surface-raised); }
+.workspace-page-top { display:flex; justify-content:space-between; align-items:center; gap:1rem; padding-bottom:1rem; }.context-page-actions { display:flex; align-items:center; gap:.5rem; margin-left:auto; flex-shrink:0; }
+.context-settings-trigger, .statistics-link { display:inline-flex; align-items:center; justify-content:center; width:2.5rem; height:2.5rem; border:1px solid var(--gc-border); border-radius:.45rem; background:var(--gc-surface); cursor:pointer; }
+.context-settings-trigger img, .statistics-link img { width:1.5rem; height:1.5rem; }
+.context-settings-trigger:hover:not(:disabled), .statistics-link:hover { background:var(--gc-surface-raised); }
 .page-actions{flex-wrap:wrap;align-items:center;justify-content:flex-end}
 .workspace-git-action { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.35rem; box-sizing:border-box; flex:0 0 var(--workspace-action-size); width:var(--workspace-action-size); min-width:var(--workspace-action-size); height:var(--workspace-action-size); padding:.4rem; border:1px solid var(--gc-border); border-radius:.4rem; background:var(--gc-surface); color:var(--gc-text); font-size:.78rem; }
 .workspace-git-action>span{display:flex;align-items:center;justify-content:center;width:100%;min-width:0;min-height:2.4em;line-height:1.2;text-align:center;overflow-wrap:anywhere}
 .workspace-git-action img { width:1.8rem; height:1.8rem; object-fit:contain; }
 .workspace-git-action:hover:not(:disabled) { background:var(--gc-surface-raised); cursor:pointer; }
 .workspace-git-action:disabled { opacity:.58; cursor:not-allowed; }
-</style>
+.statistics-link:focus-visible { outline:2px solid var(--gc-violet); outline-offset:2px; }</style>

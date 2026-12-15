@@ -1,7 +1,7 @@
 import {ref,watch} from 'vue';
 import {defineStore} from 'pinia';
 export type TabCloseAction='left'|'right'|'others'|'all';
-export function tabPath(path:string){return /^(\/|\/settings|\/repositories|\/workspaces|\/repositories\/\d+|\/workspaces\/\d+|\/workspaces\/\d+\/repositories\/\d+)$/.test(path);}
+export function tabPath(path:string){return /^(\/|\/settings|\/repositories|\/workspaces|\/repositories\/\d+(?:\/statistics)?|\/workspaces\/\d+(?:\/statistics)?|\/workspaces\/\d+\/repositories\/\d+(?:\/statistics)?)$/.test(path);}
 export const useNavigationTabs=defineStore('navigation-tabs',()=>{
  function preference(key:string,fallback:boolean){try{const value=localStorage.getItem(key);return value===null?fallback:value==='true';}catch{return fallback;}}
  const showTabs=ref(preference('gitcosmos.showTabs',true)),showRestore=ref(preference('gitcosmos.showRestoreTab',false));

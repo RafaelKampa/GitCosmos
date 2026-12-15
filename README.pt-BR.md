@@ -242,9 +242,9 @@ Acesse pelo navegador a porta 5210 ([http://localhost:5210](http://localhost:521
 
 ### Milestone 10 — Estatísticas e exploração visual
 
-- [ ] Estatísticas por período: commits por mês/contributor, totais e participação, com filtros e métricas definidos.
-- [ ] Agregação opcional por workspace, distinguindo repositórios e evitando duplicidade de commits compartilhados.
-- [ ] Treemap navegável com referência selecionada, métrica explícita dos blocos e integração ao histórico/autores do arquivo; não substituir a File Tree existente.
+- [x] Estatísticas por período: commits por mês/contributor, totais e participação, com filtros e métricas definidos.
+- [x] Agregação opcional por workspace, distinguindo repositórios e evitando duplicidade de commits compartilhados.
+- [x] Treemap navegável com referência selecionada, métrica explícita dos blocos e integração ao histórico/autores do arquivo; não substituir a File Tree existente.
 - [ ] Validar repositórios grandes, desempenho, estados vazios, cancelamento e acessibilidade das visualizações, com testes e cobertura exigidos.
 
 ### Milestone 11 — Distribuição v0.1.0

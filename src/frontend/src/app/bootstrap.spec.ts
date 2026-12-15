@@ -19,6 +19,7 @@ it('boots Cosmic Explorer, preserves branding, switches themes and languages and
     if (url.includes('/Operations/List')) result=[];
     if (url.includes('/ApplicationSettings/Get')) result={identity:{name:'Global User',email:'global@example.com'},tools:{diff:null,merge:null,shell:null}};
     if (url.includes('/ApplicationSettings/GetPreferences')) result=null;
+    if (url.includes('/RepositoryStatistics/Get')) result={totalCommits:0,sharedCommits:0,months:[],contributors:[],repositories:[]};
     if (url.includes('/GitProfile/GetEffective')) result={profileId:null,source:'machine',name:'machine',authorName:'',authorEmail:'',mode:'machine',fingerprint:''};
     if (url.includes('GetStatus')) { result = { name: 'GitCosmos' }; messages = ['Ready']; }
     return new Response(JSON.stringify({ success: true, errors: [], messages, result }));
@@ -53,6 +54,10 @@ it('boots Cosmic Explorer, preserves branding, switches themes and languages and
   expect(document.querySelector<HTMLInputElement>('[data-testid="show-navigation-tabs"]')!.checked).toBe(true);
   expect(document.querySelector<HTMLInputElement>('[data-testid="show-restore-tab"]')!.checked).toBe(false);
   expect(document.querySelector('.desktop-settings [role="alert"]')).toBeNull();
+  for(const path of ['/repositories/2/statistics','/workspaces/1/statistics','/workspaces/1/repositories/2/statistics']){
+    await router.push(path);await flushPromises();expect(document.querySelector('h1')!.textContent).toBe('Estadísticas y exploración');
+    expect(document.querySelector('.statistics-summary [role="status"]')!.textContent).toBe('No se encontraron commits para los filtros.');
+  }
   await router.push('/connection'); await flushPromises(); expect(document.body.textContent).toContain('Tu universo comienza aquí');
   expect(fetchMock).toHaveBeenCalledWith('/api/System/GetStatus', expect.objectContaining({ headers: { 'Accept-Language': 'es' } }));
 }, 60_000);

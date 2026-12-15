@@ -242,9 +242,9 @@ Open port 5210 in your browser ([http://localhost:5210](http://localhost:5210)).
 
 ### Milestone 10 — Statistics and visual exploration
 
-- [ ] Statistics by period: commits per month/contributor, totals, and participation, with defined filters and metrics.
-- [ ] Optional workspace aggregation, distinguishing repositories and avoiding duplicate shared commits.
-- [ ] Navigable treemap with a selected reference, an explicit block metric, and integration with file history/authors; do not replace the existing File Tree.
+- [x] Statistics by period: commits per month/contributor, totals, and participation, with defined filters and metrics.
+- [x] Optional workspace aggregation, distinguishing repositories and avoiding duplicate shared commits.
+- [x] Navigable treemap with a selected reference, an explicit block metric, and integration with file history/authors; do not replace the existing File Tree.
 - [ ] Validate large repositories, performance, empty states, cancellation, and visualization accessibility, with the required tests and coverage.
 
 ### Milestone 11 — v0.1.0 distribution

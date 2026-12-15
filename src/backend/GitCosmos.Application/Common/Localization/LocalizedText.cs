@@ -8,6 +8,8 @@ public static class LocalizedText
     {
         ["pt-BR"] = new()
         {
+            ["statistics.invalid"] = "Informe um repositório ou workspace válido, uma referência, um período de até dez anos e um caminho relativo válido.",
+            ["statistics.limit"] = "A consulta excedeu o limite seguro. Reduza o período, escolha outra referência ou informe uma pasta mais específica.",
             ["advanced.checkout_partial"] = "O checkout foi concluído, mas a atualização dos submódulos falhou. O checkout não foi desfeito.",
             ["advanced.invalid"] = "Informe opções válidas para a operação Git avançada.",
             ["advanced.dependency"] = "A extensão Git necessária não está disponível. Instale Git Flow ou Git LFS e revise novamente.",
@@ -168,6 +170,8 @@ public static class LocalizedText
         },
         ["es"] = new()
         {
+            ["statistics.invalid"] = "Indique un repositorio o workspace válido, una referencia, un período de hasta diez años y una ruta relativa válida.",
+            ["statistics.limit"] = "La consulta superó el límite seguro. Reduzca el período, elija otra referencia o indique una carpeta más específica.",
             ["advanced.checkout_partial"] = "El checkout se completó, pero la actualización de submódulos falló. El checkout no se revirtió.",
             ["advanced.invalid"] = "Indique opciones válidas para la operación Git avanzada.",
             ["advanced.dependency"] = "La extensión Git necesaria no está disponible. Instale Git Flow o Git LFS y revise de nuevo.",
@@ -328,6 +332,8 @@ public static class LocalizedText
         },
         ["en"] = new()
         {
+            ["statistics.invalid"] = "Enter a valid repository or workspace, a reference, a period of up to ten years and a valid relative path.",
+            ["statistics.limit"] = "The query exceeded the safe limit. Narrow the period, choose another reference or enter a more specific folder.",
             ["advanced.checkout_partial"] = "Checkout completed, but updating submodules failed. Checkout was not rolled back.",
             ["advanced.invalid"] = "Provide valid advanced Git operation options.",
             ["advanced.dependency"] = "The required Git extension is unavailable. Install Git Flow or Git LFS and review again.",

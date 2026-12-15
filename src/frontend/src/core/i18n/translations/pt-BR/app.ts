@@ -1,6 +1,8 @@
+import statistics from './statistics';
 import advanced from './advanced';
 import preferences from './preferences';
 export default {
+  ...statistics,
   ...preferences, ...advanced,
   whCommonBranches: 'Branches em comum',
   batchParallelismWarning: 'O paralelismo pode fazer com que a ordem de execução dos repositórios não seja respeitada.',

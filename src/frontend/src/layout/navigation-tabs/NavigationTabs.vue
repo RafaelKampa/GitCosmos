@@ -13,17 +13,18 @@ const tabMenu=ref<{path:string;x:number;y:number}|null>(null);
 const preferences=useExplorerPreferences(),appearance=useExplorerAppearance();
 const route=useRoute(),router=useRouter(),tabs=useNavigationTabs(),explorer=useExplorerStore(),i18n=useLanguageStore();
 watch(()=>route.path,path=>tabs.open(path),{immediate:true});
-function label(path:string){const match=path.match(/repositories\/(\d+)$/);if(match)return explorer.index.repositories.find(repo=>repo.id===Number(match[1]))?.name??i18n.t('allRepositories');const workspace=path.match(/^\/workspaces\/(\d+)$/);if(workspace)return explorer.index.workspaces.find(item=>item.id===Number(workspace[1]))?.name??i18n.t('workspaces');return i18n.t(path==='/settings'?'settings':path==='/workspaces'?'workspaces':path==='/repositories'?'allRepositories':'missionControl');}
+function entityLabel(path:string){const match=path.match(/repositories\/(\d+)(?:\/statistics)?$/);if(match)return explorer.index.repositories.find(repo=>repo.id===Number(match[1]))?.name??i18n.t('allRepositories');const workspace=path.match(/^\/workspaces\/(\d+)(?:\/statistics)?$/);if(workspace)return explorer.index.workspaces.find(item=>item.id===Number(workspace[1]))?.name??i18n.t('workspaces');return i18n.t(path==='/settings'?'settings':path==='/workspaces'?'workspaces':path==='/repositories'?'allRepositories':'missionControl');}
+function label(path:string){return entityLabel(path)+(path.endsWith('/statistics')?' · '+i18n.t('s10Statistics'):'');}
 function color(path:string){
- const repository=path.match(/repositories\/(\d+)$/);if(repository)return appearance.color('repository:'+repository[1]);
- const workspace=path.match(/^\/workspaces\/(\d+)$/);return workspace?appearance.color('workspace:'+workspace[1]):undefined;
+ const repository=path.match(/repositories\/(\d+)(?:\/statistics)?$/);if(repository)return appearance.color('repository:'+repository[1]);
+ const workspace=path.match(/^\/workspaces\/(\d+)(?:\/statistics)?$/);return workspace?appearance.color('workspace:'+workspace[1]):undefined;
 }
 function restore(){const path=tabs.restore();if(path)void router.push(path);}
 function close(path:string){const next=tabs.close(path);if(path===route.path)void router.push(next);}
 function context(path:string,event:MouseEvent|KeyboardEvent){
  if(event instanceof KeyboardEvent&&event.key!=='ContextMenu'&&!(event.key==='F10'&&event.shiftKey))return;
- const repository=path.match(/^(?:\/workspaces\/(\d+))?\/repositories\/(\d+)$/);
- const workspace=path.match(/^\/workspaces\/(\d+)$/);
+ const repository=path.match(/^(?:\/workspaces\/(\d+))?\/repositories\/(\d+)(?:\/statistics)?$/);
+ const workspace=path.match(/^\/workspaces\/(\d+)(?:\/statistics)?$/);
  const repo=repository&&explorer.index.repositories.find(item=>item.id===Number(repository[2]));
  const team=workspace&&explorer.index.workspaces.find(item=>item.id===Number(workspace[1]));
  event.preventDefault();event.stopPropagation();
