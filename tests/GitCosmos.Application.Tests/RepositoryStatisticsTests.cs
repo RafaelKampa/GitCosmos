@@ -84,6 +84,17 @@ public class RepositoryStatisticsTests
   var git=Git();git.Runner.Setup(x=>x.RunLimitedAsync(git.Root,It.Is<IReadOnlyList<string>>(args=>args[0]=="rev-parse"),256,default)).ReturnsAsync(new LimitedGitOutput(exit,"bad",truncated));
   if(empty){Assert.Empty((await git.Reader.ReadAsync(git.Root,reference,From,To,default)).Commits);Assert.Empty((await git.Reader.TreeAsync(git.Root,reference,"",default)).Items);}else await Assert.ThrowsAnyAsync<AppException>(()=>git.Reader.ReadAsync(git.Root,reference,From,To,default));
  }
+ [Theory][InlineData("pt-BR")][InlineData("en")][InlineData("es")]
+ public async Task MissingReferenceExplainsTheReadFailureWithoutSuggestingRepositoryMutation(string language)
+ {
+  var previous=GitCosmos.Application.Common.Localization.RequestLanguage.Current;
+  try{
+   GitCosmos.Application.Common.Localization.RequestLanguage.Current=language;var git=Git();git.Runner.Setup(x=>x.RunLimitedAsync(git.Root,It.Is<IReadOnlyList<string>>(args=>args[0]=="rev-parse"),256,default)).ReturnsAsync(new LimitedGitOutput(1,"",false));
+   var failure=await Assert.ThrowsAsync<ValidationAppException>(()=>git.Reader.ReadAsync(git.Root,"missing",From,To,default));Assert.Equal(GitCosmos.Application.Common.Localization.LocalizedText.Get("statistics.reference_not_found"),failure.Message);
+   var treeFailure=await Assert.ThrowsAsync<ValidationAppException>(()=>git.Reader.TreeAsync(git.Root,"missing","",default));Assert.Equal(failure.Message,treeFailure.Message);
+   git.Runner.Verify(x=>x.RunLimitedAsync(git.Root,It.Is<IReadOnlyList<string>>(args=>args[0]=="log"||args[0]=="--literal-pathspecs"),It.IsAny<int>(),default),Times.Never);
+  }finally{GitCosmos.Application.Common.Localization.RequestLanguage.Current=previous;}
+ }
  [Theory][InlineData(1,false)][InlineData(0,true)]
  public async Task ReaderReportsGitFailuresAndTruncation(int exit,bool truncated)
  {

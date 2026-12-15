@@ -3,6 +3,7 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import PrimeVue from 'primevue/config';
 import RepositoryDetails from './RepositoryDetails.vue';
+import statisticsIcon from '../../../shared/assets/icons/actions/git-statistics-cosmic-violet.svg';
 import FileChangesList from '../file-changes-list/FileChangesList.vue';
 import DiffViewer from '../diff-viewer/DiffViewer.vue';
 import LineStaging from '../line-staging/LineStaging.vue';
@@ -133,7 +134,7 @@ describe('repository details', () => {
     expect(statistics.attributes('href')).toBe('/workspaces/1/repositories/2/statistics');
     expect(statistics.attributes('aria-label')).toBe(useLanguageStore().t('s10Title'));
     expect(statistics.attributes('title')).toBe(useLanguageStore().t('s10Title'));
-    expect(statistics.text()).toBe('');expect(statistics.get('img').attributes('src')).toContain('git-statistics-cosmic-violet.svg');
+    expect(statistics.text()).toBe('');expect(statistics.get('img').attributes('src')).toBe(statisticsIcon);
     expect(page.find('.context-page-actions .context-settings-trigger').exists()).toBe(true);
     expect(page.findComponent(GitContextSettingsDialog).exists()).toBe(false);
     await page.get('.context-settings-trigger').trigger('click'); await flushPromises();

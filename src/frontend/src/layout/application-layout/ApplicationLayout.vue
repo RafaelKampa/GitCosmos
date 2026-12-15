@@ -25,7 +25,7 @@ const display=useContextPreferences();
 const context = computed(() => {
   const repositoryId = Number(route.params.repositoryId);
   if (repositoryId) return explorer.index.repositories.find(repo => repo.id === repositoryId)?.name ?? i18n.t('changesTitle');
-  const workspaceId = Number(route.params.id);
+  const workspaceId = Number(route.params.workspaceId || route.params.id);
   if (workspaceId) return explorer.index.workspaces.find(workspace => workspace.id === workspaceId)?.name ?? i18n.t('workspaces');
   if (route.path === '/repositories') return i18n.t('allRepositories');
   if (route.path === '/settings') return i18n.t('settings');

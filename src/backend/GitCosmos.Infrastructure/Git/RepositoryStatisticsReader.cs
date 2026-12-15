@@ -22,7 +22,7 @@ public class RepositoryStatisticsReader(IBoundedGitProcessRunner runner,IGitRepo
  {
   if(!StatisticsRequestValidator.ValidReference(reference))throw Invalid();
   var result=await runner.RunLimitedAsync(root,["rev-parse","--verify","--quiet","--end-of-options",reference+"^{commit}"],256,ct);
-  if(result.Truncated)throw Limit();if(result.ExitCode!=0){if(reference=="HEAD"&&result.ExitCode==1)return "";throw GitFailure.From(result);}
+  if(result.Truncated)throw Limit();if(result.ExitCode!=0){if(result.ExitCode==1){if(reference=="HEAD")return "";throw new ValidationAppException(LocalizedText.Get("statistics.reference_not_found"));}throw GitFailure.From(result);}
   var sha=result.Output.Trim();if(!GitHistoryParser.IsSha(sha))throw Invalid();return sha;
  }
  public Task<StatisticsHistory> ReadAsync(string root,string reference,DateOnly from,DateOnly to,CancellationToken ct)=>GuardAsync(root,async()=>

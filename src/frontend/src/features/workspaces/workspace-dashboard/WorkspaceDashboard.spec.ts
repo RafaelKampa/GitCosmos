@@ -3,6 +3,7 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import PrimeVue from 'primevue/config';
 import WorkspaceDashboard from './WorkspaceDashboard.vue';
+import statisticsIcon from '../../../shared/assets/icons/actions/git-statistics-cosmic-violet.svg';
 import RepositoryOverview from '../../explorer/repository-overview/RepositoryOverview.vue';
 import BatchOperationDialog from '../../repositories/batch-operation-dialog/BatchOperationDialog.vue';
 import WorkspaceRepositoriesDialog from '../workspace-repositories-dialog/WorkspaceRepositoriesDialog.vue';
@@ -62,7 +63,7 @@ describe('workspace dashboard', () => {
     expect(statistics.attributes('href')).toBe('/workspaces/1/statistics');
     expect(statistics.attributes('aria-label')).toBe('Estatísticas e exploração');
     expect(statistics.attributes('title')).toBe('Estatísticas e exploração');
-    expect(statistics.text()).toBe('');expect(statistics.get('img').attributes('src')).toContain('git-statistics-cosmic-violet.svg');
+    expect(statistics.text()).toBe('');expect(statistics.get('img').attributes('src')).toBe(statisticsIcon);
     expect(page.find('.context-page-actions .context-settings-trigger').exists()).toBe(true);
     expect(page.find('.repository-overview .cosmic-loading-section').exists()).toBe(false);
     expect(page.findComponent(GitContextSettingsDialog).exists()).toBe(false);
