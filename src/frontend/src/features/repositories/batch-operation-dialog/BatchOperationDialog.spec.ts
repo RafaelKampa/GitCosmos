@@ -9,9 +9,14 @@ import { useRepositoryActions } from '../../../core/repositories/repository-acti
 import { useLanguageStore } from '../../../core/i18n/language.store';
 import PrimeVue from 'primevue/config';
 import Select from 'primevue/select';
+import PullOptions from '../../../shared/components/pull-options/PullOptions.vue';
 import { useOperationStore } from '../../../core/operations/operation.store';
 afterEach(() => vi.restoreAllMocks());
 beforeEach(() => { localStorage.clear(); setActivePinia(createPinia()); });
+it('includes Pull options in the review while keeping each repository scoped to the workspace',async()=>{
+ const batch=useBatchOperationStore(),review=vi.spyOn(batch,'review').mockResolvedValue();const view=mount(BatchOperationDialog,{props:{operation:'pull',workspaceId:5,repositories:[{id:1,name:'One'}],initialSelection:[1]},global:{plugins:[PrimeVue],stubs:{CosmicDialog:{template:'<section><slot/><slot name="footer"/></section>'}}}});
+ try{const choices=view.getComponent(PullOptions);choices.vm.$emit('update:strategy','rebase');choices.vm.$emit('update:autoStash',true);await view.vm.$nextTick();await view.get('.batch-review').trigger('click');expect(review).toHaveBeenCalledWith([{id:1,name:'One',workspaceId:5}],'pull','',{pullStrategy:'rebase',autoStash:true});}finally{view.unmount();}
+});
 it.each(['pt-BR','en','es'] as const)('uses the repository count as the parallelism limit and warns only above one in %s',async language=>{
  const i18n=useLanguageStore();i18n.setLanguage(language);const batch=useBatchOperationStore();batch.parallelism=10;
  const repositories=Array.from({length:10},(_,index)=>({id:index+1,name:'Repo '+index}));
@@ -31,7 +36,7 @@ it.each(['fetch','pull','push','checkout'] as const)('selects repositories for %
   expect(view.get('.batch-review').attributes('disabled')).toBeDefined();
   await view.findAll('button')[0]!.trigger('click'); expect(view.emitted('close')).toHaveLength(1);
   view.getComponent(CosmicDialog).vm.$emit('update:visible', false); expect(view.emitted('close')).toHaveLength(2); view.unmount();
-  const empty = mount(BatchOperationDialog, { props: { operation, repositories: [] }, global: { plugins:[PrimeVue], stubs: { CosmicDialog: { template:'<section><slot/><slot name="footer"/></section>' } } } }); expect(empty.find('input[type=checkbox]').exists()).toBe(false); empty.unmount();
+  const empty = mount(BatchOperationDialog, { props: { operation, repositories: [] }, global: { plugins:[PrimeVue], stubs: { CosmicDialog: { template:'<section><slot/><slot name="footer"/></section>' } } } }); expect(empty.findAll('input[type=checkbox]')).toHaveLength(operation==='pull'?1:0); empty.unmount();
 });
 
 function render() { return mount(BatchOperationDialog, { props: { operation: 'fetch', workspaceId: 5, repositories: [{ id: 1, name: 'One', localPath: 'C:/one' }], initialSelection: [1] }, global: { plugins: [PrimeVue], stubs: { CosmicDialog: { props: ['header'], template: '<section><h2>{{header}}</h2><slot/><slot name="footer"/></section>' } } } }); }

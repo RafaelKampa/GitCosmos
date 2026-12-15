@@ -14,6 +14,10 @@ import {useApplicationSettings} from '../../../core/preferences/application-sett
 import {ApiError} from '../../../core/api/api-error';
 import {gitOperationErrorEvent} from '../../../core/api/git-operation-error';
 const info:AdvancedInfo={flowAvailable:true,lfsAvailable:true,head:'a'.repeat(40),bisect:'git bisect start',events:'reflog event',hasMore:true};
+it('reviews Pull stash explicitly and clears it when changing to another operation',async()=>{
+ const f=setup();await f.choose('pull');await f.view.get('input[type=checkbox]').setValue(true);await f.button('a9_review').trigger('click');await flushPromises();expect(f.prepare.mock.calls[0]![0]).toMatchObject({operation:'pull',autoStash:true});expect(f.execute).not.toHaveBeenCalled();
+ await f.button('wbDiscard').trigger('click');await f.choose('fetch');await f.button('a9_review').trigger('click');await flushPromises();expect(f.prepare.mock.calls.at(-1)![0]).toMatchObject({operation:'fetch',autoStash:false});
+});
 const plan:AdvancedPlan={token:'a'.repeat(64),commands:['git reviewed-command'],paths:['file.txt']};
 const result:AdvancedResult={steps:[{command:'git reviewed-command',success:true,output:'done'}],success:true};
 const ok=<T,>(result:T)=>({success:true,result,errors:[],messages:[]});

@@ -78,7 +78,7 @@ public class BranchOperationEngine(IBoundedGitProcessRunner reader, IGitMutation
         if (request.Operation == "checkoutRemote" && request.LocalChangesAction is not ("" or "keep" or "stash" or "discard")) throw Invalid();
         var head = local.HasCommits ? await ShaAsync(path, "HEAD", token) : "";
         var cleanOperation = request.Operation is "merge" or "rebase" or "interactiveRebase" or "pull" or "checkoutRemote" || request.Operation == "fastForward" && source.IsCurrent;
-        if (cleanOperation && ((status.Length > 0 && !(request.Operation == "rebase" && request.AutoStash) && !(request.Operation == "checkoutRemote" && (request.LocalChangesAction is "keep" or "stash" or "discard"))) || request.Operation != "checkoutRemote" && (local.IsDetached || head.Length == 0))) throw new ConflictAppException(LocalizedText.Get("branch.checkout_blocked"));
+        if (cleanOperation && ((status.Length > 0 && request.Operation != "pull" && !(request.Operation == "rebase" && request.AutoStash) && !(request.Operation == "checkoutRemote" && (request.LocalChangesAction is "keep" or "stash" or "discard"))) || request.Operation != "checkoutRemote" && (local.IsDetached || head.Length == 0))) throw new ConflictAppException(LocalizedText.Get("branch.checkout_blocked"));
         if (request.IsRemote && request.Operation is "rename" or "delete" or "checkout" or "push" or "fastForward" or "setUpstream" or "unsetUpstream") throw Invalid();
         if (request.Operation is "rename" or "delete" || request.Operation == "fastForward" && source.IsCheckedOut && !source.IsCurrent) throw new ConflictAppException(LocalizedText.Get("branch.checked_out"));
         var target = ""; var targetSha = ""; var urls = ""; string? url = null; var published = false;
@@ -180,7 +180,10 @@ public class BranchOperationEngine(IBoundedGitProcessRunner reader, IGitMutation
             var fetched = await writer.RunAsync(path, ["fetch", "--no-tags", "--no-recurse-submodules", "--", plan.Target, "refs/heads/" + remoteBranch], token);
             if (fetched.ExitCode != 0) throw GitFailure.From(fetched);
             var fetchedSha = await ShaAsync(path, "FETCH_HEAD", token);
-            args = ["merge", "--ff-only", "--no-edit", "--no-autostash", "--no-overwrite-ignore", fetchedSha];
+            var integrated = await RepositoryPull.RunAsync(reader, writer, path, request.AutoStash,
+                () => writer.RunAsync(path, RepositoryPull.Integrate(request.PullStrategy, fetchedSha), token), token);
+            if (integrated.ExitCode != 0) throw GitFailure.From(integrated);
+            return request.Name;
         }
         if (request.Operation is "continue" or "abort")
         {

@@ -13,6 +13,14 @@ namespace GitCosmos.Application.Tests;
 
 public class RepositoryAdvancedTests
 {
+    [Fact]
+    public async Task PullReviewsDirtyFilesAndSignsTheExplicitStashOption()
+    {
+        using var f=new Fixture {Status="modified"};var request=new RepositoryAdvancedRequest(1,Operation:"pull",Reference:"main");
+        var plain=await f.Engine.PrepareAsync(f.Root,request,default);Assert.Empty(f.Writes);
+        var automatic=await f.Engine.PrepareAsync(f.Root,request with{AutoStash=true},default);Assert.NotEqual(plain.Token,automatic.Token);Assert.Contains("stash apply --index",automatic.Commands.Single());
+        f.Status="";var clean=await f.Engine.PrepareAsync(f.Root,request with{AutoStash=true},default);var result=await f.Engine.ExecuteAsync(f.Root,new(request with{AutoStash=true},clean.Token),default);Assert.True(result.Success);Assert.Single(f.Writes);Assert.Contains("pull",f.Writes[0]);
+    }
     private const string Sha="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
     private sealed class Fixture:IDisposable
     {
@@ -156,7 +164,7 @@ public class RepositoryAdvancedTests
     {
         using var f=new Fixture();var request=new RepositoryAdvancedRequest(1,Operation:"bisectStart",Good:"good",Reference:"bad");
         f.Status="modified";await Assert.ThrowsAsync<ConflictAppException>(()=>f.Engine.PrepareAsync(f.Root,request,default));
-        foreach(var operation in new[]{"pull","checkout","bisectGood"})await Assert.ThrowsAsync<ConflictAppException>(()=>f.Engine.PrepareAsync(f.Root,request with{Operation=operation},default));
+        foreach(var operation in new[]{"checkout","bisectGood"})await Assert.ThrowsAsync<ConflictAppException>(()=>f.Engine.PrepareAsync(f.Root,request with{Operation=operation},default));
         f.Status="";await Assert.ThrowsAsync<ConflictAppException>(()=>f.Engine.PrepareAsync(f.Root,request with{Operation="bisectReset"},default));
         f.Bisect();await Assert.ThrowsAsync<ConflictAppException>(()=>f.Engine.PrepareAsync(f.Root,request,default));await Assert.ThrowsAsync<ConflictAppException>(()=>f.Engine.PrepareAsync(f.Root,request with{Operation="fetch"},default));
         File.WriteAllText(Path.Combine(f.Root,".git","MERGE_HEAD"),Sha);await Assert.ThrowsAsync<ConflictAppException>(()=>f.Engine.PrepareAsync(f.Root,request,default));

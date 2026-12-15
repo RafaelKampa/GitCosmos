@@ -9,17 +9,19 @@ import { useLanguageStore } from '../../../core/i18n/language.store';
 import { useBatchOperationStore } from '../../../core/repositories/batch-operation.store';
 import type { BatchOperation } from '../../../core/repositories/batch-operation.service';
 import Select from 'primevue/select';
+import PullOptions from '../../../shared/components/pull-options/PullOptions.vue';
 const props = withDefaults(defineProps<{ operation: BatchOperation; repositories: readonly { id: number; name: string; localPath?: string }[]; workspaceId?: number; initialSelection?: readonly number[] }>(), { workspaceId: 0 });
 const emit = defineEmits<{ close: [] }>();
 const i18n = useLanguageStore(); const batch = useBatchOperationStore(); const selected = ref([...(props.initialSelection ?? [])]); const branch = ref('');
 const titles = { fetch: 'cosmicBatchFetch', pull: 'cosmicBatchPull', push: 'cosmicBatchPush', checkout: 'cosmicBatchCheckout' } as const;
 const title = computed(() => i18n.t(titles[batch.rows.length ? batch.operation : props.operation]));
+const pullStrategy=ref<'ffOnly'|'merge'|'rebase'>('ffOnly'),autoStash=ref(false);
 const dialogIcon = computed(() => ({ fetch: 'fetch', pull: 'pull', push: 'push', checkout: 'branch' } as const)[batch.rows.length ? batch.operation : props.operation]);
 const states = { pending: 'batchPending', reviewing: 'batchReviewing', ready: 'batchReady', skipped: 'batchSkipped', invalid: 'batchInvalid', running: 'loadingOperation', success: 'batchSuccess', failed: 'batchFailed', uncertain: 'loadingUncertainShort',cancelled:'opsCancelledState' } as const;
 const canReview = computed(() => selected.value.some(id => props.repositories.some(repo => repo.id === id)) && (props.operation !== 'checkout' || !!branch.value.trim()));
 const parallelismOptions=computed(()=>Array.from({length:Math.max(1,new Set(props.repositories.map(repo=>repo.id)).size)},(_,index)=>index+1));
 watch(parallelismOptions,options=>{batch.parallelism=Math.max(1,Math.min(batch.parallelism,options.length));},{immediate:true});
-async function review() { await batch.review(props.repositories.filter(repo => selected.value.includes(repo.id)).map(repo => ({ ...repo, workspaceId: props.workspaceId })), props.operation, branch.value); }
+async function review() { const repositories=props.repositories.filter(repo => selected.value.includes(repo.id)).map(repo => ({ ...repo, workspaceId: props.workspaceId }));if(props.operation==='pull')await batch.review(repositories,props.operation,branch.value,{pullStrategy:pullStrategy.value,autoStash:autoStash.value});else await batch.review(repositories,props.operation,branch.value); }
 function close() { batch.visible = false; emit('close'); }
 function discard() { batch.reset(); close(); }
 </script>
@@ -28,6 +30,7 @@ function discard() { batch.reset(); close(); }
     <template v-if="!batch.rows.length">
       <CosmicRepositoryList v-model="selected" :items="repositories" :label="i18n.t('cosmicBatchRepositories')" />
       <label v-if="operation === 'checkout'" class="batch-branch">{{ i18n.t('cosmicTargetBranch') }}<input v-model="branch" maxlength="255" /></label>
+      <PullOptions v-if="operation==='pull'" v-model:strategy="pullStrategy" v-model:auto-stash="autoStash"/>
       <p>{{ i18n.t('batchPolicy') }}</p>
       <label class="batch-parallelism">{{ i18n.t('opsParallelism') }}<Select v-model="batch.parallelism" :options="parallelismOptions" :aria-label="i18n.t('opsParallelism')" /></label>
       <small v-if="batch.parallelism>1" class="batch-parallelism-warning" role="note">{{ i18n.t('batchParallelismWarning') }}</small>

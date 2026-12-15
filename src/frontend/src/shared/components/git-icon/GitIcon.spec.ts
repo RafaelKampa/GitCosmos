@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 import { mount } from '@vue/test-utils';
 import GitIcon from './GitIcon.vue';
 import branch from '../../assets/icons/git/git-branch-cosmic-violet.svg';
+import advanced from '../../assets/icons/git/git-advanced-actions-cosmic-violet.svg';
 import remote from '../../assets/icons/git/git-remotes-cosmic-violet.svg';
 import tag from '../../assets/icons/git/git-tags-cosmic-violet.svg';
 import stash from '../../assets/icons/git/git-stashes-cosmic-violet.svg';
@@ -12,6 +13,7 @@ import push from '../../assets/icons/git/git-push-cosmic-violet.svg';
 import console from '../../assets/icons/git/git-console-cosmic-violet.svg';
 
 it.each([
+  { kind: 'advanced', src: advanced },
   { kind: 'branch', src: branch }, { kind: 'remote', src: remote }, { kind: 'tag', src: tag },
   { kind: 'stash', src: stash }, { kind: 'submodule', src: submodule },
   { kind: 'fetch', src: fetch }, { kind: 'pull', src: pull }, { kind: 'push', src: push }, { kind: 'console', src: console },

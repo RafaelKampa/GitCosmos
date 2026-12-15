@@ -11,6 +11,10 @@ import {ApiError} from '../api/api-error';
 import {useLanguageStore} from '../i18n/language.store';
 import type {OperationSnapshot} from '../operations/operation.model';
 const repos=[1,2,3].map(id=>({id,workspaceId:5,name:'Repo '+id}));
+it('passes the reviewed Pull choices to every repository before submitting any operation',async()=>{
+ const f=setup(),options={pullStrategy:'rebase' as const,autoStash:true};await f.store.review(repos,'pull','',options);
+ expect(f.prepare).toHaveBeenCalledTimes(3);for(const [index,repo]of repos.entries())expect(f.prepare.mock.calls[index]).toEqual([expect.objectContaining({id:repo.id,workspaceId:5}),'pull','',expect.any(AbortSignal),options]);expect(f.submit).not.toHaveBeenCalled();
+});
 const ready={state:'ready' as const,message:'',request:{repositoryId:1,workspaceId:5,operation:'fetch' as const,name:'origin',newName:''},plan:{token:'a'.repeat(64),operation:'fetch' as const,name:'origin',newName:'',sha:''}};
 beforeEach(()=>{localStorage.clear();setActivePinia(createPinia());});afterEach(()=>{vi.restoreAllMocks();vi.unstubAllGlobals();});
 function setup(){const prepare=vi.spyOn(BatchOperationService.prototype,'prepare').mockImplementation(async repo=>({...ready,request:{...ready.request,repositoryId:repo.id}}));const operations=useOperationStore();const submit=vi.spyOn(operations,'submit').mockImplementation(async request=>{const value:OperationSnapshot={id:request.id,revision:1,state:'running',createdAt:'2026-12-08T12:00:00Z',finishedAt:null,parallelism:request.parallelism,items:request.items.map((item,index)=>({position:index+1,repositoryId:item.execution!.request.repositoryId,workspaceId:5,name:'Repo',operation:'fetch',profile:'Work',code:'',state:'queued',startedAt:null,finishedAt:null}))};operations.merge(value);return value;});const control=vi.spyOn(operations,'control').mockResolvedValue();const refresh=vi.spyOn(useRepositoryActions(),'invalidate').mockResolvedValue();return{store:useBatchOperationStore(),operations,prepare,submit,control,refresh,loading:useLoadingStore()};}

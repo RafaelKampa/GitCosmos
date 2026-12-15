@@ -51,7 +51,9 @@ public static class RepositoryCommandPreview
                 var remoteBranch = request.IsRemote && operation is "push" or "pull" or "deleteRemote" ? request.Name[(plan.Target.Length + 1)..] : request.RemoteBranch;
                 if (operation == "pull") {
                     Add(["fetch", "--no-tags", "--no-recurse-submodules", "--", plan.Target, "refs/heads/" + remoteBranch]);
-                    Add(["merge", "--ff-only", "--no-edit", "--no-autostash", "--no-overwrite-ignore", "FETCH_HEAD"]);
+                    if (request.AutoStash) Add(["stash", "push", "--include-untracked", "-m", "GitCosmos pull <operation-id>"]);
+                    Add(RepositoryPull.Integrate(request.PullStrategy, "FETCH_HEAD"));
+                    if (request.AutoStash) { Add(["stash", "apply", "--index", "<saved-stash-sha>"]); Add(["stash", "drop", "<saved-stash-reference>"]); }
                 }
                 else Add(BranchOperationEngine.Handles(request) ? RepositoryCommandArguments.Branch(request, plan, remoteBranch) : RepositoryCommandArguments.Local(request, plan));
             }

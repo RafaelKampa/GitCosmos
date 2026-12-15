@@ -11,6 +11,7 @@ import CosmicDialogFooter from './CosmicDialogFooter.vue';
 import CosmicDialogWarning from './CosmicDialogWarning.vue';
 import CosmicRepositoryList from './CosmicRepositoryList.vue';
 import { cosmicIconUrl, type CosmicIcon } from './cosmic-icons';
+import advancedIcon from '../../assets/icons/git/git-advanced-actions-cosmic-violet.svg';
 import branchIcon from '../../assets/icons/dialogs/git-branch-cosmic-violet.svg?url';
 import stashIcon from '../../assets/icons/dialogs/git-stashes-cosmic-violet.svg?url';
 import errorIcon from '../../assets/icons/dialogs/git-error-cosmic-violet.svg?url';
@@ -37,6 +38,7 @@ it('shares the PrimeVue modal lifecycle, accessible header, sizes and footer', a
 it('uses the provided contextual assets and a theme-driven error mask', async () => {
   const icons: CosmicIcon[] = ['branch','commit','console','error','fetch','help','merge','orbit','orbit-planet','pull','pull-request','push','rebase','rebase-edit','remotes','search','settings','stashes','submodules','tags','warning'];
   for (const icon of icons) expect(cosmicIconUrl(icon)).toBeTruthy();
+  expect(cosmicIconUrl('advanced')).toBe(advancedIcon);
   expect(cosmicIconUrl('branch')).toBe(branchIcon); expect(cosmicIconUrl('stashes')).toBe(stashIcon); expect(cosmicIconUrl('error')).toBe(errorIcon);
   const view = mount(CosmicDialogHeader, { props: { titleId: 'test', title: 'Git error', icon: 'error', breadcrumb: 'Git', description: '', compact: false } });
   expect(view.find('img').exists()).toBe(false); expect(view.get<HTMLElement>('.cosmic-error-symbol').element.style.maskImage).toContain(errorIcon);

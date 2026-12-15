@@ -8,6 +8,10 @@ public static class LocalizedText
     {
         ["pt-BR"] = new()
         {
+            ["pull.local_changes"] = "O Pull foi interrompido para preservar alterações locais. Guarde-as em um stash, faça o Pull e reaplique o stash; resolva eventuais conflitos. Você também pode habilitar Guardar e reaplicar alterações antes de executar o Pull.",
+            ["pull.stash_retained"] = "As alterações locais permanecem no stash abaixo. Uma etapa do Pull falhou. A integração ou a reaplicação pode já ter terminado; revise o estado antes de reaplicar. Conclua ou aborte operações pendentes e recupere as alterações manualmente quando apropriado. O stash não foi excluído:",
+            ["pull.stash_not_created"] = "Não foi possível confirmar um novo stash das alterações locais. O Pull não foi iniciado. Verifique o estado e a lista de stashes antes de tentar novamente.",
+            ["pull.stash_changed"] = "O Pull e a reaplicação terminaram, mas a lista de stashes mudou externamente. O stash salvo foi preservado; não o reaplique novamente sem revisar o estado.",
             ["statistics.invalid"] = "Informe um repositório ou workspace válido, uma referência, um período de até dez anos e um caminho relativo válido.",
             ["statistics.limit"] = "A consulta excedeu o limite seguro. Reduza o período, escolha outra referência ou informe uma pasta mais específica.",
             ["statistics.reference_not_found"] = "A referência informada não foi encontrada neste repositório. Escolha um branch, tag ou SHA de commit existente.",
@@ -171,6 +175,10 @@ public static class LocalizedText
         },
         ["es"] = new()
         {
+            ["pull.local_changes"] = "Pull se interrumpió para preservar los cambios locales. Guárdelos en un stash, haga Pull y reaplique el stash; resuelva los conflictos. También puede habilitar Guardar y reaplicar cambios antes de ejecutar Pull.",
+            ["pull.stash_retained"] = "Los cambios locales permanecen en el stash indicado. Falló una etapa de Pull. La integración o la reaplicación puede haber terminado; revise el estado antes de reaplicar. Continúe o aborte operaciones pendientes y recupere los cambios manualmente cuando corresponda. El stash no se eliminó:",
+            ["pull.stash_not_created"] = "No se pudo confirmar un nuevo stash de los cambios locales. Pull no se inició. Revise el estado y los stashes antes de reintentar.",
+            ["pull.stash_changed"] = "Pull y la reaplicación terminaron, pero la lista de stashes cambió externamente. El stash guardado se conservó; no lo reaplique sin revisar el estado.",
             ["statistics.invalid"] = "Indique un repositorio o workspace válido, una referencia, un período de hasta diez años y una ruta relativa válida.",
             ["statistics.limit"] = "La consulta superó el límite seguro. Reduzca el período, elija otra referencia o indique una carpeta más específica.",
             ["statistics.reference_not_found"] = "La referencia indicada no se encontró en este repositorio. Elija una rama, etiqueta o SHA de commit existente.",
@@ -334,6 +342,10 @@ public static class LocalizedText
         },
         ["en"] = new()
         {
+            ["pull.local_changes"] = "Pull stopped to preserve local changes. Stash them, pull, then reapply the stash and resolve any conflicts. You can also enable Stash and reapply local changes before pulling.",
+            ["pull.stash_retained"] = "Local changes remain in the stash below. A Pull step failed. Integration or reapplication may already have completed; review the state before reapplying. Continue or abort pending operations and recover changes manually when appropriate. The stash was not deleted:",
+            ["pull.stash_not_created"] = "A new stash of local changes could not be confirmed. Pull was not started. Check repository state and the stash list before retrying.",
+            ["pull.stash_changed"] = "Pull and stash reapplication completed, but the stash list changed externally. The saved stash was preserved; do not reapply it again without reviewing the state.",
             ["statistics.invalid"] = "Enter a valid repository or workspace, a reference, a period of up to ten years and a valid relative path.",
             ["statistics.limit"] = "The query exceeded the safe limit. Narrow the period, choose another reference or enter a more specific folder.",
             ["statistics.reference_not_found"] = "The specified reference was not found in this repository. Choose an existing branch, tag or commit SHA.",

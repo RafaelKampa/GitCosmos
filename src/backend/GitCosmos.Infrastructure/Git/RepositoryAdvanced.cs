@@ -124,7 +124,6 @@ public class RepositoryAdvanced(IBoundedGitProcessRunner reader, IGitMutationRun
                 if(remotes.Length==0)throw Invalid();
                 foreach(var remote in remotes){if(remote.StartsWith('-')||remote.Length==0)throw Invalid();commands.Add(["fetch",r.Prune?"--prune":"--no-prune",..r.Tags switch{"all"=>new[]{"--tags"},"none"=>new[]{"--no-tags"},_=>Array.Empty<string>()},"--no-recurse-submodules","--",remote]);}break;
             case "pull":
-                if(status.Length>0)throw new ConflictAppException(LocalizedText.Get("edit.in_progress"));
                 await Branch(path,r.Reference,ct);
                 commands.Add(["-c","core.editor=true","pull",..r.PullStrategy switch{"merge"=>new[]{"--no-rebase","--no-edit"},"rebase"=>new[]{"--rebase"},_=>new[]{"--ff-only","--no-rebase"}},"--no-autostash","--no-recurse-submodules","--",r.Remote,"refs/heads/"+r.Reference]);break;
             case "checkout":
@@ -150,6 +149,7 @@ public class RepositoryAdvanced(IBoundedGitProcessRunner reader, IGitMutationRun
         var payload=JsonSerializer.Serialize(new{Path=path,Request=r,Profile=GitProfileExecution.Fingerprint,refs,status,diff,config,bisectLog,fileHashes,Head=head.Output,Symbolic=symbolic.Output});
         var token=Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(payload)));
         var preview=commands.Select(args=>RepositoryCommandPreview.Format(args.Select(value=>r.Operation=="patch"&&value==patch?"<uploaded.patch>":value).ToArray())).ToArray();
+        if(r.Operation=="pull"&&r.AutoStash)preview=preview.Select(command=>"git stash push --include-untracked -m 'GitCosmos pull <operation-id>'\n"+command+"\ngit stash apply --index <saved-stash-sha>\ngit stash drop <saved-stash-reference>").ToArray();
         return(new(token,preview,paths),commands);
     }
     private static async Task<T> WithPatch<T>(RepositoryAdvancedRequest request,Func<string,Task<T>> action,CancellationToken ct)
@@ -167,7 +167,9 @@ public class RepositoryAdvanced(IBoundedGitProcessRunner reader, IGitMutationRun
         for(var i=0;i<prepared.Commands.Count;i++)
         {
             if(ct.IsCancellationRequested){if(steps.Count==0)ct.ThrowIfCancellationRequested();break;}
-            var result=await writer.RunAsync(path,prepared.Commands[i],ct);
+            var result=request.Request.Operation=="pull"
+                ? await RepositoryPull.RunAsync(reader,writer,path,request.Request.AutoStash,()=>writer.RunAsync(path,prepared.Commands[i],ct),ct)
+                : await writer.RunAsync(path,prepared.Commands[i],ct);
             var diagnostic=GitFailure.From(result);
             var output=result.ExitCode==0&&string.IsNullOrWhiteSpace(result.Output)&&string.IsNullOrWhiteSpace(result.Error)?"":diagnostic.Message;
             steps.Add(new(prepared.Plan.Commands[i],result.ExitCode==0,output,result.ExitCode==0?"":diagnostic.ErrorCode));

@@ -22,7 +22,7 @@ const api=new RepositoryAdvancedApiService(()=>i18n.language,i18n.t);
 const kinds=['status','reflog','unreachable','flowInit','lfsTrack','lfsLocks','lfsFetch','lfsPull','lfsPrune','lfsUninstall','patch','bisectStart','bisectGood','bisectBad','bisectSkip','bisectReset','fetch','pull','checkout'] as const;
 const kind=ref<typeof kinds[number]>('status');
 const options=computed(()=>kinds.map(value=>({value,label:i18n.t(`a9_${value}`)})));
-const values=ref({reference:'',good:'',production:'main',development:'develop',featurePrefix:'feature/',releasePrefix:'release/',hotfixPrefix:'hotfix/',pattern:'',patch:'',paths:[] as string[],staged:false,remote:'origin',allRemotes:false,prune:false,tags:'auto',pullStrategy:'ffOnly',updateSubmodules:useApplicationSettings().resolve(props).updateSubmodulesAfterCheckout,confirm:false});
+const values=ref({reference:'',good:'',production:'main',development:'develop',featurePrefix:'feature/',releasePrefix:'release/',hotfixPrefix:'hotfix/',pattern:'',patch:'',paths:[] as string[],staged:false,remote:'origin',allRemotes:false,prune:false,tags:'auto',pullStrategy:'ffOnly',autoStash:false,updateSubmodules:useApplicationSettings().resolve(props).updateSubmodulesAfterCheckout,confirm:false});
 const busy=ref(false),error=ref(''),info=ref<AdvancedInfo>(),plan=ref<AdvancedPlan>(),result=ref<AdvancedResult>(),page=ref(0);
 const readOnly=computed(()=>['status','reflog','unreachable','lfsLocks'].includes(kind.value));
 const locked=computed(()=>busy.value||!!plan.value);
@@ -53,13 +53,13 @@ async function importPatch(event:Event){
  if(file.size>1_000_000){error.value=i18n.t('a9_patchSize');return;}
  try{const text=await file.text();if(!disposed)values.value.patch=text;}catch{if(!disposed)error.value=i18n.t('branchError');}
 }
-watch(kind,()=>{discard();info.value=undefined;result.value=undefined;error.value='';values.value.paths=[];values.value.confirm=false;values.value.allRemotes=false;page.value=0;});
+watch(kind,()=>{discard();info.value=undefined;result.value=undefined;error.value='';values.value.paths=[];values.value.confirm=false;values.value.allRemotes=false;values.value.autoStash=false;page.value=0;});
 watch(busy,value=>emit('busy',value));
 onUnmounted(()=>{disposed=true;controller?.abort();emit('busy',false);});
 useLoadingScope(()=>busy.value,{label:'loadingOperation',repositoryId:()=>props.repositoryId});
 </script>
 <template>
- <Dialog :visible="true" extended icon="branch" :header="i18n.t('a9_title')" :breadcrumb="'GitCosmos / '+i18n.t('repositoryActions')" :closable="!busy" @update:visible="emit('close')">
+ <Dialog :visible="true" extended icon="advanced" :header="i18n.t('a9_title')" :breadcrumb="'GitCosmos / '+i18n.t('repositoryActions')" :closable="!busy" @update:visible="emit('close')">
   <Loading :active="busy" />
   <div class="advanced-fields">
    <label>{{ i18n.t('wbOperation') }}<Select v-model="kind" :options="options" option-label="label" option-value="value" :disabled="locked" /></label>
@@ -76,6 +76,7 @@ useLoadingScope(()=>busy.value,{label:'loadingOperation',repositoryId:()=>props.
     <label>{{ i18n.git('Tags') }}<Select v-model="values.tags" :options="[{value:'auto',label:i18n.t('a9_auto')},{value:'all',label:i18n.t('batchAll')},{value:'none',label:i18n.t('a9_none')}]" option-label="label" option-value="value" :disabled="locked" /></label>
    </template>
    <label v-if="kind==='pull'">{{ i18n.t('a9_strategy') }}<Select v-model="values.pullStrategy" :options="[{value:'ffOnly',label:i18n.git('Fast-forward only')},{value:'merge',label:i18n.git('Merge')},{value:'rebase',label:i18n.git('Rebase')}]" option-label="label" option-value="value" :disabled="locked" /></label>
+   <template v-if="kind==='pull'"><label class="check"><input v-model="values.autoStash" type="checkbox" :disabled="locked"/>{{ i18n.t('pullAutoStash') }}</label><small>{{ i18n.t('pullStashHelp') }}</small></template>
    <label v-if="kind==='checkout'" class="check"><input v-model="values.updateSubmodules" type="checkbox" :disabled="locked" />{{ i18n.t('a9_updateSubmodules') }}</label>
   </div>
   <section v-if="kind==='patch'" class="patch-editor">

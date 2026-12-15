@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
+import PrimeVue from 'primevue/config';
+import Select from 'primevue/select';
+import PullOptions from '../../../shared/components/pull-options/PullOptions.vue';
 import Dialog from '../../../shared/components/cosmic-dialog/CosmicDialog.vue';
 import BranchActionDialog from './BranchActionDialog.vue';
 import PushMergeDialog from './PushMergeDialog.vue';
@@ -35,9 +38,27 @@ function deferred<T>() { let resolve!: (value: T) => void; let reject!: (error: 
 let view: VueWrapper | undefined;
 beforeEach(() => { localStorage.clear(); setActivePinia(createPinia()); });
 afterEach(() => { view?.unmount(); view = undefined; vi.unstubAllGlobals(); vi.restoreAllMocks(); });
-function render(operation: BranchOperation = 'create', item = branch, options = resources, context?: CommitActionContext, checkoutPrompt = false) { view = mount(BranchActionDialog, { props: { repositoryId: 2, workspaceId: 1, branch: item, operation, resources: options, context, checkoutPrompt }, global: { stubs: { RebaseCommitPreview: true, PushMergeDialog: true, Dialog: { props: ['visible', 'closable'], emits: ['update:visible'], template: '<div class="actions-dialog"><slot /></div>' } } } }); return view; }
+function render(operation: BranchOperation = 'create', item = branch, options = resources, context?: CommitActionContext, checkoutPrompt = false) { view = mount(BranchActionDialog, { props: { repositoryId: 2, workspaceId: 1, branch: item, operation, resources: options, context, checkoutPrompt }, global: { plugins:[PrimeVue], stubs: { RebaseCommitPreview: true, PushMergeDialog: true, Dialog: { props: ['visible', 'closable'], emits: ['update:visible'], template: '<div class="actions-dialog"><slot /></div>' } } } }); return view; }
 function mock() { vi.spyOn(RepositoryBranchApiService.prototype, 'getCommitContext').mockResolvedValue(ok<CommitActionContext>(null)); return { prepare: vi.spyOn(RepositoryBranchApiService.prototype, 'prepare').mockImplementation(async request => ok({ ...plan, operation: request.operation, name: request.name, newName: request.newName })), execute: vi.spyOn(RepositoryBranchApiService.prototype, 'execute').mockResolvedValue(ok('done')), branches: vi.spyOn(RepositoryBranchApiService.prototype, 'getBranches').mockResolvedValue(ok({ currentBranch: 'main', hasCommits: true, isDetached: false, branches: [branch, { ...branch, name: 'main' }] })) }; }
 async function submit(page: VueWrapper) { await page.get('form').trigger('submit'); await flushPromises(); }
+it.each(['ffOnly','merge','rebase'] as const)('opens Pull options before any mutation and executes the selected %s strategy',async strategy=>{
+ const api=mock(),page=render('pull',remoteBranch);await flushPromises();expect(api.prepare).not.toHaveBeenCalled();expect(api.execute).not.toHaveBeenCalled();
+ const options=page.getComponent(PullOptions);options.vm.$emit('update:strategy',strategy);await page.get('.pull-stash-check input').setValue(true);await submit(page);
+ expect(api.execute).toHaveBeenCalledOnce();expect(api.execute.mock.calls[0]![0]).toMatchObject({operation:'pull',name:'origin/feature',remote:'origin',remoteBranch:'feature',isRemote:true,autoStash:true,pullStrategy:strategy});
+ expect(page.emitted('close')).toHaveLength(1);
+});
+it('updates Pull remote and branch together without silently pulling the old source',async()=>{
+ const api=mock(),page=render('pull',remoteBranch,{...resources,branches:[...resources.branches,{name:'backup/other',remote:'backup',branch:'other',sha:branch.sha}]});await flushPromises();
+ page.findAllComponents(Select)[0]!.vm.$emit('update:modelValue','backup');await flushPromises();expect(page.findAllComponents(Select)[1]!.props('modelValue')).toBe('other');await submit(page);
+ expect(api.execute.mock.calls[0]![0]).toMatchObject({name:'backup/other',remote:'backup',remoteBranch:'other',autoStash:false,pullStrategy:'ffOnly'});
+});
+it('does not execute Pull when review fails and keeps the Git error available',async()=>{
+ const api=mock(),page=render('pull',remoteBranch);api.prepare.mockRejectedValueOnce(new ApiError('local changes would be overwritten'));await submit(page);expect(api.execute).not.toHaveBeenCalled();expect(page.get('[role=alert]').text()).toContain('would be overwritten');
+});
+it('keeps the initial remote source selectable and blocks a remote with no known branches',async()=>{
+ const api=mock(),page=render('pull',remoteBranch,{...resources,branches:[]});await flushPromises();expect(page.findAllComponents(Select)[1]!.props('options')).toEqual([{value:'feature',label:'origin/feature'}]);
+ page.findAllComponents(Select)[0]!.vm.$emit('update:modelValue','backup');await flushPromises();expect(page.findAllComponents(Select)[1]!.props('modelValue')).toBe('');expect(page.get('.branch-review').attributes('disabled')).toBeDefined();await submit(page);expect(api.prepare).not.toHaveBeenCalled();expect(api.execute).not.toHaveBeenCalled();
+});
 it.each(['remoteDelete', 'create', 'commitCreate', 'rename', 'delete', 'deleteRemote', 'worktree', 'tag', 'commitTag', 'setUpstream', 'unsetUpstream', 'rebase', 'commitRebase', 'commitCheckout', 'commitCherryPick', 'commitRevert', 'commitReset', 'commitReword', 'commitEdit', 'commitSquash', 'commitFixup', 'commitDrop', 'addSubmodule', 'stashApply', 'stashRename', 'stashDelete'] as const)('executes %s from a single form without another confirmation', async operation => {
  const api = mock(); const page = render(operation); await flushPromises();
  if(page.find('.branch-new-name').exists()) await page.get('.branch-new-name').setValue('new');
@@ -48,8 +69,8 @@ it.each(['remoteDelete', 'create', 'commitCreate', 'rename', 'delete', 'deleteRe
  expect(page.find('img[src$="GitCosmos-favicon.svg"]').exists()).toBe(false); expect(page.find('.operation-identity').exists()).toBe(true);
  pending.resolve(ok('done')); await flushPromises(); expect(page.emitted('changed')).toEqual([['Completed']]); expect(page.emitted('close')).toHaveLength(1);
 });
-it.each(['fetch','pull','checkout','checkoutRemote'] as const)('runs %s without opening a window and only shows errors when necessary', async operation => {
- const api=mock(); const pending=deferred<CustomResponse<string>>(); api.execute.mockReturnValueOnce(pending.promise); const page=render(operation,operation==='checkoutRemote'||operation==='pull'?remoteBranch:branch); await flushPromises(); expect(page.findComponent(Dialog).exists()).toBe(false); pending.reject(new ApiError('Falha localizada')); await flushPromises(); expect(page.get('[role=alert]').text()).toBe('Falha localizada'); expect(page.find('.branch-confirm').exists()).toBe(false); expect(api.execute).toHaveBeenCalledTimes(1); await submit(page); expect(page.emitted('changed')).toHaveLength(1);
+it.each(['fetch','checkout','checkoutRemote'] as const)('runs %s without opening a window and only shows errors when necessary', async operation => {
+ const api=mock(); const pending=deferred<CustomResponse<string>>(); api.execute.mockReturnValueOnce(pending.promise); const page=render(operation,operation==='checkoutRemote'?remoteBranch:branch); await flushPromises(); expect(page.findComponent(Dialog).exists()).toBe(false); pending.reject(new ApiError('Falha localizada')); await flushPromises(); expect(page.get('[role=alert]').text()).toBe('Falha localizada'); expect(page.find('.branch-confirm').exists()).toBe(false); expect(api.execute).toHaveBeenCalledTimes(1); await submit(page); expect(page.emitted('changed')).toHaveLength(1);
 });
 it.each(['create','commitCreate'] as const)('supports creating %s with or without checkout',async operation=>{const api=mock(); const page=render(operation); await page.get('.branch-new-name').setValue('feature/new'); await page.get('.branch-checkout-after').setValue(false); await submit(page); expect(api.execute.mock.calls[0]![0]).toMatchObject({checkoutAfterCreate:false,newName:'feature/new'});});
 it('prefills rename, restricts counterpart deletion to tracked branches and sends the explicit choice',async()=>{const api=mock(); const page=render('rename'); expect(page.get<HTMLInputElement>('.branch-new-name').element.value).toBe('feature'); page.unmount(); const second=render('delete'); await second.get('.branch-delete-remote').setValue(true); await submit(second); expect(api.execute.mock.calls[0]![0]).toMatchObject({deleteRemoteCounterpart:true}); second.unmount(); const third=render('delete',{...branch,upstream:null}); expect(third.get('.branch-delete-remote').attributes('disabled')).toBeDefined();});

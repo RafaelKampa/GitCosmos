@@ -8,6 +8,7 @@ public class RepositoryAdvancedRequestValidator:AbstractValidator<RepositoryAdva
     {
         RuleFor(x=>x.RepositoryId).GreaterThan(0).WithMessage(_=>LocalizedText.Get("repository.invalid_id"));
         RuleFor(x=>x.WorkspaceId).GreaterThanOrEqualTo(0).WithMessage(_=>LocalizedText.Get("workspace.invalid_id"));
+        RuleFor(x=>x).Must(x=>!x.AutoStash||x.Operation=="pull").WithMessage(_=>LocalizedText.Get("advanced.invalid"));
         RuleFor(x=>x.Operation).Must(x=>new[]{"status","reflog","unreachable","lfsLocks","flowInit","lfsTrack","lfsFetch","lfsPull","lfsPrune","lfsUninstall","patch","bisectStart","bisectGood","bisectBad","bisectSkip","bisectReset","fetch","pull","checkout"}.Contains(x)).WithMessage(_=>LocalizedText.Get("advanced.invalid"));
         RuleFor(x=>x).Must(x=>new[]{x.Reference,x.Good,x.Production,x.Development,x.FeaturePrefix,x.ReleasePrefix,x.HotfixPrefix,x.Pattern,x.Remote}.All(v=>v is not null && v.Length<=255 && !v.Any(char.IsControl) && !v.StartsWith('-'))
             && x.Patch is not null && x.Patch.Length<=1_000_000 && !x.Patch.Contains('\0')

@@ -6,6 +6,7 @@ import { ApiError } from '../api/api-error';
 import { profileHeaders } from '../profiles/profile-transport';
 
 export type BatchOperation = 'fetch' | 'pull' | 'push' | 'checkout';
+export interface BatchPullOptions { pullStrategy:'ffOnly'|'merge'|'rebase'; autoStash:boolean; }
 export interface BatchRepository { id: number; name: string; localPath?: string; workspaceId: number; }
 export type BatchState = 'pending' | 'reviewing' | 'ready' | 'skipped' | 'invalid' | 'running' | 'success' | 'failed' | 'uncertain' | 'cancelled';
 export interface BatchRow extends BatchRepository {
@@ -17,7 +18,7 @@ export interface BatchRow extends BatchRepository {
 // resolve profiles and revalidate tokens under the shared Git mutation lock.
 export class BatchOperationService {
   constructor(private api: RepositoryBranchApiService, private t: (key: TranslationKey) => string) { }
-  async prepare(repo: BatchRepository, operation: BatchOperation, branch: string, signal: AbortSignal): Promise<Partial<BatchRow>> {
+  async prepare(repo: BatchRepository, operation: BatchOperation, branch: string, signal: AbortSignal, pullOptions?:BatchPullOptions): Promise<Partial<BatchRow>> {
     const resources = (await this.api.getResources(repo.id, repo.workspaceId, signal)).result;
     if (!resources) throw new ApiError(this.t('branchError'));
     if (resources.operationState) throw new ApiError(this.t('batchPendingOperation'));
@@ -42,6 +43,7 @@ export class BatchOperationService {
         const remote = [...resources.remotes].sort((a, b) => b.length - a.length).find(item => upstream.startsWith(item + '/'));
         if (!remote) throw new ApiError(this.t('batchNeedsUpstream'));
         Object.assign(request, { operation, name: operation === 'pull' ? upstream : current.name, isRemote: operation === 'pull', remote, remoteBranch: upstream.slice(remote.length + 1) });
+        if(operation==='pull'&&pullOptions)Object.assign(request,pullOptions);
       }
     }
     const plan = (await this.api.prepare(request, signal)).result;

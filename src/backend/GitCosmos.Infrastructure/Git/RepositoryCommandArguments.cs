@@ -27,7 +27,7 @@ public static class RepositoryCommandArguments
             "push" => ["push", request.ForcePush ? "--force-with-lease=refs/heads/" + remoteBranch + ":" + plan.TargetSha : "--no-force", "--no-mirror", "--no-follow-tags", .. request.PushAllTags ? new[] { "--tags" } : Array.Empty<string>(), "--recurse-submodules=no", "--", plan.Target, plan.Sha + ":refs/heads/" + remoteBranch],
             // The lease is only a compare-and-swap guard on the explicitly reviewed remote deletion.
             "deleteRemote" => ["push", "--no-mirror", "--no-follow-tags", "--recurse-submodules=no", "--force-with-lease=refs/heads/" + remoteBranch + ":" + plan.Sha, "--", plan.Target, ":refs/heads/" + remoteBranch],
-            "pull" => ["pull", "--ff-only", "--no-rebase", "--no-autostash", "--no-recurse-submodules", "--", plan.Target, "refs/heads/" + remoteBranch],
+            "pull" => ["pull", .. request.PullStrategy switch { "merge" => new[] { "--no-rebase", "--no-edit" }, "rebase" => new[] { "--rebase" }, _ => new[] { "--ff-only", "--no-rebase" } }, "--no-autostash", "--no-recurse-submodules", "--", plan.Target, "refs/heads/" + remoteBranch],
             "fetch" => ["fetch", "--no-tags", "--no-recurse-submodules", "--", plan.Target, "refs/heads/*:refs/remotes/" + plan.Target + "/*"],
             _ => []
         };

@@ -8,6 +8,11 @@ import type { BranchResources, LocalGitBranches } from './models/repository-bran
 import {selectAlternative,clearAlternative} from '../profiles/profile-transport';
 const ok = <T,>(result: T | null) => ({ success: true, result, errors: [], messages: [] });
 const repo = { id: 2, workspaceId: 5, name: 'Repo' };
+it.each(['ffOnly','merge','rebase'] as const)('captures %s and explicit stash for Pull without leaking them into Push',async pullStrategy=>{
+ const f=setup(),options={pullStrategy,autoStash:true};const result=await f.service.prepare(repo,'pull','',f.signal,options);
+ expect(result.request).toMatchObject({operation:'pull',name:'origin/main',workspaceId:5,repositoryId:2,...options});expect(f.execute).not.toHaveBeenCalled();
+ const push=await f.service.prepare(repo,'push','',f.signal,options);expect(push.request).not.toHaveProperty('autoStash');expect(push.request).not.toHaveProperty('pullStrategy');
+});
 const resources: BranchResources = { currentBranch: 'main', operationState: '', remotes: ['backup', 'origin'], branches: [] };
 const local: LocalGitBranches = { currentBranch: 'main', isDetached: false, hasCommits: true, branches: [{ name: 'main', sha: 'a'.repeat(40), upstream: 'refs/remotes/origin/main', isCurrent: true, isCheckedOut: false }, { name: 'feature', sha: 'b'.repeat(40), upstream: null, isCurrent: false, isCheckedOut: false }] };
 beforeEach(() => { vi.restoreAllMocks(); localStorage.clear(); setActivePinia(createPinia()); });

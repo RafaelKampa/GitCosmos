@@ -10,6 +10,27 @@ namespace GitCosmos.Application.Tests;
 public class BranchOperationEngineTests
 {
     [Fact]
+    public async Task PullPreservesTheGitDiagnosticWhenLocalChangesWouldBeOverwritten()
+    {
+        using var f=new Fixture();f.Read("status","? local.txt\0");var request=Request("pull",true);var plan=await f.Engine.PrepareAsync(f.Root,f.Local,request,default);
+        f.Writer.Setup(x=>x.RunAsync(f.Root,It.Is<IReadOnlyList<string>>(args=>args[0]=="merge"),It.IsAny<CancellationToken>())).ReturnsAsync(new LimitedGitOutput(1,"error: local changes would be overwritten by merge",false));
+        var error=await Assert.ThrowsAsync<OperationFailedAppException>(()=>f.Engine.ExecuteAsync(f.Root,request,plan,default));Assert.Equal("git_operation_failed",error.ErrorCode);Assert.Contains("would be overwritten",error.Message);Assert.Contains(LocalizedText.Get("pull.local_changes"),error.Message);
+        Assert.Equal(2,f.Writer.Invocations.Count);Assert.DoesNotContain(f.Writer.Invocations,call=>((IReadOnlyList<string>)call.Arguments[1])[0]=="stash");
+    }
+    [Theory][InlineData("ffOnly")][InlineData("merge")][InlineData("rebase")]
+    public async Task PullReviewsDirtyWorktreesAndUsesTheExplicitStrategyAfterFetching(string strategy)
+    {
+        using var f=new Fixture();f.Read("status","? new.txt\0");var request=Request("pull",true) with {PullStrategy=strategy};
+        var plan=await f.Engine.PrepareAsync(f.Root,f.Local,request,default);Assert.Empty(f.Writer.Invocations);
+        var commands=RepositoryCommandPreview.Build(request,plan);Assert.NotEmpty(commands);
+        await f.Engine.ExecuteAsync(f.Root,request,plan,default);
+        Assert.Equal("fetch",((IReadOnlyList<string>)f.Writer.Invocations[0].Arguments[1])[0]);
+        Assert.Equal(RepositoryPull.Integrate(strategy,Source),(IReadOnlyList<string>)f.Writer.Invocations[1].Arguments[1]);
+        var withStash=await f.Engine.PrepareAsync(f.Root,f.Local,request with{AutoStash=true},default);Assert.NotEqual(plan.Token,withStash.Token);
+        Assert.Contains(RepositoryCommandPreview.Build(request with{AutoStash=true},withStash),command=>command.Contains("stash apply --index"));
+        f.Read("status","");var clean=await f.Engine.PrepareAsync(f.Root,f.Local,request,default);Assert.NotEqual(plan.Token,clean.Token);
+    }
+    [Fact]
     public async Task RemoteCheckoutUpdatesSubmodulesOnlyAfterTheReviewedSwitch()
     {
         using var f=new Fixture();var request=Request("checkoutRemote",true) with{UpdateSubmodulesAfterCheckout=true};var plan=await f.Engine.PrepareAsync(f.Root,f.Local,request,default);await f.Engine.ExecuteAsync(f.Root,request,plan,default);f.Writer.Verify(x=>x.RunAsync(f.Root,CheckoutSubmodules.Arguments,It.IsAny<CancellationToken>()),Times.Once);

@@ -1,4 +1,11 @@
 export default {
+ pullAutoStash:"Guardar e reaplicar alterações",
+ pullLocalHelp:"Alterações locais compatíveis são mantidas. Se o Git precisar sobrescrevê-las, o Pull será interrompido. Rebase exige alterações guardadas.",
+ pullStashHelp:"Guarda alterações staged, unstaged e arquivos novos antes da integração. Reaplica após sucesso. Em caso de falha, o stash é preservado para recuperação manual.",
+ pullRebase:"Rebase em vez de merge",
+ pullFastForward:"Somente fast-forward",
+ pullMerge:"Merge (fast-forward quando possível)",
+ pullStrategy:"Estratégia do Pull",
  a9_savedCommit:"Commit salvo localmente:",
  a9_cancel:"Cancelar operação",
  a9_review:"Revisar",a9_execute:"Executar",a9_toolbar:"Avançado",

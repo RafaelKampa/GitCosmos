@@ -2,7 +2,7 @@ import { ApiBaseService } from '../api/api-base-service';
 export interface AdvancedRequest {
  repositoryId:number;workspaceId:number;operation:string;reference?:string;good?:string;production?:string;development?:string;
  featurePrefix?:string;releasePrefix?:string;hotfixPrefix?:string;pattern?:string;patch?:string;paths?:string[];staged?:boolean;
- remote?:string;allRemotes?:boolean;prune?:boolean;tags?:string;pullStrategy?:string;updateSubmodules?:boolean;confirm?:boolean;page?:number;
+ remote?:string;allRemotes?:boolean;prune?:boolean;tags?:string;pullStrategy?:string;autoStash?:boolean;updateSubmodules?:boolean;confirm?:boolean;page?:number;
 }
 export interface AdvancedInfo {flowAvailable:boolean;lfsAvailable:boolean;head:string;bisect:string;events:string;hasMore:boolean}
 export interface AdvancedPlan {token:string;commands:string[];paths:string[]}

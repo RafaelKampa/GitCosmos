@@ -1,6 +1,6 @@
 import { computed, ref, watch } from 'vue';
 import { defineStore } from 'pinia';
-import { BatchOperationService, type BatchOperation, type BatchRepository, type BatchRow } from './batch-operation.service';
+import { BatchOperationService, type BatchOperation, type BatchRepository, type BatchRow, type BatchPullOptions } from './batch-operation.service';
 import { RepositoryBranchApiService } from './repository-branch-api.service';
 import { useLanguageStore } from '../i18n/language.store';
 import { useLoadingStore } from '../loading/loading.store';
@@ -27,7 +27,7 @@ export const useBatchOperationStore = defineStore('batch-operations', () => {
     // Catalog refresh reports read failures in its store instead of rejecting.
     if (explorer.error) throw new ApiError(explorer.error);
   }
-  async function review(repositories: readonly BatchRepository[], kind: BatchOperation, target: string) {
+  async function review(repositories: readonly BatchRepository[], kind: BatchOperation, target: string, pullOptions?:BatchPullOptions) {
     if (busy.value || rows.value.some(row => row.state === 'uncertain')) return;
     const ids = new Set<number>();
     executionId.value='';rows.value = repositories.filter(repo => { if (ids.has(repo.id)) return false; ids.add(repo.id); return true; }).map(repo => ({ ...repo, state: 'pending', message: '' }));
@@ -41,7 +41,7 @@ export const useBatchOperationStore = defineStore('batch-operations', () => {
         row.state = 'reviewing';
         try {
           if (blocked(row)) throw new ApiError(i18n.t('loadingConflict'));
-          Object.assign(row, await service.prepare(row, kind, branch.value, new AbortController().signal));
+          Object.assign(row, await service.prepare(row, kind, branch.value, new AbortController().signal, pullOptions));
         } catch (cause) { row.state = 'invalid'; row.message = message(cause); }
       }
     }

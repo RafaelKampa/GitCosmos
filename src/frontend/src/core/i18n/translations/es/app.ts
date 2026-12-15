@@ -221,7 +221,7 @@ export default {
   batchScope: 'Alcance del lote',
   batchAll: 'Todos',
   batchDiscard: 'Descartar',
-  batchPolicy: "Ejecución en el orden revisado con el paralelismo elegido, sin rollback ni reintentos automáticos. Pull usa fast-forward only; Push usa el upstream configurado sin force. Checkout usa ramas locales existentes y conserva cambios. Fetch usa origin o el primer remoto mostrado en la revisión.",
+  batchPolicy: "Ejecución en el orden revisado con el paralelismo elegido, sin rollback ni reintentos automáticos. Pull usa la estrategia revisada (fast-forward only por defecto); Push usa el upstream configurado sin force. Checkout usa ramas locales existentes y conserva cambios. Fetch usa origin o el primer remoto mostrado en la revisión.",
   batchPendingOperation: "Hay una operación Git pendiente. Resuélvala o abórtela antes de ejecutar el lote.",
   batchNoRemote: "Sin remoto configurado; no se ejecutó ninguna operación.",
   batchNeedsBranch: "Se requiere una rama local con commits y HEAD no separado.",
