@@ -8,6 +8,9 @@ namespace GitCosmos.Infrastructure.Git;
 
 public class GitBlobReader(string executable, TimeSpan timeout) : IGitBlobReader
 {
+    private readonly Func<string> resolveExecutable=()=>executable;
+    public GitBlobReader(Func<string> executable,TimeSpan timeout):this("git",timeout){resolveExecutable=executable;}
+
     public const int MaximumBytes = 2_000_000;
     private static readonly SemaphoreSlim Slots = new(2, 2);
     public async Task<byte[]> ReadAsync(string root, string oid, CancellationToken cancellationToken)
@@ -22,7 +25,7 @@ public class GitBlobReader(string executable, TimeSpan timeout) : IGitBlobReader
         using var limit = new CancellationTokenSource(timeout);
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(limit.Token, cancellationToken);
         linked.Token.ThrowIfCancellationRequested();
-        using var process = new Process { StartInfo = new(executable) { WorkingDirectory = root, UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = true } };
+        using var process = new Process { StartInfo = new(resolveExecutable()) { WorkingDirectory = root, UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = true } };
         foreach (var key in process.StartInfo.Environment.Keys.Where(key => key.StartsWith("GIT_", StringComparison.OrdinalIgnoreCase)).ToArray()) process.StartInfo.Environment.Remove(key);
         process.StartInfo.Environment["GIT_TERMINAL_PROMPT"] = "0"; process.StartInfo.Environment["GIT_NO_LAZY_FETCH"] = "1";
         foreach (var arg in new[] { "cat-file", "blob", oid }) process.StartInfo.ArgumentList.Add(arg);

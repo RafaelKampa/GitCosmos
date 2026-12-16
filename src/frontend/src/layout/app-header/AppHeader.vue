@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import QuickOpen from '../quick-open/QuickOpen.vue';
+import ApplicationExit from './ApplicationExit.vue';
+import settingsIcon from '../../shared/assets/icons/actions/git-settings-cosmic-violet.svg';
 import MaterialIcon from '../../shared/components/material-icon/MaterialIcon.vue';
 import { RouterLink } from 'vue-router';
 import LanguageSwitcher from '../../shared/components/language-switcher/LanguageSwitcher.vue';
@@ -21,7 +23,8 @@ const i18n = useLanguageStore(); const preferences = useExplorerPreferences();
 <QuickOpen />
 <LanguageSwitcher />
 <ThemeSwitcher />
-<RouterLink class="icon-action settings-link" to="/settings" :aria-label="i18n.t('settings')" :title="i18n.t('settings')"><MaterialIcon name="settings" /></RouterLink>
+<RouterLink class="icon-action settings-link" to="/settings" :aria-label="i18n.t('settings')" :title="i18n.t('settings')"><img :src="settingsIcon" alt="" aria-hidden="true" width="24" height="24"/></RouterLink>
+<ApplicationExit />
 </div>
 </header>
 </template>

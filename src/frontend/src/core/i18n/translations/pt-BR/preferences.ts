@@ -1,4 +1,6 @@
 export default {
+ settingsSavedNotice:"Alterações salvas com sucesso.",
+ settingsDiscardedNotice:"As alterações foram descartadas.",
  settingsSaveFailed:"Não foi possível salvar todas as configurações. Se alguma etapa já foi concluída, ela permanece salva.",
  userPreferencesTitle:"Preferências de usuário",sidebarAutoExpandTitle:"Expansão automática do sidebar",sidebarAutoExpandHelp:"Escolha os submenus que serão expandidos ao abrir um repositório. Você pode recolhê-los manualmente depois.",settingsDiscard:"Descartar alterações",settingsNotReady:"Aguarde o carregamento de todas as seções antes de salvar.",
  translationSettingsTitle:"Traduções",translationGitTerms:"Traduzir termos específicos do Git",translationSettingsDescription:"Desativado: mantém os termos Git em inglês. Ativado: traduz os termos da interface para o idioma escolhido. Use Salvar para gravar a preferência no banco de dados.",translationHelpTitle:"Tradução dos termos Git",translationHelpDescription:"Equivalências utilizadas na interface, incluindo as formas plurais listadas. Comandos, opções técnicas, mensagens originais do Git, nomes de branches e repositórios, URLs e conteúdo dos arquivos não são traduzidos. Em inglês, os termos permanecem no padrão Git.",

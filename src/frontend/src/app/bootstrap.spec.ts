@@ -15,6 +15,7 @@ it('boots Cosmic Explorer, preserves branding, switches themes and languages and
     if (url.includes('GetAllWorkspaces')) result = { items: [], page: 0, pageSize: 10, totalRows: 0, totalPages: 0 };
     if (url.includes('GetDashboard')) result = { workspaceId: 1, name: 'Team', checkedAt: '2026-11-22T12:00:00Z', repositories: [] };
     if (url.includes('GetChanges')) result = { id: 2, name: 'Repo details', localPath: 'C:/repo', status, files: [] };
+    if (url.includes('/GitInstallation/Get')) result={selectedPath:'',active:{path:'C:/Git/cmd/git.exe',version:'git version 2.50',available:true},installations:[],restartRequired:false};
     if (url.includes('/GitProfile/GetAll')) result=[];
     if (url.includes('/Operations/List')) result=[];
     if (url.includes('/ApplicationSettings/Get')) result={identity:{name:'Global User',email:'global@example.com'},tools:{diff:null,merge:null,shell:null}};

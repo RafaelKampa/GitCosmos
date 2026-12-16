@@ -9,6 +9,9 @@ namespace GitCosmos.Infrastructure.Git;
 
 public class GitProcessRunner(string executable, TimeSpan timeout) : IGitProcessRunner, IBoundedGitProcessRunner
 {
+    private readonly Func<string> resolveExecutable=()=>executable;
+    public GitProcessRunner(Func<string> executable,TimeSpan timeout):this("git",timeout){resolveExecutable=executable;}
+
     public async Task<GitCommandResult> RunAsync(string directory, IReadOnlyList<string> arguments, CancellationToken cancellationToken = default)
     {
         var result = await RunLimitedAsync(directory, arguments, int.MaxValue, cancellationToken);
@@ -29,7 +32,7 @@ public class GitProcessRunner(string executable, TimeSpan timeout) : IGitProcess
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, limit.Token);
         using var process = new Process
         {
-            StartInfo = new ProcessStartInfo(executable)
+            StartInfo = new ProcessStartInfo(resolveExecutable())
             {
                 WorkingDirectory = directory, UseShellExecute = false, CreateNoWindow = true,
                 RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true,

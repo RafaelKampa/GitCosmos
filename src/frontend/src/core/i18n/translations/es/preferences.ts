@@ -1,4 +1,6 @@
 export default {
+ settingsSavedNotice:"Cambios guardados correctamente.",
+ settingsDiscardedNotice:"Los cambios se descartaron.",
  settingsSaveFailed:"No se pudieron guardar todos los ajustes. Los pasos completados permanecen guardados.",
  userPreferencesTitle:"Preferencias de usuario",sidebarAutoExpandTitle:"Expansión automática del panel lateral",sidebarAutoExpandHelp:"Elija qué submenús se expanden al abrir un repositorio. Puede contraerlos manualmente después.",settingsDiscard:"Descartar cambios",settingsNotReady:"Espere a que se carguen todas las secciones antes de guardar.",
  translationSettingsTitle:"Traducciones",translationGitTerms:"Traducir términos específicos de Git",translationSettingsDescription:"Desactivado: mantiene los términos Git en inglés. Activado: traduce los términos de la interfaz al idioma elegido. Use Guardar para almacenar la preferencia en la base de datos.",translationHelpTitle:"Traducciones de términos Git",translationHelpDescription:"Equivalencias utilizadas en la interfaz, incluidas las formas plurales indicadas. No se traducen comandos, opciones técnicas, mensajes originales de Git, nombres de ramas y repositorios, URL ni contenido de archivos. En inglés se mantienen los términos Git.",

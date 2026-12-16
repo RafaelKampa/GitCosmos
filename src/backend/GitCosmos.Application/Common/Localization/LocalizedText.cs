@@ -8,6 +8,14 @@ public static class LocalizedText
     {
         ["pt-BR"] = new()
         {
+            ["session.invalid"] = "A sessão local é inválida, expirou ou não permite encerrar o GitCosmos.",
+            ["session.unreachable"] = "O GitCosmos já está iniciando ou não pôde ser localizado. Tente novamente.",
+            ["session.browser_required"] = "Instale o Microsoft Edge ou Google Chrome para abrir a janela do GitCosmos.",
+            ["session.window_failed"] = "Não foi possível abrir a janela do GitCosmos. O serviço local será encerrado.",
+            ["session.window_timeout"] = "A janela do GitCosmos não ficou disponível dentro do tempo esperado.",
+            ["session.backend_not_ready"] = "O servidor local do GitCosmos não respondeu a tempo. A janela não será aberta sem uma conexão válida.",
+            ["session.start_failed"] = "Não foi possível iniciar o GitCosmos. Verifique as portas locais 5210–5309 e as permissões da pasta.",
+            ["installation.invalid"] = "Selecione um git.exe válido, versão 2.38 ou superior.",
             ["pull.local_changes"] = "O Pull foi interrompido para preservar alterações locais. Guarde-as em um stash, faça o Pull e reaplique o stash; resolva eventuais conflitos. Você também pode habilitar Guardar e reaplicar alterações antes de executar o Pull.",
             ["pull.stash_retained"] = "As alterações locais permanecem no stash abaixo. Uma etapa do Pull falhou. A integração ou a reaplicação pode já ter terminado; revise o estado antes de reaplicar. Conclua ou aborte operações pendentes e recupere as alterações manualmente quando apropriado. O stash não foi excluído:",
             ["pull.stash_not_created"] = "Não foi possível confirmar um novo stash das alterações locais. O Pull não foi iniciado. Verifique o estado e a lista de stashes antes de tentar novamente.",
@@ -175,6 +183,14 @@ public static class LocalizedText
         },
         ["es"] = new()
         {
+            ["session.invalid"] = "La sesión local no es válida, ha caducado o no permite cerrar GitCosmos.",
+            ["session.unreachable"] = "GitCosmos ya se está iniciando o no se pudo localizar. Inténtelo de nuevo.",
+            ["session.browser_required"] = "Instale Microsoft Edge o Google Chrome para abrir la ventana de GitCosmos.",
+            ["session.window_failed"] = "No se pudo abrir la ventana de GitCosmos. El servicio local se cerrará.",
+            ["session.window_timeout"] = "La ventana de GitCosmos no estuvo disponible dentro del tiempo esperado.",
+            ["session.backend_not_ready"] = "El servidor local de GitCosmos no respondió a tiempo. La ventana no se abrirá sin una conexión válida.",
+            ["session.start_failed"] = "No se pudo iniciar GitCosmos. Verifique los puertos locales 5210–5309 y los permisos de la carpeta.",
+            ["installation.invalid"] = "Seleccione un git.exe válido, versión 2.38 o superior.",
             ["pull.local_changes"] = "Pull se interrumpió para preservar los cambios locales. Guárdelos en un stash, haga Pull y reaplique el stash; resuelva los conflictos. También puede habilitar Guardar y reaplicar cambios antes de ejecutar Pull.",
             ["pull.stash_retained"] = "Los cambios locales permanecen en el stash indicado. Falló una etapa de Pull. La integración o la reaplicación puede haber terminado; revise el estado antes de reaplicar. Continúe o aborte operaciones pendientes y recupere los cambios manualmente cuando corresponda. El stash no se eliminó:",
             ["pull.stash_not_created"] = "No se pudo confirmar un nuevo stash de los cambios locales. Pull no se inició. Revise el estado y los stashes antes de reintentar.",
@@ -342,6 +358,14 @@ public static class LocalizedText
         },
         ["en"] = new()
         {
+            ["session.invalid"] = "The local session is invalid, expired or cannot shut down GitCosmos.",
+            ["session.unreachable"] = "GitCosmos is already starting or could not be reached. Please try again.",
+            ["session.browser_required"] = "Install Microsoft Edge or Google Chrome to open the GitCosmos window.",
+            ["session.window_failed"] = "The GitCosmos window could not be opened. The local service will stop.",
+            ["session.window_timeout"] = "The GitCosmos window did not become available within the expected time.",
+            ["session.backend_not_ready"] = "The GitCosmos local server did not respond in time. The window will not open without a valid connection.",
+            ["session.start_failed"] = "GitCosmos could not start. Check local ports 5210–5309 and folder permissions.",
+            ["installation.invalid"] = "Select a valid git.exe, version 2.38 or newer.",
             ["pull.local_changes"] = "Pull stopped to preserve local changes. Stash them, pull, then reapply the stash and resolve any conflicts. You can also enable Stash and reapply local changes before pulling.",
             ["pull.stash_retained"] = "Local changes remain in the stash below. A Pull step failed. Integration or reapplication may already have completed; review the state before reapplying. Continue or abort pending operations and recover changes manually when appropriate. The stash was not deleted:",
             ["pull.stash_not_created"] = "A new stash of local changes could not be confirmed. Pull was not started. Check repository state and the stash list before retrying.",

@@ -1,4 +1,6 @@
 export default {
+ settingsSavedNotice:"Changes saved successfully.",
+ settingsDiscardedNotice:"Changes were discarded.",
  settingsSaveFailed:"Could not save all settings. Any completed step remains saved.",
  userPreferencesTitle:"User preferences",sidebarAutoExpandTitle:"Automatic sidebar expansion",sidebarAutoExpandHelp:"Choose which submenus expand when opening a repository. You can collapse them manually afterwards.",settingsDiscard:"Discard changes",settingsNotReady:"Wait for every settings section to load before saving.",
  translationSettingsTitle:"Translations",translationGitTerms:"Translate Git terminology",translationSettingsDescription:"Off: keep Git terms in English. On: translate interface terms into the selected language. Use Save to store this preference in the database.",translationHelpTitle:"Git terminology translations",translationHelpDescription:"Interface equivalents, including the listed plural forms. Commands, technical options, original Git messages, branch and repository names, URLs and file content are not translated. English keeps the standard Git terms.",

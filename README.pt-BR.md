@@ -6,11 +6,11 @@ GitCosmos é um cliente Git para Windows que reúne seus repositórios em um só
 
 Com contas e perfis por contexto, você pode trabalhar com projetos pessoais e profissionais usando a identidade adequada para cada workspace ou repositório. A interface oferece temas claro e escuro e suporte a português, inglês e espanhol.
 
-O GitCosmos é um software de código aberto (open source), distribuído sob a licença MIT. A versão com instalador próprio para Windows está prevista na última milestone do roadmap: **Milestone 11 — Distribuição v0.1.0**.
+O GitCosmos é um software de código aberto (open source), distribuído sob a licença MIT. O instalador Windows e o ZIP self-contained estão preparados na **Milestone 11 — Distribuição v0.1.0**. O aceite final de instalação e a publicação ainda estão pendentes; veja [distribuição](docs/distribution.md) e [arquitetura](docs/architecture.md).
 
 ## Como rodar
 
-É necessário ter Git no PATH, .NET SDK 10.0.300 (ou patch compatível com `global.json`), Node.js 24.21.0 e npm instalados.
+Para desenvolvimento, é necessário ter Git 2.38 ou superior no PATH, .NET SDK 10.0.300 (ou patch compatível com `global.json`), Node.js 24.21.0 e npm instalados.
 
 Na primeira execução, restaure as dependências. Os comandos abaixo consideram o projeto em `C:\Repos\GitCosmos`:
 
@@ -31,7 +31,7 @@ if ($LASTEXITCODE -eq 0) {
 }
 ```
 
-Acesse pelo navegador a porta 5210 ([http://localhost:5210](http://localhost:5210)).
+O endereço padrão é [http://localhost:5210](http://localhost:5210). Se essa porta estiver ocupada, o GitCosmos escolhe outra até 5309 e abre automaticamente a janela de aplicativo no endereço correto.
 
 ## Detalhes técnicos
 
@@ -251,11 +251,14 @@ Acesse pelo navegador a porta 5210 ([http://localhost:5210](http://localhost:521
 
 - [x] Documentação de desenvolvimento, arquitetura de pastas, execução e testes no README.
 - [x] Build de produção do frontend e execução integrada com o backend.
-- [ ] Empacotamento Windows e build self-contained com runtime .NET incluído.
-- [ ] Fluxo de instalação/distribuição para o usuário final.
-- [ ] Detectar, selecionar e validar a instalação do Git utilizada pelo aplicativo.
-- [ ] Diagramas de arquitetura e documentação final da versão.
-- [ ] Validação final do MVP, cobertura, instalação e atualização.
+- [x] Empacotamento Windows e build self-contained com runtime .NET incluído.
+- [x] Fluxo de instalação/distribuição para o usuário final.
+- [x] Detectar, selecionar e validar a instalação do Git utilizada pelo aplicativo.
+- [x] Diagramas de arquitetura e documentação final da versão.
+- [x] Validar testes unitários com cobertura mínima de 95% e verificações de integridade da distribuição.
+- [ ] Validar encerramento pelo aplicativo, portas automáticas, janela de aplicativo, ícones e notificações das configurações com os testes e a cobertura exigidos.
+- [ ] Validar encerramento ao fechar a janela dedicada do aplicativo, sem afetar recargas da página ou janelas pessoais do navegador.
+- [ ] Aceite final do MVP, instalação e atualização.
 - [ ] Publicação da versão v0.1.0.
 
 ### Escopo adicional e exclusões

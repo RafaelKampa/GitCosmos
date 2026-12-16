@@ -6,10 +6,12 @@ import {ApplicationSettingsApiService} from '../../core/settings/application-set
 import {useUserPreferences} from '../../core/settings/user-preferences.store';
 import {settingsSessionKey,type SettingsParticipant} from './settings-session';
 import {inject,defineComponent,onUnmounted} from 'vue';
+import {useSnackbar} from '../../core/notifications/snackbar.store';
+import {useLanguageStore} from '../../core/i18n/language.store';
 const ok=<T,>(result:T)=>({success:true,result,errors:[],messages:[]});
 let page:VueWrapper|undefined;
 beforeEach(()=>{localStorage.clear();setActivePinia(createPinia());vi.spyOn(ApplicationSettingsApiService.prototype,'getPreferences').mockResolvedValue(ok(null));});afterEach(()=>{page?.unmount();page=undefined;vi.restoreAllMocks();});
-const stubs={CosmicButton:{props:['label','disabled'],emits:['click'],template:'<button :disabled="disabled" @click="$emit(\'click\')">{{ label }}</button>'},AccountSettings:true,DesktopSettings:true,ProfileSettings:true,SshKeySettings:true,WorkspaceHistorySettings:true,PreferenceSettings:true,UserPreferenceSettings:true};
+const stubs={CosmicButton:{props:['label','disabled'],emits:['click'],template:'<button :disabled="disabled" @click="$emit(\'click\')">{{ label }}</button>'},AccountSettings:true,DesktopSettings:true,ProfileSettings:true,SshKeySettings:true,WorkspaceHistorySettings:true,PreferenceSettings:true,GitInstallationSettings:true,UserPreferenceSettings:true};
 function render(participant?:SettingsParticipant){const Desktop=participant?defineComponent({setup(){const session=inject(settingsSessionKey)!;onUnmounted(session.register(participant));return{};},template:'<div class="desktop-probe"/>'}):true;return page=mount(Settings,{global:{stubs:{...stubs,DesktopSettings:Desktop}}});}
 it('orders sections and shares the same save and discard behavior at both ends of the page',async()=>{
  const save=vi.spyOn(ApplicationSettingsApiService.prototype,'savePreferences').mockResolvedValue(ok(true));const view=render();await flushPromises();
@@ -18,6 +20,12 @@ it('orders sections and shares the same save and discard behavior at both ends o
  await view.findAll('.global-settings-actions button')[1]!.trigger('click');await flushPromises();expect(save).toHaveBeenCalledTimes(1);expect(view.find('[role=status]').exists()).toBe(true);
  await view.findAll('.global-settings-actions button')[2]!.trigger('click');expect(view.find('[role=status]').exists()).toBe(false);
  await view.findAll('.global-settings-actions button')[3]!.trigger('click');await flushPromises();expect(save).toHaveBeenCalledTimes(2);
+});
+it.each(['pt-BR','en','es'] as const)('notifies save, discard and failure with translated snackbars (%s)',async language=>{
+ const i18n=useLanguageStore();i18n.setLanguage(language);const notices=useSnackbar(),save=vi.spyOn(ApplicationSettingsApiService.prototype,'savePreferences').mockResolvedValue(ok(true));const view=render();await flushPromises();
+ await view.findAll('.global-settings-actions button')[1]!.trigger('click');await flushPromises();expect(notices.notice).toMatchObject({tone:'success',text:i18n.t('settingsSavedNotice')});
+ await view.findAll('.global-settings-actions button')[2]!.trigger('click');expect(notices.notice).toMatchObject({tone:'info',text:i18n.t('settingsDiscardedNotice')});
+ save.mockRejectedValueOnce(new Error('offline'));await view.findAll('.global-settings-actions button')[3]!.trigger('click');await flushPromises();expect(notices.notice).toMatchObject({tone:'error',text:i18n.t('settingsSaveFailed')});expect(view.get('[role=alert]').text()).toContain('offline');
 });
 it('validates participants before writing and retains changes on failure',async()=>{
  const validate=vi.fn().mockImplementation(()=>{throw new Error('Invalid tools');}),save=vi.fn(),discard=vi.fn();const api=vi.spyOn(ApplicationSettingsApiService.prototype,'savePreferences').mockResolvedValue(ok(true));const view=render({ready:()=>true,validate,save,discard});await flushPromises();

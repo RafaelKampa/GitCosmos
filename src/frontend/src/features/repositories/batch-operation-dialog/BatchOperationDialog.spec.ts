@@ -65,7 +65,8 @@ it('shows reviewed branch, target and commands then executes explicitly and reta
   });
   vi.spyOn(useRepositoryActions(), 'invalidate').mockResolvedValue();
   const page = render(); await page.get('.batch-review').trigger('click'); await flushPromises();
-  expect(prepare).toHaveBeenCalledWith(expect.objectContaining({ id: 1, workspaceId: 5 }), 'fetch', '', expect.any(AbortSignal));
+  expect(prepare).toHaveBeenCalledTimes(1);
+  expect(prepare).toHaveBeenCalledWith(expect.objectContaining({ id: 1, workspaceId: 5 }), 'fetch', '', expect.any(AbortSignal), undefined);
   expect(page.text()).toContain('git fetch origin'); expect(page.text()).toContain('main → origin/main'); expect(execute).not.toHaveBeenCalled();
   useLanguageStore().setLanguage('en'); await flushPromises(); expect(page.text()).toContain('Ready to execute');
   await page.get('.batch-run').trigger('click'); await flushPromises(); expect(execute).toHaveBeenCalledTimes(1); expect(page.text()).toContain('Completed');

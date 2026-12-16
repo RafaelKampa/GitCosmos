@@ -1,0 +1,77 @@
+name: Prepare Windows release
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version without the v prefix
+        required: true
+        default: '0.1.0'
+      draft_release:
+        description: Create a draft GitHub release after validation
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: src/frontend/package-lock.json
+      - run: dotnet restore GitCosmos.slnx
+      - run: npm ci
+        working-directory: src/frontend
+      - run: ./scripts/Build.ps1
+      - run: ./scripts/Test.ps1
+      - name: Locate official Inno Setup compiler
+        shell: pwsh
+        run: |
+          $compiler = Get-ChildItem 'C:\Program Files (x86)\Inno Setup*\ISCC.exe','C:\Program Files\Inno Setup*\ISCC.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $compiler) { throw 'The runner must have the official Inno Setup compiler installed.' }
+          "INNO_COMPILER=$($compiler.FullName)" >> $env:GITHUB_ENV
+      - name: Build installer and portable package
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+        shell: pwsh
+        run: ./scripts/Publish.ps1 -Version $env:RELEASE_VERSION -InnoSetupCompiler $env:INNO_COMPILER
+      - run: ./scripts/Test-Distribution.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-release
+          path: |
+            artifacts/releases/*/*.exe
+            artifacts/releases/*/*.zip
+            artifacts/releases/*/SHA256SUMS.txt
+          if-no-files-found: error
+  draft:
+    if: inputs.draft_release
+    needs: package
+    runs-on: windows-latest
+    environment: release
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-release
+          path: artifacts/release
+      - name: Create draft only
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_VERSION: ${{ inputs.version }}
+        shell: pwsh
+        run: |
+          if ($env:RELEASE_VERSION -notmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$') { throw 'Invalid version.' }
+          $notes = "docs/releases/$env:RELEASE_VERSION.md"
+          if (-not (Test-Path -LiteralPath $notes)) { throw 'Release notes must exist for this version.' }
+          $assets = @(Get-ChildItem artifacts/release -Recurse -File | Select-Object -ExpandProperty FullName)
+          gh release create "v$env:RELEASE_VERSION" @assets --draft --target $env:GITHUB_SHA --title "GitCosmos v$env:RELEASE_VERSION" --notes-file $notes
+          if ($LASTEXITCODE -ne 0) { throw 'Draft release creation failed.' }

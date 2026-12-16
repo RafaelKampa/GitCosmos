@@ -181,7 +181,7 @@
 }
 
 /* Cosmic Loading System: approved spinner colors are identical in both themes. */
-:root { --cosmic-spinner-orange: #EA580C; --cosmic-spinner-blue: #3B82F6; --cosmic-spinner-violet: #8B5CF6; --cosmic-spinner-track: #334155; --cosmic-spinner-primary-track: rgba(255,255,255,.3); --cosmic-loading-scrim: rgba(9,13,27,.68); --cosmic-loading-z-index: 1250; --cosmic-loading-status-z-index: 1400; --gc-repository-drag-z-index: 1200; }
+:root { --cosmic-spinner-orange: #EA580C; --cosmic-spinner-blue: #3B82F6; --cosmic-spinner-violet: #8B5CF6; --cosmic-spinner-track: #334155; --cosmic-spinner-primary-track: rgba(255,255,255,.3); --cosmic-loading-scrim: rgba(9,13,27,.68); --cosmic-loading-z-index: 1250; --cosmic-loading-status-z-index: 1400; --gc-repository-drag-z-index: 1200; --gc-snackbar-z-index: 1500; --gc-snackbar-shadow: 0 10px 30px color-mix(in srgb,var(--gc-divider) 40%,transparent); }
 :root[data-theme='cosmic-light'] { --cosmic-spinner-track: #CBD5E1; --cosmic-loading-scrim: rgba(248,250,255,.72); }
 .cosmic-loading-inline { display: flex; align-items: center; gap: 8px; }
 .cosmic-loading-section { display: grid; justify-items: center; gap: 8px; padding: 16px; color: var(--gc-text-secondary); }

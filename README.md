@@ -6,11 +6,11 @@ GitCosmos is a Git client for Windows that brings your repositories together in 
 
 With accounts and profiles assigned by context, you can work on personal and professional projects using the right identity for each workspace or repository. The interface supports light and dark themes and is available in Portuguese, English, and Spanish.
 
-GitCosmos is open-source software distributed under the MIT license. A version with its own Windows installer is planned for the final roadmap milestone: **Milestone 11 — v0.1.0 distribution**.
+GitCosmos is open-source software distributed under the MIT license. The Windows installer and self-contained ZIP are prepared in **Milestone 11 — v0.1.0 distribution**. Final installation acceptance and public release remain pending; see [distribution](docs/distribution.md) and [architecture](docs/architecture.md).
 
 ## Getting started
 
-You need Git on your PATH, .NET SDK 10.0.300 (or a patch compatible with `global.json`), Node.js 24.21.0, and npm installed.
+For development, you need Git 2.38 or newer on your PATH, .NET SDK 10.0.300 (or a patch compatible with `global.json`), Node.js 24.21.0, and npm installed.
 
 Before your first run, restore the dependencies. The commands below assume the project is located at `C:\Repos\GitCosmos`:
 
@@ -31,7 +31,7 @@ if ($LASTEXITCODE -eq 0) {
 }
 ```
 
-Open port 5210 in your browser ([http://localhost:5210](http://localhost:5210)).
+The default address is [http://localhost:5210](http://localhost:5210). If that port is occupied, GitCosmos selects another port up to 5309 and automatically opens the correct application window.
 
 ## Technical details
 
@@ -251,11 +251,14 @@ Open port 5210 in your browser ([http://localhost:5210](http://localhost:5210)).
 
 - [x] Development, folder architecture, execution, and test documentation in the README.
 - [x] Production frontend build and integrated execution with the backend.
-- [ ] Windows packaging and a self-contained build with the .NET runtime included.
-- [ ] Installation/distribution workflow for end users.
-- [ ] Detect, select, and validate the Git installation used by the application.
-- [ ] Architecture diagrams and final release documentation.
-- [ ] Final MVP validation, coverage, installation, and updates.
+- [x] Windows packaging and a self-contained build with the .NET runtime included.
+- [x] Installation/distribution workflow for end users.
+- [x] Detect, select, and validate the Git installation used by the application.
+- [x] Architecture diagrams and final release documentation.
+- [x] Validate unit tests with the required 95% coverage and distribution integrity checks.
+- [ ] Validate in-app shutdown, automatic ports, app-window startup, icons and settings notifications with the required tests and coverage.
+- [ ] Validate quitting when the dedicated application window closes, without affecting page reloads or personal browser windows.
+- [ ] Final MVP acceptance, installation, and updates.
 - [ ] Publish v0.1.0.
 
 ### Additional scope and exclusions
