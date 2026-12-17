@@ -7,7 +7,7 @@ import { useLoadingScope } from './use-loading-scope';
 it('transfers a scope between repositories and releases only its own token on unmount', () => {
   const pinia = createPinia(); setActivePinia(pinia); const store = useLoadingStore();
   const active = ref(false); const repositoryId = ref(1);
-  const wrapper = mount(defineComponent({ setup() { useLoadingScope(() => active.value, { label: 'loadingOperation', repositoryId: () => repositoryId.value }); return () => null; } }), { global: { plugins: [pinia] } });
+  const wrapper = mount(defineComponent({ setup() { useLoadingScope(() => active.value, { label: 'loadingOperation', mutation:true, repositoryId: () => repositoryId.value }); return () => null; } }), { global: { plugins: [pinia] } });
   const other = store.begin({ label: 'loadingOperation' }); active.value = true; expect(store.repositoryBusy(1)).toBe(true);
   repositoryId.value = 2; expect(store.repositoryBusy(1)).toBe(false); expect(store.repositoryBusy(2)).toBe(true);
   active.value = false; expect(store.operations.map(item => item.id)).toEqual([other]);

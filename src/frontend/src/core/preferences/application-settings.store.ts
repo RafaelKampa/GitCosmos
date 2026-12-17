@@ -5,7 +5,7 @@ export const settingDefaults={
   discoveryFolder:'',cloneFolder:'',diffFont:'Consolas',diffSize:13,tabWidth:4,diffSigns:false,syntax:true,
   historyOrder:'topological',changeIndicators:true,compactRefs:false,branchSpaces:false,avatars:true,
   updateSubmodulesAfterCheckout:false,publishAfterCommit:false,firstParent:false,subjectLength:72,columnGuide:true,spellcheck:true,commitTemplate:'',signedOff:false,issuePattern:'',issueUrl:'',
-  mainBranch:'main',noFastForward:false,autoFetchMinutes:0,defaultShell:'powershell',
+  mainBranch:'main',noFastForward:false,fetchOnStartup:false,autoFetchMinutes:0,defaultShell:'powershell',
 };
 export type ApplicationSettings=typeof settingDefaults;
 export type SettingKey=keyof ApplicationSettings;

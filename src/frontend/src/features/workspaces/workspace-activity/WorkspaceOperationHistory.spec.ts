@@ -8,7 +8,7 @@ import ResizeHandle from '../../../shared/components/resize-handle/ResizeHandle.
 import {useWorkspaceLayout} from '../../../core/preferences/workspace-layout.store';
 import {useLanguageStore} from '../../../core/i18n/language.store';
 import {useOperationStore} from '../../../core/operations/operation.store';
-import openDialogIcon from '../../../shared/assets/icons/actions/git-open-dialog-cosmic-violet.svg';
+import openDialogIcon from '../../../shared/assets/icons/actions/cosmic-violet/git-open-dialog-cosmic-violet.svg';
 let view:VueWrapper|undefined;
 beforeEach(()=>{localStorage.clear();setActivePinia(createPinia());});afterEach(()=>{view?.unmount();view=undefined;vi.restoreAllMocks();});
 function render(){view=mount(History,{props:{workspaceId:5},global:{plugins:[PrimeVue],stubs:{OperationHistoryList:{name:'OperationHistoryList',props:['workspaceId'],template:'<div class="operation-list-probe" :data-workspace="workspaceId" />'},CosmicDialog:{name:'CosmicDialog',props:{header:String,extended:Boolean,visible:Boolean,icon:String},emits:['update:visible'],template:'<section role="dialog"><h2>{{header}}</h2><slot/><footer><slot name="footer"/></footer></section>'}}}});return view;}

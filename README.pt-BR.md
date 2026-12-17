@@ -2,7 +2,7 @@
 
 [English](README.md) | [Português (Brasil)](README.pt-BR.md)
 
-GitCosmos é um cliente Git para Windows que reúne seus repositórios em um só lugar. Organize projetos em workspaces, acompanhe históricos e alterações locais e execute operações em lote em vários repositórios pela mesma interface, incluindo Fetch, Pull, Push, Checkout, Commit, Stash, Merge, Rebase e criação de tags.
+GitCosmos é um cliente Git para Windows que reúne seus repositórios em um só lugar. Organize projetos em workspaces, acompanhe históricos e alterações locais e execute operações em lote em vários repositórios pela mesma interface, incluindo Fetch, Pull, Push, Checkout, Commit, Stash, Merge, Rebase, criação de branches e tags.
 
 Com contas e perfis por contexto, você pode trabalhar com projetos pessoais e profissionais usando a identidade adequada para cada workspace ou repositório. A interface oferece temas claro e escuro e suporte a português, inglês e espanhol.
 
@@ -75,7 +75,7 @@ O endereço padrão é [http://localhost:5210](http://localhost:5210). Se essa p
 ### Milestone 3 — Dashboard, histórico e diferenças (validada)
 
 - [x] Detectar branch atual, remotes, alterações locais e commits ahead/behind.
-- [x] Mission Control, dashboard de workspace, indicadores e listas/cards de repositórios.
+- [x] Nexus, dashboard de workspace, indicadores e listas/cards de repositórios.
 - [x] Busca, filtros, favoritos, ordenação e seleção de repositórios.
 - [x] Explorer com workspaces/repositórios expansíveis, branches, remotes, tags, stashes e submódulos.
 - [x] Busca unificada dos recursos do repositório e busca de repositórios no workspace.
@@ -256,8 +256,8 @@ O endereço padrão é [http://localhost:5210](http://localhost:5210). Se essa p
 - [x] Detectar, selecionar e validar a instalação do Git utilizada pelo aplicativo.
 - [x] Diagramas de arquitetura e documentação final da versão.
 - [x] Validar testes unitários com cobertura mínima de 95% e verificações de integridade da distribuição.
-- [ ] Validar encerramento pelo aplicativo, portas automáticas, janela de aplicativo, ícones e notificações das configurações com os testes e a cobertura exigidos.
-- [ ] Validar encerramento ao fechar a janela dedicada do aplicativo, sem afetar recargas da página ou janelas pessoais do navegador.
+- [x] Validar encerramento pelo aplicativo, portas automáticas, janela de aplicativo, ícones e notificações das configurações com os testes e a cobertura exigidos.
+- [x] Validar encerramento ao fechar a janela dedicada do aplicativo, sem afetar recargas da página ou janelas pessoais do navegador.
 - [ ] Aceite final do MVP, instalação e atualização.
 - [ ] Publicação da versão v0.1.0.
 

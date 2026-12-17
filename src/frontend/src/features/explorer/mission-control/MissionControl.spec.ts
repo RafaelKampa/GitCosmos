@@ -25,7 +25,7 @@ it.each([{workspaces:null,repositories:[]},{workspaces:[],repositories:null}])('
 });
 it('shares overview, offers actual workspace navigation and opens standalone registration', async () => {
   const api = vi.spyOn(CatalogApiService.prototype, 'getOverview').mockResolvedValue({ ...empty, result: { workspaces: [{id:1,name:'Team'}], repositories: [] } });
-  const page = render(); await flushPromises(); expect(page.get('h1').text()).toBe('Mission Control'); expect(page.get('.workspace-tile').attributes('href')).toBe('/workspaces/1');
+  const page = render(); await flushPromises(); expect(page.get('h1').text()).toBe('Nexus'); expect(page.get('.workspace-tile').attributes('href')).toBe('/workspaces/1');
   await page.get('.page-actions button:last-child').trigger('click'); const dialog = page.getComponent(CatalogAddDialog);
   dialog.vm.$emit('changed'); await flushPromises(); expect(api).toHaveBeenCalledTimes(2); dialog.vm.$emit('close'); await flushPromises(); expect(page.findComponent(CatalogAddDialog).exists()).toBe(false);
   await page.get('.page-actions button:first-child').trigger('click'); await flushPromises(); expect(api).toHaveBeenCalledTimes(3);

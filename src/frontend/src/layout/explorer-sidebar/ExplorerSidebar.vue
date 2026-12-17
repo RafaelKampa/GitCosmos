@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import nexusIcon from '../../shared/assets/icons/actions/cosmic-violet/git-workspace-cosmic-violet.svg';
+import repositoriesIcon from '../../shared/assets/icons/actions/cosmic-violet/git-all-repositories-cosmic-violet.svg';
 import MaterialIcon from '../../shared/components/material-icon/MaterialIcon.vue';
 import { computed, ref } from 'vue';
 import { RouterLink } from 'vue-router';
@@ -22,13 +24,13 @@ function toggle(id: number) { closed.value = closed.value.includes(id) ? closed.
 </script>
 <template>
 <aside id="explorer-sidebar" class="explorer-sidebar" :inert="preferences.collapsed ? true : undefined" :aria-label="i18n.t('explorer')">
-<h2 class="explorer-heading">{{ i18n.t('explorer') }}</h2>
+
 <nav :aria-label="i18n.t('navigation')">
   <RouterLink to="/" class="explorer-root">
-<MaterialIcon name="dashboard" />{{ i18n.t('missionControl') }}</RouterLink>
+<img class="sidebar-action-icon" :src="nexusIcon" alt="" aria-hidden="true" />{{ i18n.t('missionControl') }}</RouterLink>
 <RouterLink to="/repositories" class="explorer-root">
-<MaterialIcon name="source" />{{ i18n.t('allRepositories') }}</RouterLink>
-  <div class="explorer-section-label">
+<img class="sidebar-action-icon" :src="repositoriesIcon" alt="" aria-hidden="true" />{{ i18n.t('allRepositories') }}</RouterLink>
+  <div v-if="explorer.index.workspaces.length" class="explorer-section-label">
 <span>{{ i18n.t('workspaces') }}</span>
 <RouterLink to="/workspaces" :aria-label="i18n.t('manageWorkspaces')"><MaterialIcon name="add" /></RouterLink>
 </div>
@@ -47,12 +49,11 @@ function toggle(id: number) { closed.value = closed.value.includes(id) ? closed.
 <ExplorerRepositoryNode v-for="repo in repositoriesFor(workspace.id)" :key="repo.id" :repository-id="repo.id" :workspace-id="workspace.id" :name="repo.name" :active="activeRepositoryId === repo.id" :to="'/workspaces/' + workspace.id + '/repositories/' + repo.id" />
 </ul>
 </div>
-  <p v-if="!explorer.loading && !explorer.error && explorer.index.workspaces.length === 0" class="explorer-feedback">{{ i18n.t('explorerNoWorkspaces') }}</p>
-<div class="explorer-section-label">{{ i18n.t('ungrouped') }}</div>
+<div class="explorer-section-label">{{ i18n.t(explorer.index.workspaces.length ? 'ungrouped' : 'repositoriesMetric') }}</div>
 <ul class="explorer-ungrouped">
 <ExplorerRepositoryNode v-for="repo in ungrouped" :key="repo.id" :repository-id="repo.id" :name="repo.name" :active="activeRepositoryId === repo.id" :to="'/repositories/' + repo.id" />
 </ul>
-<p v-if="!explorer.loading && !explorer.error && ungrouped.length === 0" class="explorer-feedback">{{ i18n.t('ungroupedEmpty') }}</p>
+<p v-if="!explorer.loading && !explorer.error && explorer.index.workspaces.length > 0 && ungrouped.length === 0" class="explorer-feedback">{{ i18n.t('ungroupedEmpty') }}</p>
   <button type="button" class="explorer-root operations-toggle" :aria-expanded="preferences.operationsOpen" aria-controls="operations-drawer" @click="preferences.operationsOpen = !preferences.operationsOpen">
 <MaterialIcon name="history" />{{ i18n.t('operations') }}</button>
 </nav>
@@ -61,5 +62,6 @@ function toggle(id: number) { closed.value = closed.value.includes(id) ? closed.
 </aside>
 </template>
 <style scoped>
+.sidebar-action-icon{width:1.25rem;height:1.25rem;flex-shrink:0}
 .workspace-search { margin: .3rem .6rem .4rem 1.8rem; }
 </style>

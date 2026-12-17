@@ -12,15 +12,25 @@ import { useExplorerPreferences } from '../../core/preferences/explorer-preferen
 import {useUserPreferences} from '../../core/settings/user-preferences.store';
 import { useExplorerStore } from '../../core/catalog/explorer.store';
 import { useRepositoryActions } from '../../core/repositories/repository-actions.store';
+import {useLoadingStore} from '../../core/loading/loading.store';
 import { useLanguageStore } from '../../core/i18n/language.store';
 import RepositoryBranches from '../../features/repositories/repository-branches/RepositoryBranches.vue';
 import RepositoryStashes from '../../features/repositories/repository-stashes/RepositoryStashes.vue';
-import branchIcon from '../../shared/assets/icons/git/git-branch-cosmic-violet.svg';
-import remoteIcon from '../../shared/assets/icons/git/git-remotes-cosmic-violet.svg';
-import tagIcon from '../../shared/assets/icons/git/git-tags-cosmic-violet.svg';
-import stashIcon from '../../shared/assets/icons/git/git-stashes-cosmic-violet.svg';
-import submoduleIcon from '../../shared/assets/icons/git/git-submodules-cosmic-violet.svg';
+import branchIcon from '../../shared/assets/icons/actions/cosmic-violet/git-branch-cosmic-violet.svg';
+import remoteIcon from '../../shared/assets/icons/actions/cosmic-violet/git-remotes-cosmic-violet.svg';
+import tagIcon from '../../shared/assets/icons/actions/cosmic-violet/git-tags-cosmic-violet.svg';
+import stashIcon from '../../shared/assets/icons/actions/cosmic-violet/git-stashes-cosmic-violet.svg';
+import submoduleIcon from '../../shared/assets/icons/actions/cosmic-violet/git-submodules-cosmic-violet.svg';
 let view: VueWrapper | undefined;
+it('keeps fetch idle and available during background reads but blocks actual and uncertain mutations',async()=>{
+ localStorage.clear();setActivePinia(createPinia());const router=createRouter({history:createMemoryHistory(),routes:[{path:'/:pathMatch(.*)*',component:{template:'<div />'}}]});
+ view=mount(ExplorerRepositoryNode,{props:{repositoryId:2,workspaceId:1,name:'Repo',to:'/workspaces/1/repositories/2',active:false},global:{plugins:[router]}});
+ const loading=useLoadingStore(),read=loading.begin({repositoryId:2,label:'changesLoading',mutation:false});await flushPromises();
+ expect(view.get('.repository-fetch').attributes('disabled')).toBeUndefined();expect(view.findComponent({name:'CosmicProgressSpinner'}).exists()).toBe(false);
+ const write=loading.begin({repositoryId:2,label:'loadingOperation',mutation:true});await flushPromises();expect(view.get('.repository-fetch').attributes('disabled')).toBeDefined();expect(view.get('.repository-fetch').attributes('aria-busy')).toBe('true');
+ loading.uncertain(write);await flushPromises();expect(view.get('.repository-fetch').attributes('disabled')).toBeDefined();expect(view.findComponent({name:'CosmicProgressSpinner'}).exists()).toBe(false);
+ loading.finish(write);loading.finish(read);await flushPromises();expect(view.get('.repository-fetch').attributes('disabled')).toBeUndefined();
+});
 it('expands only configured submenus on each opening while permitting manual collapse',async()=>{
  localStorage.clear();setActivePinia(createPinia());const settings=useUserPreferences();settings.autoExpandGroups=['tags','remotes'];const router=createRouter({history:createMemoryHistory(),routes:[{path:'/:pathMatch(.*)*',component:{template:'<div />'}}]});
  view=mount(ExplorerRepositoryNode,{props:{repositoryId:2,workspaceId:1,name:'Repo',to:'/workspaces/1/repositories/2',active:false},global:{plugins:[router],stubs:{RepositoryBranches:true,RepositoryStashes:true,RepositoryResources:true,RepositoryGroupActions:true}}});

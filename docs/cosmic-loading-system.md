@@ -78,7 +78,7 @@ Na Milestone 7, os lotes revisados são submetidos ao executor do backend. O hub
 
 | Área | Fluxos cobertos |
 | --- | --- |
-| Shell e páginas | Inicialização, rotas lazy, conexão, Mission Control, dashboard, workspaces e detalhes do repositório |
+| Shell e páginas | Inicialização, rotas lazy, conexão, Nexus, dashboard, workspaces e detalhes do repositório |
 | Catálogo/workspaces | Criar/renomear/excluir, adicionar/remover vínculos, importar pastas, atualizar e selecionar diretório |
 | Execução Git | Fetch/Pull/Push, Commit/Amend/Commit and Push, checkout, stage/unstage de arquivos e linhas, descarte e ignore |
 | Integração/recuperação | Merge, rebase normal/interativo, prévias/reword, cherry-pick, revert, reset, continuar/abortar e conflitos |
@@ -107,3 +107,5 @@ dotnet run --project .\src\backend\GitCosmos.API
 ```
 
 Acesso: http://127.0.0.1:5210. Builds backend usam `-m:1`; Vitest permanece com um worker. A conferência visual isolada dos componentes não substitui a validação integrada das operações reais.
+
+Atualizações locais silenciosas do catálogo (`GetExplorer`, `GetOverview`, `GetStatus`) não entram no registro global de loading. Leituras comuns podem ter feedback visual de leitura, mas `repositoryBusy` bloqueia somente mutações ou resultados incertos. O spinner de fetch do sidebar representa mutações, não leituras. Atualizar somente o estado local tem propriedade independente de fetch; não impede uma operação Git de começar. O fetch automático é restrito a uma tentativa na inicialização, mediante preferência, e não usa intervalos.

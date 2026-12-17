@@ -4,7 +4,7 @@ Milestone concluída. Implementação entregue em 08/12/2026; validação funcio
 
 ## Como utilizar
 
-1. No workspace, Mission Control ou catálogo, organize os repositórios e escolha Todos ou Selecionados. A revisão mantém o contexto do workspace de origem.
+1. No workspace, Nexus ou catálogo, organize os repositórios e escolha Todos ou Selecionados. A revisão mantém o contexto do workspace de origem.
 2. Abra Fetch, Pull, Push ou Checkout em lote. Escolha **1, 2 ou 3** como paralelismo antes de revisar. O padrão é 1, respeitando a ordem de execução configurada. Com 2 ou 3, o início segue a ordem dos itens, mas a conclusão pode ocorrer fora dela.
 3. Revise destinos, branches e comandos de cada repositório. Itens ignorados ou inválidos não entram na fila. Execute explicitamente os itens prontos.
 4. A execução abre o painel **Operações**. Cada lote possui ID, estado, horários, contagem concluída/total, perfil efetivo e contexto de cada item. O progresso conta itens finalizados, sem estimar porcentagem de bytes do Git.
@@ -99,3 +99,16 @@ dotnet run --project .\src\backend\GitCosmos.API
 ```
 
 Abrir [GitCosmos local](http://127.0.0.1:5210/). A compilação não comprova testes nem cobertura. Com o aceite da Milestone 7 registrado, a próxima etapa planejada é a Milestone 7.5.
+
+### Atualizações locais e fetch de inicialização
+
+As leituras de estado local do catálogo e o monitor de alterações não executam fetch. Elas não bloqueiam a revisão nem a execução de lotes e não acionam o spinner global ou o ícone de fetch do sidebar. As operações Git que alteram o repositório e os resultados ainda incertos continuam protegidos contra execução simultânea no mesmo repositório.
+
+A preferência **Fazer fetch ao abrir o GitCosmos** substitui a configuração de fetch por intervalo. Desativada por padrão, pode ser salva nas configurações globais ou herdada por contexto. Quando habilitada, permite um único lote de fetch após carregar o catálogo e as preferências, com a aplicação visível e sem operações em andamento. Não há temporizador, nova tentativa automática nem repetição ao navegar. Valores antigos de intervalo são mantidos apenas para compatibilidade de preferências e não agendam operações.
+
+Validação manual deste incremento (pendente):
+
+- [ ] Com a preferência desativada, manter o aplicativo aberto, editar arquivos de teste e conferir atualização local sem novos fetches, spinner de fetch ou bloqueio de revisão.
+- [x] Revisar e executar lotes com o paralelismo máximo nos dois repositórios de teste enquanto ocorrem leituras locais, sem “Revisão bloqueada” indevida. As proteções de mutação/resultado incerto permanecem cobertas pelos testes preparados, cuja execução atual continua manual.
+- [x] Habilitar e salvar o fetch de inicialização somente no workspace de teste. Conferir um único lote com a aplicação visível; navegar e aguardar não devem iniciar outros fetches. Restaurar a preferência desativada e reabrir sem novo lote.
+- [x] Validar que falhas no fetch de inicialização ficam visíveis no histórico e no diagnóstico Git, sem repetição automática. Remoto local inexistente temporário somente em GitCosmosTest1; configuração restaurada e 60 segundos sem novo fetch.

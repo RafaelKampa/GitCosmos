@@ -89,10 +89,10 @@ public class OperationQueueTests
         await f.Queue.EnqueueAsync(request,default);Assert.Equal(2,calls.Count);f.Branch.Verify(x=>x.ExecuteAsync(It.IsAny<ExecuteRepositoryBranchRequest>(),It.IsAny<CancellationToken>()),Times.Never);
     }
     [Theory]
-    [InlineData("merge")][InlineData("rebase")][InlineData("tag")][InlineData("commitTag")][InlineData("stashApply")]
+    [InlineData("merge")][InlineData("rebase")][InlineData("tag")][InlineData("commitTag")][InlineData("stashApply")][InlineData("create")]
     public async Task AcceptsReviewedWorkspaceBranchOperationsWithoutChangingTheirOptions(string operation)
     {
-        await using var f=new Fixture();await f.Start();var branch=new RepositoryBranchRequest(1,4,operation,operation is "commitTag" or "stashApply"?new string('a',40):"feature",NewName:operation is "tag" or "commitTag"?"v1":"",AnnotatedTag:operation is "tag" or "commitTag",DropStashAfterApply:operation=="stashApply",ExpectedCurrentBranch:"main");
+        await using var f=new Fixture();await f.Start();var branch=new RepositoryBranchRequest(1,4,operation,operation is "commitTag" or "stashApply"?new string('a',40):"feature",NewName:operation=="create"?"feature/new":operation is "tag" or "commitTag"?"v1":"",AnnotatedTag:operation is "tag" or "commitTag",DropStashAfterApply:operation=="stashApply",CheckoutAfterCreate:operation=="create",LocalChangesAction:operation=="create"?"stash":"",ExpectedCurrentBranch:"main");
         var item=new QueueOperationItem(new(branch,new string('a',64)),0);var request=new QueueOperationRequest(Guid.NewGuid(),[item]);await f.Queue.EnqueueAsync(request,default);
         var final=await f.Wait(request.Id,value=>value.FinishedAt!=null);Assert.Equal("success",final.Items[0].State);
         f.Branch.Verify(x=>x.ExecuteAsync(It.Is<ExecuteRepositoryBranchRequest>(value=>value.Request==branch),It.IsAny<CancellationToken>()),Times.Once);

@@ -29,12 +29,14 @@ it('boots Cosmic Explorer, preserves branding, switches themes and languages and
   app = (await import('../main')).app;
   expect(app.directive('tooltip')).toBeDefined();
   const { router } = await import('./router'); await router.isReady(); await flushPromises();
-  expect(document.querySelector('h1')!.textContent).toBe('Mission Control');
+  expect(document.querySelector('h1')!.textContent).toBe('Nexus');
   expect(document.querySelector<HTMLImageElement>('img[alt="GitCosmos"]')!.src).toContain('Logo_GitCosmos.png');
   expect(document.documentElement.dataset.theme).toBe('cosmic-dark');
   document.querySelector<HTMLButtonElement>('.theme-switcher')!.click(); await flushPromises();
   expect(document.documentElement.dataset.theme).toBe('cosmic-light');
   expect(localStorage.getItem('gitcosmos.theme')).toBe('light');
+  expect(document.querySelector('.app-header .language-switcher')).toBeNull();
+  await router.push('/settings');await flushPromises();
   const selector = document.querySelector<HTMLElement>('.language-switcher [role="combobox"], .language-switcher[role="combobox"]')!;
   expect(document.querySelector('.language-switcher select')).toBeNull();selector.click();await flushPromises();
   const spanish = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find(option=>option.textContent?.trim()==='Español')!;

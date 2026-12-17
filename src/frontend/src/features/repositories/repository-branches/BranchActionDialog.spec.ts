@@ -8,6 +8,7 @@ import Dialog from '../../../shared/components/cosmic-dialog/CosmicDialog.vue';
 import BranchActionDialog from './BranchActionDialog.vue';
 import PushMergeDialog from './PushMergeDialog.vue';
 import RebaseCommitPreview from './RebaseCommitPreview.vue';
+import {useExplorerStore} from '../../../core/catalog/explorer.store';
 import { RepositoryBranchApiService } from '../../../core/repositories/repository-branch-api.service';
 import { LocalFolderApiService } from '../../../core/file-system/local-folder-api.service';
 import { useLanguageStore } from '../../../core/i18n/language.store';
@@ -294,4 +295,22 @@ it.each(['git_operation_failed', 'git_authentication', 'git_authentication_parti
   const api = mock(); const listener = vi.fn(); window.addEventListener(gitOperationErrorEvent, listener); api.execute.mockRejectedValueOnce(new ApiError('Known failure', 500, undefined, code));
   try { const page = render('stashApply'); await flushPromises(); await submit(page); expect(listener).not.toHaveBeenCalled(); expect(page.emitted('close')).toHaveLength(1); }
   finally { window.removeEventListener(gitOperationErrorEvent, listener); }
+});
+
+it.each(['create','commitCreate'] as const)('offers stash by default and sends an exclusive local-change policy for %s',async operation=>{
+ const api=mock(),page=render(operation);await flushPromises();
+ await page.get('.branch-new-name').setValue('feature/new');
+ expect(page.get('.branch-creation-options legend').text()).toBe(useLanguageStore().t('branchLocalChanges'));
+ expect(page.get<HTMLInputElement>('.branch-creation-options input[value=stash]').element.checked).toBe(true);
+ await page.get('.branch-creation-options input[value=discard]').setValue(true);expect(page.find('.branch-creation-options [role=alert]').exists()).toBe(true);
+ await submit(page);expect(api.execute.mock.calls[0]![0]).toMatchObject({checkoutAfterCreate:true,localChangesAction:'discard',newName:'feature/new'});
+});
+
+it('hides creation policies only when the repository is known to be clean',async()=>{
+ mock();const page=render('create');const explorer=useExplorerStore();
+ explorer.index={workspaces:[],repositories:[{id:2,name:'Repo',localPath:'C:/repo',workspaceIds:[],state:'clean',status:{changedFiles:0} as never,error:null}]};
+ const repositoryId=(page.props() as {repositoryId:number}).repositoryId;explorer.index={...explorer.index,repositories:explorer.index.repositories.map(repo=>({...repo,id:repositoryId}))};await flushPromises();
+ expect(page.find('.branch-creation-options').exists()).toBe(false);
+ explorer.index={...explorer.index,repositories:explorer.index.repositories.map(repo=>({...repo,status:{changedFiles:1} as never}))};await flushPromises();
+ expect(page.find('.branch-creation-options').exists()).toBe(true);
 });

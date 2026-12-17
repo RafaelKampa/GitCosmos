@@ -12,6 +12,7 @@ export const useRepositoryActions = defineStore('repository-actions', () => {
   const i18n = useLanguageStore(); const preferences = useExplorerPreferences(); const explorer = useExplorerStore();
   const api = new RepositoryBranchApiService(() => i18n.language, i18n.t);
   const busy = ref<Record<number, boolean>>({}); const errors = ref<Record<number, string>>({}); const requests = new Map<number, AbortController>();
+  const refreshingLocal = ref<Record<number, boolean>>({}); const localRequests = new Map<number, AbortController>();
   const loading = useLoadingStore();
   function invalidate(repositoryId: number, refresh = true) {
     const id = loading.begin({ repositoryId, label: 'loadingOperation' });
@@ -24,14 +25,16 @@ export const useRepositoryActions = defineStore('repository-actions', () => {
     })();
   }
   async function refreshLocal(repositoryId: number) {
-    if (busy.value[repositoryId]) return;
-    const current = new AbortController(); requests.set(repositoryId, current);
-    busy.value[repositoryId] = true; errors.value[repositoryId] = '';
+    if (busy.value[repositoryId] || refreshingLocal.value[repositoryId]) return;
+    const current = new AbortController(); localRequests.set(repositoryId, current);
+    refreshingLocal.value[repositoryId] = true; errors.value[repositoryId] = '';
     try { await explorer.refreshRepository(repositoryId, true); if (!current.signal.aborted) { errors.value[repositoryId] = explorer.error; await invalidate(repositoryId, false); } }
-    finally { if (requests.get(repositoryId) === current) { busy.value[repositoryId] = false; requests.delete(repositoryId); } }
+    finally { if (localRequests.get(repositoryId) === current) { refreshingLocal.value[repositoryId] = false; localRequests.delete(repositoryId); } }
   }
   async function fetch(repositoryId: number, workspaceId: number) {
     if (busy.value[repositoryId]) return;
+    // A superseded local read may finish, but cannot overwrite this Git result.
+    localRequests.get(repositoryId)?.abort();
     const current = new AbortController(); requests.set(repositoryId, current); busy.value[repositoryId] = true; errors.value[repositoryId] = '';
     try {
       const response = await api.getResources(repositoryId, workspaceId, current.signal); if (current.signal.aborted) return; if (!response.result) throw new Error();
@@ -47,6 +50,6 @@ export const useRepositoryActions = defineStore('repository-actions', () => {
       finally { if (requests.get(repositoryId) === current) { busy.value[repositoryId] = false; requests.delete(repositoryId); } }
     }
   }
-  function cancel() { for (const current of requests.values()) current.abort(); requests.clear(); busy.value = {}; }
-  return { busy, errors, fetch, refreshLocal, invalidate, cancel };
+  function cancel() { for (const current of [...requests.values(), ...localRequests.values()]) current.abort(); requests.clear(); localRequests.clear(); busy.value = {}; refreshingLocal.value = {}; }
+  return { busy, refreshingLocal, errors, fetch, refreshLocal, invalidate, cancel };
 });

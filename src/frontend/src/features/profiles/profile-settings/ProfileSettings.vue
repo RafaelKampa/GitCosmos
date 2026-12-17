@@ -14,7 +14,7 @@ import ProfileEditor from '../profile-editor/ProfileEditor.vue';
 import ProfileScopePanel from '../profile-scope-panel/ProfileScopePanel.vue';
 import AuthorAvatar from '../../../shared/components/author-avatar/AuthorAvatar.vue';
 import CosmicProgressSpinner from '../../../shared/components/cosmic-loading/CosmicProgressSpinner.vue';
-import fetchIcon from '../../../shared/assets/icons/git/git-fetch-cosmic-violet.svg';
+import fetchIcon from '../../../shared/assets/icons/actions/cosmic-violet/git-fetch-cosmic-violet.svg';
 import CosmicActionIcon from '../../../shared/components/cosmic-loading/CosmicActionIcon.vue';
 const i18n=useLanguageStore();const explorer=useExplorerStore();const api=new GitProfileApiService(()=>i18n.language,i18n.t);const profiles=ref<GitProfile[]>([]);const error=ref('');const loading=ref(false);const busy=ref(false);const edit=ref<GitProfile|null>();const deleting=ref<GitProfile>();const scope=ref('workspace');const target=ref(0);let controller:AbortController|undefined;
 async function load(){controller?.abort();const signal=(controller=new AbortController()).signal;loading.value=true;error.value='';try{const result=await api.getAll(signal);if(!signal.aborted){if(!Array.isArray(result.result))throw new Error();profiles.value=result.result;}}catch(cause){if(!signal.aborted)error.value=cause instanceof ApiError?cause.message:i18n.t('profilesError');}finally{if(!signal.aborted)loading.value=false;}}

@@ -93,8 +93,9 @@ public class RepositoryBranches(IBoundedGitProcessRunner reader, IGitMutationRun
         if ((request.Operation == "delete" && source.IsCurrent) || (request.Operation is "rename" or "delete" && source.IsCheckedOut && !source.IsCurrent))
             throw new ConflictAppException(LocalizedText.Get("branch.checked_out"));
         var state = await ReadGitAsync(path, ["status", "--porcelain=v2", "-z", "--untracked-files=all"], cancellationToken);
+        if(request.Operation=="create") { BranchCreation.Validate(request,state.Length>0); if(request.ExpectedCurrentBranch is not null && request.ExpectedCurrentBranch!=snapshot.CurrentBranch)throw new ConflictAppException(LocalizedText.Get("edit.stale")); }
         if (request.Operation == "checkout" && request.LocalChangesAction is not ("" or "keep" or "stash" or "discard")) throw new ValidationAppException(LocalizedText.Get("branch.invalid"));
-        if ((request.Operation == "checkout" && (source.IsCurrent || source.IsCheckedOut || state.Length > 0 && request.LocalChangesAction is not ("keep" or "stash" or "discard"))) || request.Operation == "create" && request.CheckoutAfterCreate && state.Length > 0)
+        if ((request.Operation == "checkout" && (source.IsCurrent || source.IsCheckedOut || state.Length > 0 && request.LocalChangesAction is not ("keep" or "stash" or "discard"))))
             throw new ConflictAppException(LocalizedText.Get("branch.checkout_blocked"));
         var head = snapshot.HasCommits ? (await ReadGitAsync(path, ["rev-parse", "--verify", "HEAD"], cancellationToken)).Trim() : "";
         if (request.Operation == "delete")
@@ -106,9 +107,10 @@ public class RepositoryBranches(IBoundedGitProcessRunner reader, IGitMutationRun
         }
         var index = await ReadGitAsync(path, ["ls-files", "--stage", "-z"], cancellationToken);
         var remotePlan = request.DeleteRemoteCounterpart ? await RemoteDeletionAsync(path, source, request, cancellationToken) : null;
-        var stateToken = JsonSerializer.Serialize(new { Profile = GitCosmos.Application.Common.Profiles.GitProfileExecution.Fingerprint,  Path = path, Request = request, Snapshot = snapshot, Head = head, State = state, Index = index, Remote = remotePlan?.Token });
+        var discardState=request.Operation=="create" ? await BranchCreation.DiscardStateAsync(reader,path,request,cancellationToken) : "";
+        var stateToken = JsonSerializer.Serialize(new { Profile = GitCosmos.Application.Common.Profiles.GitProfileExecution.Fingerprint,  Path = path, Request = request, Snapshot = snapshot, Head = head, State = state, Index = index, DiscardState=discardState, Remote = remotePlan?.Token });
         var token = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(stateToken)));
-        return new(token, request.Operation, request.Name, request.NewName, source.Sha);
+        return new(token, request.Operation, request.Name, request.NewName, source.Sha) {HasLocalChanges=state.Length>0,CurrentBranch=snapshot.CurrentBranch,Head=head};
     }
     public Task<RepositoryBranchPlan> PrepareAsync(string localPath, RepositoryBranchRequest request, CancellationToken cancellationToken = default) =>
         LockedAsync(localPath, async () => {
@@ -133,6 +135,7 @@ public class RepositoryBranches(IBoundedGitProcessRunner reader, IGitMutationRun
             if (CommitOperations.Handles(request.Request.Operation)) return await _commits.ExecuteAsync(localPath, request.Request, plan, cancellationToken);
             if (BranchOperationEngine.Handles(request.Request)) return await _operations.ExecuteAsync(localPath, request.Request, plan, cancellationToken);
             var remoteDeletion = request.Request.DeleteRemoteCounterpart ? await RemoteDeletionAsync(localPath, (await ReadAsync(localPath, cancellationToken)).Branches.Single(branch => branch.Name == plan.Name), request.Request, cancellationToken) : null;
+            if(plan.Operation=="create")return await BranchCreation.ExecuteAsync(reader,writer,localPath,request.Request,plan,cancellationToken);
             string[] args = RepositoryCommandArguments.Local(request.Request, plan);
             if (plan.Operation == "checkout" && request.Request.LocalChangesAction == "stash")
             {

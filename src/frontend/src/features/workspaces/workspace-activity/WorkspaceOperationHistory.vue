@@ -7,7 +7,7 @@ import CosmicButton from '../../../shared/components/cosmic-loading/CosmicButton
 import ResizeHandle from '../../../shared/components/resize-handle/ResizeHandle.vue';
 import { useLanguageStore } from '../../../core/i18n/language.store';
 import { useWorkspaceLayout } from '../../../core/preferences/workspace-layout.store';
-import openDialogIcon from '../../../shared/assets/icons/actions/git-open-dialog-cosmic-violet.svg';
+import openDialogIcon from '../../../shared/assets/icons/actions/cosmic-violet/git-open-dialog-cosmic-violet.svg';
 const props=defineProps<{workspaceId?:number}>();
 const emit=defineEmits<{close:[]}>();
 const i18n=useLanguageStore(),layout=useWorkspaceLayout();

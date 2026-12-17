@@ -35,6 +35,17 @@ public static class RepositoryCommandPreview
             if (operation == "remoteDelete") Add(["remote", "remove", "--", request.Name]);
             else { if (request.Name != request.NewName) Add(["remote", "rename", "--", request.Name, request.NewName]); Add(["remote", "set-url", "--", request.NewName, request.Url]); }
         }
+        else if(operation is "create" or "commitCreate")
+        {
+            Add(BranchCreation.CreateArguments(request,plan));
+            if(BranchCreation.Checkout(request,plan))
+            {
+                if(plan.HasLocalChanges && request.LocalChangesAction=="stash")Add(["stash","push","--include-untracked","-m","GitCosmos branch_create <operation-id>"]);
+                if(plan.HasLocalChanges && request.LocalChangesAction=="discard"){Add(["reset","--hard","--no-recurse-submodules"]);Add(["clean","-fd"]);}
+                Add(BranchCreation.SwitchArguments(request));
+                if(plan.HasLocalChanges && request.LocalChangesAction=="stash"){Add(["stash","apply","--index","<saved-stash-sha>"]);Add(["stash","drop","<saved-stash-reference>"]);}
+            }
+        }
         else if (CommitOperations.Handles(operation))
         {
             Add(RepositoryCommandArguments.Commit(request, new(plan.Sha, plan.Head, plan.CurrentBranch, false, [], plan.StashReference), plan.ParentCount > 1 && operation is "commitCherryPick" or "commitRevert" ? ["-m", request.Destination] : []));
@@ -59,7 +70,7 @@ public static class RepositoryCommandPreview
             }
             if (checkout && request.LocalChangesAction == "stash") Add(["stash", "pop", "--index"]);
         }
-        if(request.UpdateSubmodulesAfterCheckout && ((operation is "checkout" or "checkoutRemote" or "commitCheckout") || (operation is "create" or "commitCreate") && request.CheckoutAfterCreate))Add(CheckoutSubmodules.Arguments);
+        if(request.UpdateSubmodulesAfterCheckout && ((operation is "checkout" or "checkoutRemote" or "commitCheckout") || (operation is "create" or "commitCreate") && BranchCreation.Checkout(request,plan)))Add(CheckoutSubmodules.Arguments);
         if (request.PublishTag) Add(["push", "--no-force", "--no-mirror", "--no-follow-tags", "--recurse-submodules=no", "--", request.Remote, "refs/tags/" + request.NewName + ":refs/tags/" + request.NewName]);
         return result.ToArray();
     }

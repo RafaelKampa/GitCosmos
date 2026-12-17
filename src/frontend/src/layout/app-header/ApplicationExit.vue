@@ -6,7 +6,7 @@ import Button from '../../shared/components/cosmic-loading/CosmicButton.vue';
 import {ApplicationSessionApiService} from '../../core/application/application-session-api.service';
 import {useApplicationSession} from '../../core/application/application-session.store';
 import {useLanguageStore} from '../../core/i18n/language.store';
-import logout from '../../shared/assets/icons/actions/git-logout-cosmic-violet.svg';
+import logout from '../../shared/assets/icons/actions/cosmic-violet/git-logout-cosmic-violet.svg';
 const i18n=useLanguageStore(),state=useApplicationSession(),api=new ApplicationSessionApiService(()=>i18n.language,i18n.t);
 const visible=ref(false),busy=ref(false),error=ref('');let controller:AbortController|undefined;
 function open(){error.value='';visible.value=true;}

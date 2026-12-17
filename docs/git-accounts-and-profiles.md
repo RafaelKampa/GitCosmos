@@ -69,11 +69,11 @@ Referência: [Device Flow e renovação no GitHub](https://docs.github.com/en/ap
 
 ## Configurar e usar
 
-Os cards de **Contas Git** exibem as ações no topo, os metadados e o estado da credencial em linhas próprias, e **Notificações de conexão** junto ao seu checkbox. O intervalo é configurado no campo compacto ao lado do label; a explicação aparece logo abaixo. O botão de atualização com ícone Fetch branco apenas recarrega a lista de contas. Idioma (PrimeVue) e tema ficam no header, sem seção duplicada nas configurações.
+Os cards de **Contas Git** exibem as ações no topo, os metadados e o estado da credencial em linhas próprias, e **Notificações de conexão** junto ao seu checkbox. O intervalo é configurado no campo compacto ao lado do label; a explicação aparece logo abaixo. O botão de atualização com ícone Fetch branco apenas recarrega a lista de contas. O tema permanece no header. O idioma (PrimeVue) fica em **Preferências de usuário → Preferências de Idioma**, acima da opção de traduzir termos Git, mantendo a preferência de idioma do navegador.
 
 Em **Contas e perfis Git**, o card **Perfis** reúne **Cadastrar novo perfil** como primeira opção, seguido dos perfis existentes. O botão com ícone de atualização no cabeçalho recarrega somente a lista de perfis, sem executar Fetch ou testar contas. A informação e o link do Gravatar ficam no rodapé do card.
 
-As ações de perfil/conta nas configurações usam os SVGs Cosmic fornecidos, com nomes acessíveis e dicas ao passar o mouse. Os dialogs mantêm os textos de confirmação. As variantes coloridas estão em `src/frontend/src/shared/assets/icons/actions`, e as brancas em `src/frontend/src/shared/assets/icons/white`; o pacote completo de 16 arquivos foi preservado, inclusive os ícones ainda sem uso.
+As ações de perfil/conta nas configurações usam os SVGs Cosmic fornecidos, com nomes acessíveis e dicas ao passar o mouse. Os dialogs mantêm os textos de confirmação. As variantes coloridas estão em `src/frontend/src/shared/assets/icons/actions/cosmic-violet`, e as brancas em `src/frontend/src/shared/assets/icons/actions/white`; o pacote completo de 16 arquivos foi preservado, inclusive os ícones ainda sem uso.
 
 O ícone **?** no cabeçalho de **Contas Git** abre **Como conectar contas Git e SSH**. Expanda o tópico do provedor para conferir como gerar a credencial, preencher servidor/usuário/token e escolher permissões. A ajuda inclui a configuração de SSH, prioridade dos perfis, erros comuns e links oficiais, em português, espanhol e inglês. Abrir/fechar a ajuda não testa conexões, envia credenciais ou modifica contas.
 

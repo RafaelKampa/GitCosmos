@@ -18,7 +18,7 @@ import GitHubLoginDialog from './GitHubLoginDialog.vue';
 import AccountConnectionHelpDialog from './AccountConnectionHelpDialog.vue';
 import {useSettingsSession} from '../../settings/settings-session';
 const settingsSession=useSettingsSession();
-import helpIcon from '../../../shared/assets/icons/actions/git-help-cosmic-violet.svg';
+import helpIcon from '../../../shared/assets/icons/actions/cosmic-violet/git-help-cosmic-violet.svg';
 const i18n = useLanguageStore();
 const api = new GitAccountApiService(() => i18n.language, i18n.t);
 const profileApi = new GitProfileApiService(() => i18n.language, i18n.t); const explorer = useExplorerStore();

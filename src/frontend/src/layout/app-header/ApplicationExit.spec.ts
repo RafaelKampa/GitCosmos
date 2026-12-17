@@ -9,8 +9,8 @@ import Dialog from '../../shared/components/cosmic-dialog/CosmicDialog.vue';
 import {ApplicationSessionApiService as Api,type ApplicationSession} from '../../core/application/application-session-api.service';
 import {useApplicationSession} from '../../core/application/application-session.store';
 import {useLanguageStore} from '../../core/i18n/language.store';
-import logout from '../../shared/assets/icons/actions/git-logout-cosmic-violet.svg';
-import settingsIcon from '../../shared/assets/icons/actions/git-settings-cosmic-violet.svg';
+import logout from '../../shared/assets/icons/actions/cosmic-violet/git-logout-cosmic-violet.svg';
+import settingsIcon from '../../shared/assets/icons/actions/cosmic-violet/git-settings-cosmic-violet.svg';
 const ok=<T,>(result:T)=>({success:true,result,errors:[],messages:[]});
 const session={instanceId:'instance',token:'token',canShutdown:true};let page:VueWrapper|undefined;
 const dialog={props:{visible:Boolean,header:String,description:String,closable:Boolean},emits:['update:visible'],template:'<section v-if="visible"><h2>{{ header }}</h2><p>{{ description }}</p><slot/><slot name="footer"/></section>'};
@@ -18,6 +18,16 @@ beforeEach(()=>{localStorage.clear();setActivePinia(createPinia());vi.spyOn(Api.
 afterEach(()=>{page?.unmount();page=undefined;vi.restoreAllMocks();});
 function render(){return page=mount(Exit,{global:{plugins:[PrimeVue],stubs:{CosmicDialog:dialog}}});}
 function confirm(){return page!.findAll('button').find(button=>button.text()===useLanguageStore().t('appExit'))!;}
+it('sends the currently selected language through the real session client when confirming shutdown',async()=>{
+ vi.mocked(Api.prototype.getSession).mockRestore();vi.mocked(Api.prototype.shutdown).mockRestore();
+ const fetchMock=vi.fn().mockResolvedValueOnce(new Response(JSON.stringify(ok(session)))).mockResolvedValueOnce(new Response(JSON.stringify(ok(true))));vi.stubGlobal('fetch',fetchMock);
+ try{
+  const view=render();useLanguageStore().setLanguage('es');await view.vm.$nextTick();await view.get('.application-exit').trigger('click');await confirm().trigger('click');await flushPromises();
+  expect(fetchMock).toHaveBeenNthCalledWith(1,'/api/ApplicationSession/Get',expect.objectContaining({headers:expect.objectContaining({'Accept-Language':'es'}),signal:expect.any(AbortSignal)}));
+  expect(fetchMock).toHaveBeenNthCalledWith(2,'/api/ApplicationSession/Shutdown',expect.objectContaining({method:'POST',headers:expect.objectContaining({'Accept-Language':'es'}),body:JSON.stringify({instanceId:session.instanceId,token:session.token})}));
+  expect(useApplicationSession().stopped).toBe(true);
+ }finally{vi.unstubAllGlobals();}
+});
 it.each(['pt-BR','en','es'] as const)('confirms before graceful shutdown and uses the supplied logout icon (%s)',async language=>{
  const i18n=useLanguageStore();i18n.setLanguage(language);const view=render();const trigger=view.get('.application-exit');expect(trigger.attributes('aria-label')).toBe(i18n.t('appExit'));expect(trigger.get('img').attributes('src')).toBe(logout);expect(Api.prototype.getSession).not.toHaveBeenCalled();
  await trigger.trigger('click');expect(view.get('h2').text()).toBe(i18n.t('appExit'));expect(view.text()).toContain(i18n.t('appExitHelp'));await view.findAll('button').find(button=>button.text()===i18n.t('cancel'))!.trigger('click');expect(view.find('h2').exists()).toBe(false);expect(Api.prototype.shutdown).not.toHaveBeenCalled();

@@ -50,6 +50,7 @@ try {
     & (Join-Path $PSScriptRoot 'Verify-Package.ps1') -PackageDirectory $package
     Compress-Archive -Path (Join-Path $package '*') -DestinationPath (Join-Path $stage "GitCosmos-$Version-win-x64.zip")
     if (-not $SkipInstaller) {
+        & (Join-Path $PSScriptRoot 'New-InstallerArtwork.ps1')
         $numericVersion=($Version -split '-',2)[0]
         & $InnoSetupCompiler '/Q' "/DPackageDir=$package" "/DAppVersion=$Version" "/DNumericVersion=$numericVersion" "/DReleaseDir=$stage" (Join-Path $repoRoot 'installer/GitCosmos.iss')
         if ($LASTEXITCODE -ne 0) { throw 'Installer compilation failed.' }

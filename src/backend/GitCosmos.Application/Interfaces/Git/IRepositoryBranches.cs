@@ -18,6 +18,7 @@ public record CommitActionContext(string Sha, string Head, string CurrentBranch,
 }
 public record RepositoryBranchPlan(string Token, string Operation, string Name, string NewName, string Sha)
 {
+    public bool HasLocalChanges { get; init; }
     public string? SourceBranch { get; init; }
     public string? StashReference { get; init; }
     public int ParentCount { get; init; }

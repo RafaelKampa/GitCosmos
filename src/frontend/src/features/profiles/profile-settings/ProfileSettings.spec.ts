@@ -16,7 +16,7 @@ import ProfileEditor from '../profile-editor/ProfileEditor.vue';
 import ProfileScopePanel from '../profile-scope-panel/ProfileScopePanel.vue';
 import Dialog from '../../../shared/components/cosmic-dialog/CosmicDialog.vue';
 import AuthorAvatar from '../../../shared/components/author-avatar/AuthorAvatar.vue';
-import fetchIcon from '../../../shared/assets/icons/git/git-fetch-cosmic-violet.svg';
+import fetchIcon from '../../../shared/assets/icons/actions/cosmic-violet/git-fetch-cosmic-violet.svg';
 import {cosmicActionIconUrl} from '../../../shared/components/cosmic-loading/cosmic-action-icons';
 import {useExplorerStore} from '../../../core/catalog/explorer.store';
 import {useLanguageStore} from '../../../core/i18n/language.store';

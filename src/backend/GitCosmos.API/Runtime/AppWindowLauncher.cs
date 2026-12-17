@@ -15,11 +15,15 @@ public static class AppWindowLauncher
         if(browser is null)return new(url){UseShellExecute=true};
         var info=new ProcessStartInfo(browser){UseShellExecute=false,CreateNoWindow=true};info.ArgumentList.Add("--app="+url);info.ArgumentList.Add("--new-window");return info;
     }
-    public static ProcessStartInfo BuildManaged(string url,string browser,string profileDirectory)
+    public static ProcessStartInfo BuildManaged(string url,string browser,string profileDirectory,string? webRoot=null)
     {
         if(string.IsNullOrWhiteSpace(browser)||!Path.IsPathFullyQualified(browser))throw new InvalidOperationException("An installed browser is required.");
         if(!Path.IsPathFullyQualified(profileDirectory))throw new InvalidOperationException("The application browser profile must be absolute.");
         var info=Build(url,browser);
+        // A build-specific navigation also bypasses HTML cached by older releases
+        // which did not yet send no-store. Keep the browser profile and user data.
+        var build=FrontendAssets.BuildId(webRoot??Path.Combine(AppContext.BaseDirectory,"wwwroot"));
+        info.ArgumentList[0]="--app="+url.TrimEnd('/')+"/?build="+build;
         info.ArgumentList.Add("--user-data-dir="+Path.GetFullPath(profileDirectory));
         info.ArgumentList.Add("--no-first-run");
         info.ArgumentList.Add("--no-default-browser-check");

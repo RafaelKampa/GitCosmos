@@ -2,7 +2,7 @@
 
 [English](README.md) | [Português (Brasil)](README.pt-BR.md)
 
-GitCosmos is a Git client for Windows that brings your repositories together in one place. Organize projects into workspaces, explore commit history and local changes, and run batch operations across multiple repositories from the same interface, including Fetch, Pull, Push, Checkout, Commit, Stash, Merge, Rebase, and tag creation.
+GitCosmos is a Git client for Windows that brings your repositories together in one place. Organize projects into workspaces, explore commit history and local changes, and run batch operations across multiple repositories from the same interface, including Fetch, Pull, Push, Checkout, Commit, Stash, Merge, Rebase, branch creation, and tag creation.
 
 With accounts and profiles assigned by context, you can work on personal and professional projects using the right identity for each workspace or repository. The interface supports light and dark themes and is available in Portuguese, English, and Spanish.
 
@@ -75,7 +75,7 @@ The default address is [http://localhost:5210](http://localhost:5210). If that p
 ### Milestone 3 — Dashboard, history, and diffs (validated)
 
 - [x] Detect the current branch, remotes, local changes, and ahead/behind commit counts.
-- [x] Mission Control, workspace dashboard, metrics, and repository lists/cards.
+- [x] Nexus, workspace dashboard, metrics, and repository lists/cards.
 - [x] Repository search, filters, favorites, sorting, and selection.
 - [x] Explorer with expandable workspaces/repositories, branches, remotes, tags, stashes, and submodules.
 - [x] Unified search across repository resources and repository search within a workspace.
@@ -256,8 +256,8 @@ The default address is [http://localhost:5210](http://localhost:5210). If that p
 - [x] Detect, select, and validate the Git installation used by the application.
 - [x] Architecture diagrams and final release documentation.
 - [x] Validate unit tests with the required 95% coverage and distribution integrity checks.
-- [ ] Validate in-app shutdown, automatic ports, app-window startup, icons and settings notifications with the required tests and coverage.
-- [ ] Validate quitting when the dedicated application window closes, without affecting page reloads or personal browser windows.
+- [x] Validate in-app shutdown, automatic ports, app-window startup, icons and settings notifications with the required tests and coverage.
+- [x] Validate quitting when the dedicated application window closes, without affecting page reloads or personal browser windows.
 - [ ] Final MVP acceptance, installation, and updates.
 - [ ] Publish v0.1.0.
 

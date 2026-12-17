@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { mount } from '@vue/test-utils';
 import BranchIcon from './BranchIcon.vue';
-import branchIconUrl from '../../assets/icons/git/git-branch-cosmic-violet.svg';
+import branchIconUrl from '../../assets/icons/actions/cosmic-violet/git-branch-cosmic-violet.svg';
 
 it('uses the supplied SVG as a decorative icon and preserves caller classes', () => {
   const view = mount(BranchIcon, { attrs: { class: 'resource-icon' } });

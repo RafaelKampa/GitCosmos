@@ -3,7 +3,7 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import PrimeVue from 'primevue/config';
 import WorkspaceDashboard from './WorkspaceDashboard.vue';
-import statisticsIcon from '../../../shared/assets/icons/actions/git-statistics-cosmic-violet.svg';
+import statisticsIcon from '../../../shared/assets/icons/actions/cosmic-violet/git-statistics-cosmic-violet.svg';
 import RepositoryOverview from '../../explorer/repository-overview/RepositoryOverview.vue';
 import BatchOperationDialog from '../../repositories/batch-operation-dialog/BatchOperationDialog.vue';
 import WorkspaceRepositoriesDialog from '../workspace-repositories-dialog/WorkspaceRepositoriesDialog.vue';
@@ -56,7 +56,7 @@ describe('workspace dashboard', () => {
     const page = render();
     expect(page.get('.repository-overview .cosmic-loading-section[role="status"]').text()).toContain('Consultando');
     expect(page.get('button').attributes('disabled')).toBeDefined();
-    expect(page.get('a').attributes('href')).toBe('/');
+    expect(page.find('.overview-back').exists()).toBe(false);expect(page.get('.statistics-link').attributes('href')).toBe('/workspaces/1/statistics');
     pending.resolve(populated); await flushPromises();
     expect(page.get('h1').text()).toContain('Team');
     const statistics=page.get('.context-page-actions .statistics-link');

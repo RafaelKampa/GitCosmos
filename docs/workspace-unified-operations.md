@@ -6,6 +6,35 @@ O usuário confirmou a aprovação de todos os testes após os ajustes iniciais.
 
 ## Navegação e leitura
 
+### Incremento: criar branch em lote — validação pendente
+
+Em **Operações do Workspace**, selecione **Criar branch**, escolha Todos ou Selecionados e informe o nome do novo branch. O campo **Branch de referência** usa o mesmo nome em cada repositório; esse branch precisa existir em cada origem revisada. Deixe o campo vazio para usar o branch atual de cada repositório, mesmo que os nomes sejam diferentes. A revisão informa referências inexistentes e outros erros por repositório, sem substituir a referência por outra silenciosamente; somente itens válidos são enviados ao executar.
+
+O checkbox **Trocar para o branch após criar** controla a troca. Quando há alterações locais em algum repositório, as opções abaixo são exclusivas (radio buttons), com **Fazer stash e reaplicar no novo branch** selecionada inicialmente:
+
+- **Criar o novo branch sem fazer checkout:** os repositórios com alterações locais mantêm o branch atual e seus arquivos. Repositórios limpos seguem o checkbox de troca.
+- **Fazer stash e reaplicar no novo branch:** guarda alterações staged, unstaged e arquivos não rastreados, troca de branch e reaplica com o stage. O stash só é removido após sucesso e confirmação de que continua sendo a entrada salva.
+- **Descartar alterações locais:** opção explícita com aviso; remove alterações rastreadas e arquivos não rastreados antes da troca, preservando arquivos ignorados e sem reset recursivo de submódulos. A revisão inclui o conteúdo dos arquivos no token para detectar alterações posteriores antes de executar.
+
+As mesmas opções são usadas na criação individual a partir de branch local/remoto ou de um commit. Desmarcar a troca cria somente a referência e não executa stash ou descarte. Se o estado local ainda não estiver disponível no catálogo, as opções são apresentadas preventivamente; o backend revalida o estado real.
+
+A criação ocorre antes das etapas de troca e reaplicação. Se uma etapa posterior falhar, o novo branch permanece e a falha é classificada como parcial, sem rollback ou repetição automática. Conflitos ao reaplicar preservam o stash e mostram seu SHA para recuperação manual. Uma revisão descartada não executa comandos Git.
+
+Aceite deste incremento (não coberto pela aprovação histórica da milestone):
+
+- [x] Com branches atuais diferentes nos dois repositórios de teste, conferir a resolução da referência vazia para cada branch atual e o novo branch apontando para seu HEAD original; repetir com uma referência comum explícita. Fluxo de serviço/API validado na rodada da preview.12.
+- [x] Conferir na revisão o erro de branch de referência ausente e nome novo já existente, sem mutação nesses repositórios.
+- [x] Testar as três políticas com ambos os repositórios alterados (staged/unstaged/não rastreados) e com apenas um alterado; conferir checkout independente, preservação do stage e exclusão do stash somente após sucesso.
+- [x] Desabilitar a troca e conferir arquivos, stage e branches atuais preservados em todos os itens.
+- [x] Provocar conflito na reaplicação e conferir novo branch existente, stash preservado, diagnóstico Git e ausência de repetição automática.
+- [x] Em repositório descartável, selecionar descarte; depois revisar novamente, editar um arquivo e executar a revisão anterior: o estado alterado deve ser rejeitado antes do descarte.
+- [ ] Repetir a criação individual a partir de branch local, referência remota e commit. Conferir radio buttons exclusivos, padrão stash, textos em pt-BR/es/en e preferência de tradução dos termos Git.
+- [x] Executar testes unitários e confirmar cobertura mínima de 95% para o incremento. Aprovação manual confirmada pelo usuário em 17/12/2026.
+
+Os cenários funcionais de API, políticas com um/ambos os repositórios alterados e distribuição estão registrados no [relatório da preview.12](milestone-11-validation.md). Na interface do workspace, confirmados referência opcional, checkout, radios exclusivos, padrão stash, aviso de descarte e exibição quando apenas um repositório tem alteração. A matriz visual da criação individual continua separada das aprovações de API.
+
+- [x] Inspecionar o diálogo individual com alterações locais e confirmar os mesmos radios/padrão stash. Na preview.13, conferir tamanho fixo, alinhamento à esquerda e menor espaçamento entre radio e texto, sem executar criação apenas para testar CSS.
+
 ### Nomes, configurações e painéis do workspace
 
 O nome de exibição definido no sidebar é aplicado também ao histórico (inclusive membros de lotes já carregados), às alterações locais, aos formulários/revisões de lote e ao acompanhamento das operações. Alterar o apelido atualiza a apresentação sem reler commits nem modificar o nome físico da pasta ou o registro de execução. O apelido do repositório continua salvo nas preferências deste navegador, como no sidebar. A engrenagem do repositório oferece um card para renomeá-lo; a engrenagem do workspace oferece o equivalente, atualizando seu cadastro pelo serviço existente. O título do workspace acompanha o nome atualizado no Explorer.

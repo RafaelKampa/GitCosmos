@@ -28,8 +28,8 @@ import type { MoveFilesRequest, RepositoryEditResult } from '../../../core/repos
 import { useExplorerAppearance } from '../../../core/preferences/explorer-appearance.store';
 import { sameSnapshot } from '../../../shared/utils/same-snapshot';
 import GitContextSettingsDialog from '../../profiles/profile-context-settings/GitContextSettingsDialog.vue';
-import settingsIcon from '../../../shared/assets/icons/actions/git-settings-cosmic-violet.svg';
-import statisticsIcon from '../../../shared/assets/icons/actions/git-statistics-cosmic-violet.svg';
+import settingsIcon from '../../../shared/assets/icons/actions/cosmic-violet/git-settings-cosmic-violet.svg';
+import statisticsIcon from '../../../shared/assets/icons/actions/cosmic-violet/git-statistics-cosmic-violet.svg';
 
 const props = defineProps<{ workspaceId: number; repositoryId: number; embedded?: boolean; selectedFile?: DiffSelection }>();
 providePreferenceContext(props);
@@ -159,7 +159,7 @@ useLoadingScope(() => diffLoading.value || refreshingEdit.value, { label: 'loadi
 <template>
   <section class="repository-details" :class="{ 'repository-details--embedded': embedded }" :aria-busy="loading">
 <CosmicLoadingStatus :active="refreshingEdit" compact />
-    <div class="repository-page-top"><RouterLink :to="workspaceId ? '/workspaces/' + workspaceId : '/repositories'">{{ i18n.t('changesBack') }}</RouterLink><div class="context-page-actions"><RouterLink class="statistics-link" :to="workspaceId ? `/workspaces/${workspaceId}/repositories/${repositoryId}/statistics` : `/repositories/${repositoryId}/statistics`" :title="i18n.t('s10Title')" :aria-label="i18n.t('s10Title')"><img :src="statisticsIcon" alt="" aria-hidden="true" /></RouterLink><button type="button" class="context-settings-trigger" :title="i18n.t('repositorySettings')" :aria-label="i18n.t('repositorySettings')" :disabled="loading || !repository" @click="settingsOpen = true"><img :src="settingsIcon" alt="" aria-hidden="true" /></button></div></div>
+    <div class="repository-page-top"><div class="context-page-actions"><RouterLink class="statistics-link" :to="workspaceId ? `/workspaces/${workspaceId}/repositories/${repositoryId}/statistics` : `/repositories/${repositoryId}/statistics`" :title="i18n.t('s10Title')" :aria-label="i18n.t('s10Title')"><img :src="statisticsIcon" alt="" aria-hidden="true" /></RouterLink><button type="button" class="context-settings-trigger" :title="i18n.t('repositorySettings')" :aria-label="i18n.t('repositorySettings')" :disabled="loading || !repository" @click="settingsOpen = true"><img :src="settingsIcon" alt="" aria-hidden="true" /></button></div></div>
     <div class="repository-heading">
       <div>
         <h1>{{ repository ? appearance.name(repositoryId, repository.name) : i18n.t('changesTitle') }}</h1>
@@ -219,7 +219,7 @@ useLoadingScope(() => diffLoading.value || refreshingEdit.value, { label: 'loadi
 .repository-details--embedded .file-diff-panel { flex:0 0 var(--embedded-diff-height); min-height:0; max-height:none; }
 .repository-details--embedded .repository-commit-panel { flex:1; min-height:0; overflow:auto; }
 .repository-heading { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; margin-block: 1rem; }
-.repository-page-top { display:flex; justify-content:space-between; align-items:center; gap:1rem; padding-bottom:1rem; }.context-page-actions { display:flex; align-items:center; gap:.5rem; margin-left:auto; flex-shrink:0; }
+.repository-page-top { display:flex; justify-content:flex-end; align-items:center; gap:1rem; padding-bottom:1rem; }.context-page-actions { display:flex; align-items:center; gap:.5rem; margin-left:auto; flex-shrink:0; }
 .context-settings-trigger, .statistics-link { display:inline-flex; align-items:center; justify-content:center; width:2.5rem; height:2.5rem; border:1px solid var(--gc-border); border-radius:.45rem; background:var(--gc-surface); cursor:pointer; }
 .context-settings-trigger img, .statistics-link img { width:1.5rem; height:1.5rem; }
 .context-settings-trigger:hover:not(:disabled), .statistics-link:hover { background:var(--gc-surface-raised); }

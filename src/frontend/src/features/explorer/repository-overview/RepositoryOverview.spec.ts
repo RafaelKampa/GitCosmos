@@ -15,7 +15,7 @@ import { BatchOperationService } from '../../../core/repositories/batch-operatio
 import { OperationApiService } from '../../../core/operations/operation-api.service';
 import { useRepositoryOrder } from '../../../core/preferences/repository-order.store';
 import { useLanguageStore } from '../../../core/i18n/language.store';
-import chevronDown from '../../../shared/assets/icons/git/git-chevron-down.svg';
+import chevronDown from '../../../shared/assets/icons/actions/cosmic-violet/git-chevron-down.svg';
 let wrapper: VueWrapper | undefined;
 beforeEach(() => { localStorage.clear(); setActivePinia(createPinia()); }); afterEach(() => { wrapper?.unmount(); vi.restoreAllMocks(); });
 const repositories: CatalogRepository[] = [
@@ -71,9 +71,9 @@ it('opens all four batch actions with selected or all repositories and keeps the
 });
 it('keeps independent repository execution, completion and uncertain feedback in both list and card views', async () => {
   const page = render(); const loading = useLoadingStore(); const actions = useRepositoryActions();
-  const first = loading.begin({ label: 'loadingOperation', repositoryId: 1 }); await page.vm.$nextTick();
+  const first = loading.begin({ label: 'loadingOperation', repositoryId: 1, mutation: true }); await page.vm.$nextTick();
   expect(page.findAll('.repository-entry')[0]!.find('.cosmic-spinner-ring').exists()).toBe(true); expect(page.findAll('.repository-entry')[1]!.find('.cosmic-spinner-ring').exists()).toBe(false);
-  const second = loading.begin({ label: 'loadingOperation', repositoryId: 2 }); loading.finish(first); await page.vm.$nextTick();
+  const second = loading.begin({ label: 'loadingOperation', repositoryId: 2, mutation: true }); loading.finish(first); await page.vm.$nextTick();
   expect(page.findAll('.repository-entry')[0]!.find('.cosmic-spinner-ring').exists()).toBe(false); expect(page.findAll('.repository-entry')[1]!.find('.cosmic-spinner-ring').exists()).toBe(true);
   loading.uncertain(second); actions.busy[3] = true; useExplorerPreferences().view = 'cards'; await page.vm.$nextTick();
   expect(page.findAll('.repository-entry')[1]!.text()).toContain('Estado não confirmado'); expect(page.findAll('.repository-entry')[1]!.find('.cosmic-spinner-ring').exists()).toBe(false); expect(page.findAll('.repository-entry')[2]!.find('.cosmic-spinner-ring').exists()).toBe(true);

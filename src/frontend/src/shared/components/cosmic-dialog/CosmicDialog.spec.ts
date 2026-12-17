@@ -11,10 +11,10 @@ import CosmicDialogFooter from './CosmicDialogFooter.vue';
 import CosmicDialogWarning from './CosmicDialogWarning.vue';
 import CosmicRepositoryList from './CosmicRepositoryList.vue';
 import { cosmicIconUrl, type CosmicIcon } from './cosmic-icons';
-import advancedIcon from '../../assets/icons/git/git-advanced-actions-cosmic-violet.svg';
-import branchIcon from '../../assets/icons/dialogs/git-branch-cosmic-violet.svg?url';
-import stashIcon from '../../assets/icons/dialogs/git-stashes-cosmic-violet.svg?url';
-import errorIcon from '../../assets/icons/dialogs/git-error-cosmic-violet.svg?url';
+import advancedIcon from '../../assets/icons/actions/cosmic-violet/git-advanced-actions-cosmic-violet.svg';
+import branchIcon from '../../assets/icons/actions/cosmic-violet/git-branch-cosmic-violet.svg?url';
+import stashIcon from '../../assets/icons/actions/cosmic-violet/git-stashes-cosmic-violet.svg?url';
+import errorIcon from '../../assets/icons/actions/cosmic-violet/git-error-cosmic-violet.svg?url';
 import { gitCommand, redactCommand } from './git-command-preview';
 import { useLanguageStore } from '../../../core/i18n/language.store';
 

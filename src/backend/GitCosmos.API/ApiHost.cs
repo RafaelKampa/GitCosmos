@@ -45,12 +45,12 @@ public static class ApiHost
         app.UseMiddleware<LocalSessionOriginMiddleware>();
         app.UseMiddleware<ExecutionTrackingMiddleware>();
         app.UseDefaultFiles();
-        app.UseStaticFiles();
+        app.UseStaticFiles(Runtime.FrontendAssets.Options());
         app.MapOpenApi();
         app.MapScalarApiReference();
         app.MapControllers();
         app.MapHub<Hubs.OperationsHub>("/hubs/operations");
-        app.MapFallbackToFile("index.html");
+        app.MapFallbackToFile("index.html",Runtime.FrontendAssets.Options());
         return app;
     }
 }

@@ -6,6 +6,7 @@ import Select from 'primevue/select';
 import Textarea from 'primevue/textarea';
 import InputText from 'primevue/inputtext';
 import WorkspaceBatchPanel from './WorkspaceBatchPanel.vue';
+import {useExplorerStore} from '../../../core/catalog/explorer.store';
 import {WorkspaceBatchService} from '../../../core/workspaces/workspace-batch.service';
 import {useOperationStore} from '../../../core/operations/operation.store';
 import {useExplorerPreferences} from '../../../core/preferences/explorer-preferences.store';
@@ -85,7 +86,7 @@ it('discovers exact stash entries and branch destinations without selecting a st
   await f.button('wbDiscard').trigger('click');f.page.findAllComponents(Select)[0]!.vm.$emit('update:modelValue','merge');await flushPromises();await details.trigger('toggle');await flushPromises();expect(branches).toHaveBeenCalled();expect(details.text()).toContain('main');f.page.unmount();
 });
 it('isolates busy and invalid repositories and permits discarding the review without submission',async()=>{
-  const f=setup();useLoadingStore().begin({repositoryId:1,label:'loadingOperation'});f.prepare.mockRejectedValueOnce(new ApiError('Invalid branch'));await f.button('wbReview').trigger('click');await flushPromises();
+  const f=setup();useLoadingStore().begin({repositoryId:1,mutation:true,label:'loadingOperation'});f.prepare.mockRejectedValueOnce(new ApiError('Invalid branch'));await f.button('wbReview').trigger('click');await flushPromises();
   expect(f.prepare).toHaveBeenCalledOnce();expect(f.page.text()).toContain('Invalid branch');expect(f.page.findAll('[role=alert]').length).toBeGreaterThan(0);expect(f.button('wbExecute').attributes('disabled')).toBeDefined();await f.button('wbDiscard').trigger('click');expect(f.submit).not.toHaveBeenCalled();f.page.unmount();
 });
 it('reconciles a lost submission response without silently retrying or discarding the unknown job',async()=>{
@@ -210,4 +211,27 @@ it.each([false,true])('keeps clean-repository diagnostics without blocking a val
 });
 it('opens operation history independently from review and execution',async()=>{
  const f=setup();expect(f.page.get('.workspace-operation-history-open').attributes('aria-expanded')).toBe('false');await f.page.setProps({historyOpen:true});expect(f.page.get('.workspace-operation-history-open').attributes('aria-expanded')).toBe('true');await f.page.get('.workspace-operation-history-open').trigger('click');expect(f.page.emitted('history')).toHaveLength(1);expect(f.prepare).not.toHaveBeenCalled();expect(f.submit).not.toHaveBeenCalled();await f.button('wbReview').trigger('click');await flushPromises();expect(f.page.get('.workspace-operation-history-open').attributes('disabled')).toBeUndefined();await f.page.get('.workspace-operation-history-open').trigger('click');expect(f.page.emitted('history')).toHaveLength(2);expect(f.submit).not.toHaveBeenCalled();f.page.unmount();
+});
+
+it('reviews branch creation with shared source/name, default stash and exclusive dirty-repository options',async()=>{
+ const f=setup();const select=f.page.findAllComponents(Select).find(item=>item.props('ariaLabel')===useLanguageStore().t('wbOperation'))??f.page.findAllComponents(Select)[0]!;
+ select.vm.$emit('update:modelValue','create');await flushPromises();
+ expect(f.page.find('.batch-shared-message').exists()).toBe(false);
+ await f.page.get('.batch-new-branch-name').setValue('feature/new');
+ expect(f.page.get<HTMLInputElement>('.branch-creation-options input[value=stash]').element.checked).toBe(true);
+ await f.page.get('.branch-creation-options input[value=noCheckout]').setValue(true);
+ await f.page.get('.batch-branch-reference').setValue('main');await f.button('wbReview').trigger('click');await flushPromises();
+ expect(f.prepare.mock.calls.map(call=>call[0])).toEqual(expect.arrayContaining([expect.objectContaining({repositoryId:1,operation:'create',reference:'main',newBranch:'feature/new',checkoutAfterCreate:true,localChangesAction:'noCheckout'}),expect.objectContaining({repositoryId:2,localChangesAction:'noCheckout'})]));
+ expect(f.submit).not.toHaveBeenCalled();expect(f.page.get('.batch-new-branch-name').attributes('disabled')).toBeDefined();
+ await f.button('wbDiscard').trigger('click');await f.page.get('.batch-checkout-after-create').setValue(false);expect(f.page.find('.branch-creation-options').exists()).toBe(false);f.page.unmount();
+});
+
+it('shows the policy when any workspace repository is dirty and prevents an empty branch review',async()=>{
+ const f=setup(),explorer=useExplorerStore();
+ explorer.index={workspaces:[],repositories:repositories.map(repo=>({...repo,localPath:'C:/test',workspaceIds:[5],state:'clean' as const,status:{changedFiles:0} as never,error:null}))};
+ f.page.findAllComponents(Select)[0]!.vm.$emit('update:modelValue','create');await flushPromises();
+ expect(f.page.find('.branch-creation-options').exists()).toBe(false);expect(f.button('wbReview').attributes('disabled')).toBeDefined();
+ await (f.page.vm as unknown as {review:()=>Promise<void>}).review();expect(f.prepare).not.toHaveBeenCalled();
+ explorer.index={...explorer.index,repositories:explorer.index.repositories.map(repo=>({...repo,status:{changedFiles:repo.id===2?1:0} as never}))};await flushPromises();
+ expect(f.page.find('.branch-creation-options').exists()).toBe(true);f.page.unmount();
 });

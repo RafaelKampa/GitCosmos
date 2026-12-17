@@ -38,7 +38,7 @@ public class CommitOperationsTests
     public async Task CreatesBranchAtCommitWithOptionalCheckout(bool checkout)
     {
         using var f = new Fixture(); var request = f.Request("commitCreate") with { CheckoutAfterCreate = checkout }; var plan = await f.Engine.PrepareAsync(f.Root, request, default); await f.Engine.ExecuteAsync(f.Root, request, plan, default);
-        var args = (IReadOnlyList<string>)f.Writer.Invocations.Single().Arguments[1]; Assert.Equal(checkout ? "switch" : "branch", args[0]); Assert.Equal(checkout, args.Contains("-c"));
+        var calls=f.Writer.Invocations.Select(call=>(IReadOnlyList<string>)call.Arguments[1]).ToArray();Assert.Equal(checkout?2:1,calls.Length);Assert.Equal("branch",calls[0][0]);if(checkout)Assert.Equal("switch",calls[1][0]);
     }
     [Theory]
     [InlineData(false, false)][InlineData(false, true)][InlineData(true, false)][InlineData(true, true)]

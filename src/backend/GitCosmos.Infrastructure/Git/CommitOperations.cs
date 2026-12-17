@@ -71,6 +71,7 @@ public class CommitOperations(IBoundedGitProcessRunner reader, IGitMutationRunne
         var context = await ContextForRequest(root, request, token);
         if (request.Operation == "stashApply" && request.ExpectedCurrentBranch is not null && request.ExpectedCurrentBranch != context.CurrentBranch) throw new ConflictAppException(LocalizedText.Get("edit.stale"));
         var state = await Read(root, ["status", "--porcelain=v2", "-z", "--untracked-files=all"], token);
+        if(request.Operation=="commitCreate")BranchCreation.Validate(request,state.Length>0);
         var gitDir = (await Read(root, ["rev-parse", "--absolute-git-dir"], token)).Trim();
         if (new[] { "MERGE_HEAD", "rebase-merge", "rebase-apply", "CHERRY_PICK_HEAD", "REVERT_HEAD", "BISECT_LOG" }.Any(name => Path.Exists(Path.Combine(gitDir, name)))) throw new ConflictAppException(LocalizedText.Get("edit.in_progress"));
         var rewrites = request.Operation is "commitReset" or "commitRebase" or "commitInteractiveRebase" or "commitReword" or "commitEdit" or "commitSquash" or "commitFixup" or "commitDrop";
@@ -107,13 +108,15 @@ public class CommitOperations(IBoundedGitProcessRunner reader, IGitMutationRunne
             if (request.Operation == "commitReword" && string.IsNullOrWhiteSpace(request.Message)) throw Invalid();
         }
         var refs = await Read(root, ["for-each-ref", "--format=%(refname)%00%(objectname)"], token); var index = await Read(root, ["ls-files", "--stage", "-z"], token); var stashes = await Stashes(root, token);
-        string Fingerprint(RepositoryBranchRequest value) => JsonSerializer.Serialize(new { Profile = GitCosmos.Application.Common.Profiles.GitProfileExecution.Fingerprint,  Root = root, Request = value, context, State = state, Refs = refs, Index = index, Stashes = stashes, Target = target, Commits = commits });
+        var discardState=request.Operation=="commitCreate" ? await BranchCreation.DiscardStateAsync(reader,root,request,token) : "";
+        string Fingerprint(RepositoryBranchRequest value) => JsonSerializer.Serialize(new { Profile = GitCosmos.Application.Common.Profiles.GitProfileExecution.Fingerprint,  Root = root, Request = value, context, State = state, Refs = refs, Index = index, DiscardState=discardState, Stashes = stashes, Target = target, Commits = commits });
         var fingerprint = Fingerprint(request) + publishHash;
         return new(Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(fingerprint))), request.Operation, request.Name, request.NewName, context.Sha)
-        { ParentCount = context.Parents.Count, StashReference = context.StashReference, SourceBranch = context.SourceBranch, CurrentBranch = context.CurrentBranch, Head = context.Head, Target = target, StateToken = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Fingerprint(request with { Steps = null, UpdateRefs = false, BackupBranch = false })))), RewritesHistory = rewrites, Commits = commits, CanMerge = canApply, PublishTargetHash = publishHash, Published = rewrites && (await Read(root, ["for-each-ref", "--contains=" + context.Head, "--format=%(refname)", "refs/remotes/"], token)).Trim().Length > 0 };
+        { HasLocalChanges=state.Length>0, ParentCount = context.Parents.Count, StashReference = context.StashReference, SourceBranch = context.SourceBranch, CurrentBranch = context.CurrentBranch, Head = context.Head, Target = target, StateToken = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Fingerprint(request with { Steps = null, UpdateRefs = false, BackupBranch = false })))), RewritesHistory = rewrites, Commits = commits, CanMerge = canApply, PublishTargetHash = publishHash, Published = rewrites && (await Read(root, ["for-each-ref", "--contains=" + context.Head, "--format=%(refname)", "refs/remotes/"], token)).Trim().Length > 0 };
     }
     public async Task<string> ExecuteAsync(string root, RepositoryBranchRequest request, RepositoryBranchPlan plan, CancellationToken token)
     {
+        if(request.Operation=="commitCreate"){await BranchCreation.ExecuteAsync(reader,writer,root,request,plan,token);return plan.Sha;}
         if (plan.Commits.Count > 0)
         {
             var action = request.Operation switch { "commitReword" => "reword", "commitEdit" => "edit", "commitSquash" => "squash", "commitFixup" => "fixup", "commitDrop" => "drop", _ => "pick" };

@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import {computed,onUnmounted,ref,watch} from 'vue';
-import {RouterLink} from 'vue-router';
 import Select from 'primevue/select';
 import InputText from 'primevue/inputtext';
 import Button from '../../shared/components/cosmic-loading/CosmicButton.vue';
@@ -21,7 +20,6 @@ const sources=computed(()=>explorer.index.repositories.filter(repo=>props.reposi
 const repositoryOptions=computed(()=>[...(!props.repositoryId?[{value:0,label:i18n.t('s10AllRepositories')}]:[]),...sources.value.map(repo=>({value:repo.id,label:appearance.name(repo.id,repo.name)}))]);
 const authorOptions=ref<{value:string;label:string}[]>([]);
 const allAuthors=computed(()=>[{value:'',label:i18n.t('s10AllAuthors')},...authorOptions.value]);
-const back=computed(()=>props.repositoryId?(props.workspaceId?`/workspaces/${props.workspaceId}/repositories/${props.repositoryId}`:`/repositories/${props.repositoryId}`):`/workspaces/${props.workspaceId}`);
 let request:AbortController|undefined;
 async function load(){
  request?.abort();const current=new AbortController();request=current;treeReference.value=reference.value;busy.value=true;error.value='';cancelled.value=false;result.value=undefined;
@@ -33,7 +31,7 @@ watch([()=>props.repositoryId,()=>props.workspaceId,()=>i18n.language],()=>{repo
 watch(repository,()=>{author.value='';authorOptions.value=[];result.value=undefined;request?.abort();busy.value=false;},{flush:'sync'});
 onUnmounted(()=>request?.abort());
 </script>
-<template><section class="statistics-page"><RouterLink :to="back">{{ i18n.t('changesBack') }}</RouterLink><h1>{{ i18n.t('s10Title') }}</h1><p>{{ i18n.t('s10Description') }}</p>
+<template><section class="statistics-page"><h1>{{ i18n.t('s10Title') }}</h1><p>{{ i18n.t('s10Description') }}</p>
  <form class="statistics-filters" @submit.prevent="load"><label>{{ i18n.t('repositoriesMetric') }}<Select v-model="repository" :options="repositoryOptions" option-label="label" option-value="value" :aria-label="i18n.t('repositoriesMetric')" :disabled="busy"/></label><label>{{ i18n.t('s10Reference') }}<InputText v-model="reference" maxlength="255" required :disabled="busy"/></label><label>{{ i18n.t('s10From') }}<input v-model="from" type="date" required :max="to" :disabled="busy"/></label><label>{{ i18n.t('s10To') }}<input v-model="to" type="date" required :min="from" :disabled="busy"/></label><label>{{ i18n.t('s10Author') }}<Select v-model="author" :options="allAuthors" option-label="label" option-value="value" :aria-label="i18n.t('s10Author')" :placeholder="i18n.t('s10AllAuthors')" :disabled="busy"/></label><Button type="submit" :disabled="busy" :label="i18n.t('s10Apply')"/><Button v-if="busy" severity="secondary" :label="i18n.t('editCancel')" @click="cancel"/></form>
  <nav class="statistics-tabs" :aria-label="i18n.t('s10Title')"><button type="button" :aria-pressed="view==='statistics'" @click="view='statistics'">{{ i18n.t('s10Statistics') }}</button><button type="button" :aria-pressed="view==='treemap'" @click="view='treemap'">{{ i18n.t('s10Treemap') }}</button></nav>
  <template v-if="view==='statistics'"><Loading :active="busy" compact/><p v-if="error" role="alert">{{ error }} <Button severity="secondary" :label="i18n.t('diffRetry')" @click="load"/></p><p v-if="cancelled" role="status">{{ i18n.t('s10Cancelled') }}</p><StatisticsSummary v-if="result" :result="result"/></template>

@@ -50,7 +50,7 @@ public sealed class OperationQueue(IServiceScopeFactory scopes, IHubContext<Oper
         string? token;
         if (item.Execution is { } branch)
         {
-            if (branch.Request is not { } r || r.Operation is not ("fetch" or "pull" or "push" or "checkout" or "merge" or "rebase" or "tag" or "commitTag" or "stashApply") ||
+            if (branch.Request is not { } r || r.Operation is not ("fetch" or "pull" or "push" or "checkout" or "merge" or "rebase" or "tag" or "commitTag" or "stashApply" or "create") ||
                 r.ForcePush || r.PushAllTags || r.AccountId != "") throw Invalid();
             new RepositoryBranchRequestValidator().ValidateAndThrowApp(r); token = branch.Token;
         }

@@ -2,7 +2,7 @@
 import PreferenceSettings from '../../settings/PreferenceSettings.vue';
 import { computed, ref } from 'vue';
 import Dialog from '../../../shared/components/cosmic-dialog/CosmicDialog.vue';
-import helpIcon from '../../../shared/assets/icons/actions/git-help-cosmic-violet.svg';
+import helpIcon from '../../../shared/assets/icons/actions/cosmic-violet/git-help-cosmic-violet.svg';
 import ProfileScopePanel from '../profile-scope-panel/ProfileScopePanel.vue';
 import ContextRenameCard from './ContextRenameCard.vue';
 import RepositoryRemoveDialog from '../../repositories/repository-remove-dialog/RepositoryRemoveDialog.vue';

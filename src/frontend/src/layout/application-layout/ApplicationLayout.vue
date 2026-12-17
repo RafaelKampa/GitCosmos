@@ -17,14 +17,24 @@ import ExplorerSidebar from '../explorer-sidebar/ExplorerSidebar.vue';
 import OperationsDrawer from '../operations-drawer/OperationsDrawer.vue';
 import ResizeHandle from '../../shared/components/resize-handle/ResizeHandle.vue';
 import { useExplorerStore } from '../../core/catalog/explorer.store';
+import { useExplorerAppearance } from '../../core/preferences/explorer-appearance.store';
 import { useRepositoryActions } from '../../core/repositories/repository-actions.store';
 import { useExplorerPreferences } from '../../core/preferences/explorer-preferences.store';
 import { useLanguageStore } from '../../core/i18n/language.store';
 const route = useRoute(); const explorer = useExplorerStore(); const preferences = useExplorerPreferences(); const i18n = useLanguageStore();
 const display=useContextPreferences();
+const appearance=useExplorerAppearance();
+const breadcrumbWorkspace=computed(()=>{
+  const repository=explorer.index.repositories.find(repo=>repo.id===Number(route.params.repositoryId));
+  const id=Number(route.params.workspaceId || route.params.id || (repository?.workspaceIds.length===1 ? repository.workspaceIds[0] : 0));
+  return explorer.index.workspaces.find(workspace=>workspace.id===id);
+});
 const context = computed(() => {
   const repositoryId = Number(route.params.repositoryId);
-  if (repositoryId) return explorer.index.repositories.find(repo => repo.id === repositoryId)?.name ?? i18n.t('changesTitle');
+  if (repositoryId) {
+    const repository=explorer.index.repositories.find(repo => repo.id === repositoryId);
+    return repository ? appearance.name(repositoryId,repository.name) : i18n.t('changesTitle');
+  }
   const workspaceId = Number(route.params.workspaceId || route.params.id);
   if (workspaceId) return explorer.index.workspaces.find(workspace => workspace.id === workspaceId)?.name ?? i18n.t('workspaces');
   if (route.path === '/repositories') return i18n.t('allRepositories');
@@ -49,9 +59,15 @@ onMounted(explorer.startAutoRefresh);
     <ResizeHandle v-if="!preferences.collapsed" v-model="preferences.sidebarWidth" class="sidebar-resize" axis="x" :min="220" :max="380" :label="i18n.t('resizeSidebar')" />
     <main id="app-content" class="app-content" tabindex="-1">
       <nav class="breadcrumbs" :aria-label="i18n.t('breadcrumbs')">
-<RouterLink to="/">GitCosmos</RouterLink>
+<RouterLink to="/">{{ i18n.t('missionControl') }}</RouterLink>
+<template v-if="route.params.repositoryId && breadcrumbWorkspace">
+<span aria-hidden="true">/</span>
+<RouterLink :to="'/workspaces/'+breadcrumbWorkspace.id">{{ breadcrumbWorkspace.name }}</RouterLink>
+</template>
+<template v-if="route.path !== '/'">
 <span aria-hidden="true">/</span>
 <span aria-current="page">{{ context }}</span>
+</template>
 </nav>
       <NavigationTabs />
       <RouterView v-slot="{ Component }">

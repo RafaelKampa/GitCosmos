@@ -14,6 +14,16 @@ using Moq;
 namespace GitCosmos.Application.Tests;
 public class UserPreferencesTests
 {
+ [Theory]
+ [InlineData(true)]
+ [InlineData(false)]
+ public async Task AcceptsExplicitStartupFetchWithoutRequiringPeriodicFetch(bool enabled)
+ {
+  var repository=new Mock<IApplicationSettingsRepository>();
+  var value=new UserInterfacePreferences{Scopes=Scope("fetchOnStartup",enabled?"true":"false")};
+  await new ApplicationSettingsService(repository.Object).SavePreferencesAsync(value,default);
+  repository.Verify(x=>x.SavePreferencesAsync(value,default),Times.Once);
+ }
  private static Dictionary<string,Dictionary<string,JsonElement>> Scope(string key,string json)=>new(){["global"]=new(){[key]=JsonSerializer.Deserialize<JsonElement>(json)}};
  [Fact]
  public async Task LegacyNullSettingsAreReadAsDefaultsAndCanBeReplacedWithoutLosingNewPreferences()

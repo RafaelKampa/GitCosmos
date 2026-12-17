@@ -76,6 +76,7 @@ public class BranchOperationEngine(IBoundedGitProcessRunner reader, IGitMutation
         if (recovery ? resources.OperationState is not ("merge" or "rebase" or "cherry-pick" or "revert") : resources.OperationState.Length > 0) throw new ConflictAppException(LocalizedText.Get("edit.in_progress"));
         var status = await ReadAsync(path, ["status", "--porcelain=v2", "-z", "--untracked-files=all"], token);
         if (request.Operation == "checkoutRemote" && request.LocalChangesAction is not ("" or "keep" or "stash" or "discard")) throw Invalid();
+        if(request.Operation=="create") { BranchCreation.Validate(request,status.Length>0); if(request.ExpectedCurrentBranch is not null && request.ExpectedCurrentBranch!=local.CurrentBranch)throw new ConflictAppException(LocalizedText.Get("edit.stale")); }
         var head = local.HasCommits ? await ShaAsync(path, "HEAD", token) : "";
         var cleanOperation = request.Operation is "merge" or "rebase" or "interactiveRebase" or "pull" or "checkoutRemote" || request.Operation == "fastForward" && source.IsCurrent;
         if (cleanOperation && ((status.Length > 0 && request.Operation != "pull" && !(request.Operation == "rebase" && request.AutoStash) && !(request.Operation == "checkoutRemote" && (request.LocalChangesAction is "keep" or "stash" or "discard"))) || request.Operation != "checkoutRemote" && (local.IsDetached || head.Length == 0))) throw new ConflictAppException(LocalizedText.Get("branch.checkout_blocked"));
@@ -164,14 +165,16 @@ public class BranchOperationEngine(IBoundedGitProcessRunner reader, IGitMutation
         }
         var refs = await ReadAsync(path, ["for-each-ref", "--format=%(refname)%00%(objectname)%00%(upstream)"], token);
         var index = await ReadAsync(path, ["ls-files", "--stage", "-z"], token);
-        string Fingerprint(RepositoryBranchRequest value) => JsonSerializer.Serialize(new { Profile = GitCosmos.Application.Common.Profiles.GitProfileExecution.Fingerprint,  Path = path, Request = value, local, resources, head, status, refs, index, target, targetSha, urls, commits });
+        var discardState=request.Operation=="create" ? await BranchCreation.DiscardStateAsync(reader,path,request,token) : "";
+        string Fingerprint(RepositoryBranchRequest value) => JsonSerializer.Serialize(new { Profile = GitCosmos.Application.Common.Profiles.GitProfileExecution.Fingerprint,  Path = path, Request = value, local, resources, head, status, refs, index, discardState, target, targetSha, urls, commits });
         var fingerprint = Fingerprint(request) + publishHash;
         var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(fingerprint)));
         var stateHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Fingerprint(request with { Steps = null, UpdateRefs = false, BackupBranch = false }))));
-        return new(hash, request.Operation, request.Name, request.NewName, source.Sha) { OperationState = resources.OperationState, CurrentBranch = resources.CurrentBranch, Head = head, Target = target, TargetSha = targetSha, StateToken = stateHash, Url = url, RewritesHistory = request.Operation is "rebase" or "interactiveRebase", Published = published, CanMerge = canMerge, Commits = commits, PublishTargetHash = publishHash };
+        return new(hash, request.Operation, request.Name, request.NewName, source.Sha) { HasLocalChanges=status.Length>0, OperationState = resources.OperationState, CurrentBranch = resources.CurrentBranch, Head = head, Target = target, TargetSha = targetSha, StateToken = stateHash, Url = url, RewritesHistory = request.Operation is "rebase" or "interactiveRebase", Published = published, CanMerge = canMerge, Commits = commits, PublishTargetHash = publishHash };
     }
     public async Task<string> ExecuteAsync(string path, RepositoryBranchRequest request, RepositoryBranchPlan plan, CancellationToken token)
     {
+        if(request.Operation=="create")return await BranchCreation.ExecuteAsync(reader,writer,path,request,plan,token);
         var remoteBranch = request.IsRemote && request.Operation is "push" or "pullRequest" or "pull" or "deleteRemote" ? request.Name[(plan.Target.Length + 1)..] : request.RemoteBranch;
         List<string> args = RepositoryCommandArguments.Branch(request, plan, remoteBranch);
         if (request.Operation == "pullRequest") return plan.Url ?? throw Invalid();

@@ -2,6 +2,13 @@ import statistics from './statistics';
 import advanced from './advanced';
 import preferences from './preferences';
 export default {
+  wbCreateBranch: "Create branch",
+  branchCreateReference: "Reference branch",
+  branchCreateCurrent: "Empty: current branch of each repository",
+  branchCreateDirtyTitle: "In repositories with local changes",
+  branchCreateNoCheckout: "Create the new branch without checkout",
+  branchCreateStash: "Stash and reapply on the new branch",
+  branchCreateDiscard: "Discard local changes",
   ...statistics,
   ...preferences, ...advanced,
   whCommonBranches: 'Common branches',
@@ -376,7 +383,7 @@ export default {
   actionRebaseDescription: "Reapply commits from the current branch onto the selected reference.",
   actionDescription: "Configure the operation and run it using the button below.",
   actionStartFrom: "Start from",
-  actionCheckoutAfter: "Check out after create",
+  actionCheckoutAfter: "Checkout after creating the branch",
   actionDeleteRemote: "Also delete the corresponding remote branch",
   actionAutoStash: "Stash and reapply local changes",
   actionUpdateRefs: "Update dependent branches",
@@ -693,7 +700,8 @@ export default {
   historyFirstParent: 'Compared with the first parent. Commit parents:',
   historyRoot: 'Root commit: compared with the empty tree.',
   historyNoFiles: 'No changed files in this comparison.',
-  missionControl: 'Mission Control',
+  m8QuickPlaceholder: 'Search repositories, workspaces and commands…',
+  missionControl: 'Nexus',
   allRepositories: 'All Repositories',
   explorer: 'Explorer',
   explorerError: 'Could not load the repository catalog.',

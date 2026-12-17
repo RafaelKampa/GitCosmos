@@ -16,11 +16,12 @@ try{
     $manifest.files=@(@{path='../outside';length=0;sha256='0'})
     $manifest|ConvertTo-Json -Depth 5|Set-Content -LiteralPath $manifestPath
     Expect-Rejection {& (Join-Path $PSScriptRoot 'Verify-Package.ps1') -PackageDirectory $package}
-    foreach($script in @('Publish.ps1','Verify-Package.ps1','Write-ThirdPartyNotices.ps1','New-AppIcons.ps1')){
+    foreach($script in @('Publish.ps1','Verify-Package.ps1','Write-ThirdPartyNotices.ps1','New-AppIcons.ps1','New-InstallerArtwork.ps1','Test-GitPrerequisite.ps1','../installer/Detect-Git.ps1')){
         $tokens=$null;$errors=$null
         [Management.Automation.Language.Parser]::ParseFile((Join-Path $PSScriptRoot $script),[ref]$tokens,[ref]$errors)|Out-Null
         if($errors.Count){throw "PowerShell syntax error: $script"}
     }
+    & (Join-Path $PSScriptRoot 'Test-GitPrerequisite.ps1')
     $installer=Get-Content -LiteralPath (Join-Path $repoRoot 'installer/GitCosmos.iss') -Raw
     $run=[regex]::Match($installer,'(?ms)^\[Run\]\s*\r?\n(?<entries>.*?)(?=^\[|\z)').Groups['entries'].Value
     $launch=@($run -split '\r?\n' | Where-Object {$_ -match 'Description:\s*"\{cm:LaunchGitCosmos\}"'})

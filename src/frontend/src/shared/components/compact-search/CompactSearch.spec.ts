@@ -2,7 +2,7 @@ import { beforeEach, expect, it } from 'vitest';
 import { mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import CompactSearch from './CompactSearch.vue';
-import searchIcon from '../../assets/icons/actions/git-search-cosmic-violet.svg';
+import searchIcon from '../../assets/icons/actions/cosmic-violet/git-search-cosmic-violet.svg';
 import { useLanguageStore } from '../../../core/i18n/language.store';
 beforeEach(() => { localStorage.clear(); setActivePinia(createPinia()); });
 it('offers a compact search icon and translated placeholder without a visible label', async () => {

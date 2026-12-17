@@ -4,10 +4,10 @@ import { mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import CommitReferences from './CommitReferences.vue';
 import { useLanguageStore } from '../../../core/i18n/language.store';
-import branchIcon from '../../../shared/assets/icons/git/git-branch-cosmic-violet.svg';
-import remoteIcon from '../../../shared/assets/icons/git/git-remotes-cosmic-violet.svg';
-import tagIcon from '../../../shared/assets/icons/git/git-tags-cosmic-violet.svg';
-import stashIcon from '../../../shared/assets/icons/git/git-stashes-cosmic-violet.svg';
+import branchIcon from '../../../shared/assets/icons/actions/cosmic-violet/git-branch-cosmic-violet.svg';
+import remoteIcon from '../../../shared/assets/icons/actions/cosmic-violet/git-remotes-cosmic-violet.svg';
+import tagIcon from '../../../shared/assets/icons/actions/cosmic-violet/git-tags-cosmic-violet.svg';
+import stashIcon from '../../../shared/assets/icons/actions/cosmic-violet/git-stashes-cosmic-violet.svg';
 beforeEach(() => { localStorage.clear(); setActivePinia(createPinia()); });
 
 it('renders a stash pill with its native ordinal and stash icon', () => {

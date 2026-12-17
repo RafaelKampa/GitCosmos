@@ -7,12 +7,35 @@ import {RepositoryBranchApiService} from '../repositories/repository-branch-api.
 import {LocalFilesApiService} from '../repositories/local-files-api.service';
 import {useLanguageStore} from '../i18n/language.store';
 import {useApplicationSettings} from '../preferences/application-settings.store';
+import {ApiError} from '../api/api-error';
 import {selectAlternative,clearAlternative} from '../profiles/profile-transport';
 const ok=<T>(result:T)=>({success:true,result,messages:[],errors:[]});
 const token='a'.repeat(64);
 const input:WorkspaceBatchInput={repositoryId:1,workspaceId:2,name:'Repo',operation:'commit',message:'Subject\nBody',reference:'feature',tag:'v1',remote:'origin',publish:false,drop:false,mergeOption:'default'};
+it.each(['stash','noCheckout','discard'] as const)('reviews branch creation from each current branch with policy %s',async localChangesAction=>{
+ const f=fixture();const execute=vi.spyOn(RepositoryBranchApiService.prototype,'execute');
+ const result=await f.service.prepare({...input,operation:'create',reference:'',newBranch:' feature/new ',checkoutAfterCreate:true,localChangesAction},f.signal);
+ expect(f.branch.mock.calls[0]![0]).toMatchObject({operation:'create',name:'main',newName:'feature/new',expectedCurrentBranch:'main',checkoutAfterCreate:true,localChangesAction});
+ expect(result.target).toBe('feature/new');expect(result.item?.execution?.request.newName).toBe('feature/new');expect(execute).not.toHaveBeenCalled();
+ await f.service.prepare({...input,operation:'create',reference:'origin/feature',newBranch:'new',checkoutAfterCreate:false},f.signal);
+ expect(f.branch.mock.calls[1]![0]).toMatchObject({name:'origin/feature',isRemote:true,remote:'origin',checkoutAfterCreate:false,localChangesAction:'stash'});
+ await f.service.prepare({...input,operation:'create',reference:'feature'},f.signal);expect(f.branch.mock.calls[2]![0].newName).toBe('');
+});
 it('includes configured publication in the reviewed commit batch without executing it',async()=>{
  useApplicationSettings().set('publishAfterCommit',true,{workspaceId:2});const f=fixture();const reviewed=await f.service.prepare(input,f.signal);expect(f.edit.mock.calls[0]![0].push).toBe(true);expect(reviewed.item?.commit?.request.push).toBe(true);
+});
+it('includes signed-off and submodule settings in their applicable reviewed operations',async()=>{
+ const settings=useApplicationSettings();settings.set('signedOff',true,{workspaceId:2});settings.set('updateSubmodulesAfterCheckout',true,{workspaceId:2});const f=fixture();
+ const commit=await f.service.prepare(input,f.signal);expect(f.edit.mock.calls[0]![0].signedOff).toBe(true);expect(commit.item?.commit?.request.signedOff).toBe(true);
+ const branch=await f.service.prepare({...input,operation:'create',reference:'',newBranch:'feature/submodules'},f.signal);
+ expect(f.branch.mock.calls[0]![0]).toMatchObject({name:'main',newName:'feature/submodules',checkoutAfterCreate:true,updateSubmodulesAfterCheckout:true});
+ expect(branch.item?.execution?.request.updateSubmodulesAfterCheckout).toBe(true);
+});
+it('preserves a blank non-creation reference for backend validation instead of substituting the current branch',async()=>{
+ const f=fixture();f.branch.mockRejectedValueOnce(new ApiError('A merge source is required'));
+ await expect(f.service.prepare({...input,operation:'merge',reference:'   '},f.signal)).rejects.toThrow('A merge source is required');
+ expect(f.branch.mock.calls[0]![0]).toMatchObject({operation:'merge',name:'',expectedCurrentBranch:'main'});
+ expect(f.edit).not.toHaveBeenCalled();expect(f.files).not.toHaveBeenCalled();
 });
 it('preserves separately edited descriptions in commit and annotated-tag plans',async()=>{
   const f=fixture();await f.service.prepare({...input,message:'Subject',description:'Explicit body'},f.signal);expect(f.edit.mock.calls[0]![0]).toMatchObject({subject:'Subject',description:'Explicit body'});

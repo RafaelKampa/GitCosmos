@@ -31,6 +31,17 @@ public class RepositoryBranchesTests
         public void Read(string flag, string output, int exit = 0, bool truncated = false) => Reader.Setup(x => x.RunLimitedAsync(Root, It.Is<IReadOnlyList<string>>(args => args.Contains(flag)), It.IsAny<int>(), It.IsAny<CancellationToken>())).ReturnsAsync(new LimitedGitOutput(exit, output, truncated));
         public void Status(string branch = "main", bool detached = false, bool commits = true) => Changes.Setup(x => x.ReadAsync(Root, It.IsAny<CancellationToken>())).ReturnsAsync(new GitChangesSnapshot(new(branch, detached, commits, 0, 0, 0, 0, 0, 0, 0, 0, 0), []));
     }
+    [Theory][InlineData("stash")][InlineData("discard")][InlineData("noCheckout")]
+    public async Task DirtyBranchCreationReviewsTheExplicitPolicyAndRejectsAChangedCurrentBranch(string action)
+    {
+        var f=new Fixture();f.Read("status","? new.txt\0");
+        var request=Request() with{CheckoutAfterCreate=true,LocalChangesAction=action,ExpectedCurrentBranch="main"};
+        var plan=await f.Branches.PrepareAsync(Root,request);
+        Assert.True(plan.HasLocalChanges);Assert.Contains(plan.Commands,command=>command.StartsWith("git branch "));
+        Assert.Equal(action!="noCheckout",plan.Commands.Any(command=>command.StartsWith("git switch ")));
+        f.Writer.VerifyNoOtherCalls();
+        await Assert.ThrowsAsync<ConflictAppException>(()=>f.Branches.PrepareAsync(Root,request with{ExpectedCurrentBranch="changed"}));
+    }
     [Theory]
     [InlineData("checkout",false)][InlineData("create",true)][InlineData("create",false)]
     public async Task UpdatesSubmodulesOnlyAfterAnExplicitlyReviewedCheckout(string operation,bool checkoutAfterCreate)
@@ -51,11 +62,11 @@ public class RepositoryBranchesTests
     }
     [Theory]
     [InlineData(false)][InlineData(true)]
-    public async Task CreatesBranchesWithOptionalCheckoutInOneNativeOperation(bool checkout)
+    public async Task CreatesBranchesBeforeOptionalCheckout(bool checkout)
     {
         var fixture = new Fixture(); var request = Request() with { CheckoutAfterCreate = checkout }; var plan = await fixture.Branches.PrepareAsync(Root, request);
         fixture.Writer.VerifyNoOtherCalls(); await fixture.Branches.ExecuteAsync(Root, new(request, plan.Token));
-        var args = (IReadOnlyList<string>)fixture.Writer.Invocations.Single().Arguments[1]; Assert.Equal(checkout ? "switch" : "branch", args[0]); Assert.Equal(checkout, args.Contains("-c")); Assert.Contains(Sha, args);
+        var calls=fixture.Writer.Invocations.Select(call=>(IReadOnlyList<string>)call.Arguments[1]).ToArray();Assert.Equal(checkout?2:1,calls.Length);Assert.Equal("branch",calls[0][0]);Assert.Contains(Sha,calls[0]);if(checkout)Assert.Equal("switch",calls[1][0]);
         fixture = new Fixture(); fixture.Read("status", "? untracked\0");
         if (checkout) await Assert.ThrowsAsync<ConflictAppException>(() => fixture.Branches.PrepareAsync(Root, request));
         else await fixture.Branches.PrepareAsync(Root, request);

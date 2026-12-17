@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import {onMounted,onUnmounted} from 'vue';
+import {onUnmounted,watch} from 'vue';
 import {useRoute} from 'vue-router';
 import {useApplicationSettings} from '../../core/preferences/application-settings.store';
+import {useUserPreferences} from '../../core/settings/user-preferences.store';
 import {useExplorerStore} from '../../core/catalog/explorer.store';
 import {useOperationStore} from '../../core/operations/operation.store';
 import {useBatchOperationStore} from '../../core/repositories/batch-operation.store';
@@ -9,27 +10,32 @@ import {useLoadingStore} from '../../core/loading/loading.store';
 import {useLanguageStore} from '../../core/i18n/language.store';
 import {RepositoryBranchApiService} from '../../core/repositories/repository-branch-api.service';
 import {BatchOperationService} from '../../core/repositories/batch-operation.service';
-const route=useRoute(),settings=useApplicationSettings(),explorer=useExplorerStore(),operations=useOperationStore(),batch=useBatchOperationStore(),loading=useLoadingStore(),i18n=useLanguageStore();
-const service=new BatchOperationService(new RepositoryBranchApiService(()=>i18n.language,i18n.t),i18n.t),attempts=new Map<string,number>();
-const jobs=new Map<string,string>();
-let timer:ReturnType<typeof setInterval>|undefined,active=false,disposed=false;const controller=new AbortController();
-async function tick(){
- for(const [id,key] of jobs){const job=operations.executions.find(item=>item.id===id);if(job?.finishedAt){if(job.items.every(item=>item.state==='success'))attempts.set(key,Date.now());jobs.delete(id);}}
- if(active||disposed||document.visibilityState!=='visible'||operations.active.length||batch.busy||loading.operations.some(item=>item.mutation))return;
- active=true;try{
- const workspaceId=Number(route.params.workspaceId||route.params.id)||0;
- for(const repo of explorer.index.repositories.filter(repo=>!workspaceId||repo.workspaceIds.includes(workspaceId))){
-  if(disposed||document.visibilityState!=='visible')break;
-  const interval=settings.resolve({repositoryId:repo.id,workspaceId}).autoFetchMinutes;if(interval<=0)continue;
-  const key=workspaceId+':'+repo.id+':'+interval,previous=attempts.get(key);if(previous===undefined){attempts.set(key,Date.now());continue;}if(Date.now()-previous<interval*60000)continue;
-  attempts.set(key,Infinity);
-  try{const reviewed=await service.prepare({...repo,workspaceId},'fetch','',controller.signal);if(disposed||document.visibilityState!=='visible'||(Number(route.params.workspaceId||route.params.id)||0)!==workspaceId||operations.active.length||batch.busy||loading.operations.some(item=>item.mutation))break;
-   if(reviewed.state==='ready'&&reviewed.request&&reviewed.plan){const id=crypto.randomUUID();await operations.submit({id,parallelism:1,items:[{execution:{request:reviewed.request,token:reviewed.plan.token},profileId:reviewed.profileId??null}]});jobs.set(id,key);break;}
-  }catch(cause){operations.error=cause instanceof Error?cause.message:i18n.t('m8Error');/* Do not retry failed automatic attempts. */}
+import type {QueueItem} from '../../core/operations/operation.model';
+const route=useRoute(),settings=useApplicationSettings(),preferences=useUserPreferences(),explorer=useExplorerStore(),operations=useOperationStore(),batch=useBatchOperationStore(),loading=useLoadingStore(),i18n=useLanguageStore();
+const service=new BatchOperationService(new RepositoryBranchApiService(()=>i18n.language,i18n.t),i18n.t);
+const controller=new AbortController();let started=false;
+function available(){return !controller.signal.aborted&&document.visibilityState==='visible'&&!operations.active.length&&!batch.busy&&!loading.operations.some(item=>item.mutation);}
+async function startup(){
+ const items:QueueItem[]=[];
+ const currentWorkspace=Number(route.params.workspaceId||route.params.id)||0;
+ for(const repo of [...explorer.index.repositories]){
+  if(!available())break;
+  const workspaceId=repo.workspaceIds.includes(currentWorkspace)?currentWorkspace:repo.workspaceIds.length===1?repo.workspaceIds[0]!:0;
+  if(!settings.resolve({repositoryId:repo.id,workspaceId}).fetchOnStartup)continue;
+  try{
+   const row=await service.prepare({...repo,workspaceId},'fetch','',controller.signal);
+   if(!available())return;
+   if(row.state==='ready'&&row.request&&row.plan)items.push({execution:{request:row.request,token:row.plan.token},profileId:row.profileId??null});
+  }catch(cause){if(!controller.signal.aborted)operations.error=cause instanceof Error?cause.message:i18n.t('m8Error');}
  }
- }finally{active=false;}
+ if(!items.length||!available())return;
+ try{await operations.submit({id:crypto.randomUUID(),parallelism:1,items});}
+ catch(cause){if(!controller.signal.aborted)operations.error=cause instanceof Error?cause.message:i18n.t('m8Error');}
 }
-onMounted(()=>{timer=setInterval(()=>void tick(),30000);});onUnmounted(()=>{disposed=true;controller.abort();clearInterval(timer);});
-defineExpose({tick});
+watch([()=>preferences.loaded,()=>explorer.loading],()=>{
+ if(started||!preferences.loaded||explorer.loading)return;
+ started=true;void startup();
+},{immediate:true});
+onUnmounted(()=>controller.abort());
 </script>
 <template><span hidden /></template>

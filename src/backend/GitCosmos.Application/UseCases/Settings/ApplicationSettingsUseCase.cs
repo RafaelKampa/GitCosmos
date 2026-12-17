@@ -8,7 +8,7 @@ using GitCosmos.Application.Interfaces.Repositories;
 namespace GitCosmos.Application.UseCases.Settings;
 public class ApplicationSettingsUseCase(IApplicationSettingsRepository repository)
 {
- private static readonly HashSet<string> BooleanSettings=["diffSigns","syntax","changeIndicators","compactRefs","branchSpaces","avatars","updateSubmodulesAfterCheckout","publishAfterCommit","firstParent","columnGuide","spellcheck","signedOff","noFastForward"];
+ private static readonly HashSet<string> BooleanSettings=["diffSigns","syntax","changeIndicators","compactRefs","branchSpaces","avatars","updateSubmodulesAfterCheckout","publishAfterCommit","firstParent","columnGuide","spellcheck","signedOff","noFastForward","fetchOnStartup"];
  private static readonly Dictionary<string,(int Min,int Max)> NumberSettings=new(){["diffSize"]=(10,24),["tabWidth"]=(1,16),["subjectLength"]=(20,200),["autoFetchMinutes"]=(0,60)};
  private static readonly HashSet<string> TextSettings=["discoveryFolder","cloneFolder","diffFont","historyOrder","commitTemplate","issuePattern","issueUrl","mainBranch","defaultShell"];
  public async Task<CustomResponse<UserInterfacePreferences?>> GetPreferencesAsync(CancellationToken ct)=>CustomResponse<UserInterfacePreferences?>.Ok(await repository.GetPreferencesAsync(ct));

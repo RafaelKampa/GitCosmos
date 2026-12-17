@@ -15,6 +15,7 @@ export function requestRepository(body?: BodyInit | null): number | undefined {
   try { return find(JSON.parse(body)); } catch { return undefined; }
 }
 export function requestLoading(path: string, init: RequestInit, translate: (key: TranslationKey) => string) {
+  if (/^\/api\/RepositoryCatalog\/(GetExplorer|GetOverview|GetStatus)(?:\?|$)/.test(path)) return undefined;
   if (/\/RepositoryWatch\/GetUpdates|\/Execution\/GetStatus|\/GitAccount\/ConnectionStatus|^\/api\/Operations\/(List|Get|Start|Control)(?:\?|$)|^\/api\/GitHubLogin\/(Begin|Poll|Cancel)$/.test(path)) return undefined;
   const id = crypto.randomUUID(); const pinia = getActivePinia(); const store = pinia ? useLoadingStore(pinia) : undefined;
   const action = path.split('/').pop()?.split('?')[0] ?? '';

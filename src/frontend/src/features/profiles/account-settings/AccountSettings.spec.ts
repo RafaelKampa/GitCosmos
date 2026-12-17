@@ -8,7 +8,7 @@ import AccountSettings from './AccountSettings.vue';
 import ProfileEditor from '../profile-editor/ProfileEditor.vue';
 import GitHubLoginDialog from './GitHubLoginDialog.vue';
 import AccountConnectionHelpDialog from './AccountConnectionHelpDialog.vue';
-import helpIcon from '../../../shared/assets/icons/actions/git-help-cosmic-violet.svg';
+import helpIcon from '../../../shared/assets/icons/actions/cosmic-violet/git-help-cosmic-violet.svg';
 import Dialog from '../../../shared/components/cosmic-dialog/CosmicDialog.vue';
 import RepositoryCloneForm from '../../workspaces/repository-clone-form/RepositoryCloneForm.vue';
 import { useExplorerStore } from '../../../core/catalog/explorer.store';

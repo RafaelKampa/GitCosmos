@@ -4,7 +4,7 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { gitOperationErrorEvent } from '../../../core/api/git-operation-error';
 import { useLanguageStore } from '../../../core/i18n/language.store';
 import GitErrorDialog from './GitErrorDialog.vue';
-import errorIcon from '../../assets/icons/dialogs/git-error-cosmic-violet.svg?url';
+import errorIcon from '../../assets/icons/actions/cosmic-violet/git-error-cosmic-violet.svg?url';
 
 vi.mock('primevue/dialog', async () => {
   const { defineComponent, h } = await import('vue');

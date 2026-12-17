@@ -3,7 +3,7 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import PrimeVue from 'primevue/config';
 import RepositoryDetails from './RepositoryDetails.vue';
-import statisticsIcon from '../../../shared/assets/icons/actions/git-statistics-cosmic-violet.svg';
+import statisticsIcon from '../../../shared/assets/icons/actions/cosmic-violet/git-statistics-cosmic-violet.svg';
 import FileChangesList from '../file-changes-list/FileChangesList.vue';
 import DiffViewer from '../diff-viewer/DiffViewer.vue';
 import LineStaging from '../line-staging/LineStaging.vue';
@@ -149,7 +149,7 @@ describe('repository details', () => {
     expect(page.findComponent(FileChangesList).exists()).toBe(false);
     useLanguageStore().setLanguage('en'); await flushPromises(); expect(page.get('.repository-tabs button[aria-pressed="true"]').text()).toBe('History');
     await page.setProps({ repositoryId: 3, workspaceId: 0 }); await flushPromises();
-    expect(page.get('a').attributes('href')).toBe('/repositories'); expect(page.get('.repository-tabs button[aria-pressed="true"]').text()).toBe('History');
+    expect(page.get('.statistics-link').attributes('href')).toBe('/repositories/3/statistics'); expect(page.get('.repository-tabs button[aria-pressed="true"]').text()).toBe('History');
     expect(page.getComponent(RepositoryToolbar).props()).toMatchObject({ repositoryId: 3, workspaceId: 0, disabled: false });
     await page.findAll('.repository-tabs button')[1]!.trigger('click'); await flushPromises();
     expect(page.findComponent(FileChangesList).exists()).toBe(true);
@@ -213,7 +213,7 @@ describe('repository details', () => {
     const page = render();
     expect(page.get('[role="status"]').text()).toContain('Consultando');
     expect(page.get('.repository-heading button').attributes('disabled')).toBeDefined();
-    expect(page.get('a').attributes('href')).toBe('/workspaces/1');
+    expect(page.get('.statistics-link').attributes('href')).toBe('/workspaces/1/repositories/2/statistics');
     pending.resolve(changes); await flushPromises();
     expect(page.get('h1').text()).toBe('Repo'); expect(page.text()).toContain('main');
     expect(page.text()).toContain('Selecione um arquivo'); expect(diff).not.toHaveBeenCalled();

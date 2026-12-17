@@ -2,6 +2,13 @@ import statistics from './statistics';
 import advanced from './advanced';
 import preferences from './preferences';
 export default {
+  wbCreateBranch: "Crear branch",
+  branchCreateReference: "Branch de referencia",
+  branchCreateCurrent: "Vacío: branch actual de cada repositorio",
+  branchCreateDirtyTitle: "En repositorios con cambios locales",
+  branchCreateNoCheckout: "Crear el nuevo branch sin hacer checkout",
+  branchCreateStash: "Crear stash y reaplicarlo en el nuevo branch",
+  branchCreateDiscard: "Descartar cambios locales",
   ...statistics,
   ...preferences, ...advanced,
   whCommonBranches: 'Branches en común',
@@ -376,7 +383,7 @@ export default {
   actionRebaseDescription: "Reaplicar commits de la rama actual sobre la referencia seleccionada.",
   actionDescription: "Configure la operación y ejecútela con el botón de abajo.",
   actionStartFrom: "Partir de",
-  actionCheckoutAfter: "Cambiar a la rama después de crear",
+  actionCheckoutAfter: "Cambiar al branch después de crear",
   actionDeleteRemote: "Eliminar también la rama remota correspondiente",
   actionAutoStash: "Guardar y reaplicar cambios locales",
   actionUpdateRefs: "Actualizar ramas dependientes",
@@ -693,7 +700,8 @@ export default {
   historyFirstParent: 'Comparación con el primer padre. Padres del commit:',
   historyRoot: 'Commit inicial: comparación con el árbol vacío.',
   historyNoFiles: 'No hay archivos modificados en esta comparación.',
-  missionControl: 'Mission Control',
+  m8QuickPlaceholder: 'Buscar repositorios, workspaces y comandos…',
+  missionControl: 'Nexus',
   allRepositories: 'Todos los repositorios',
   explorer: 'Explorer',
   explorerError: 'No se pudo cargar el catálogo de repositorios.',

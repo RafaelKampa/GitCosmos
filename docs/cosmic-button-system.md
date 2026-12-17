@@ -46,10 +46,10 @@ O ícone e o Ring ocupam a mesma área de `--gc-action-icon-size` (20px), altern
 
 Origem: pacote fornecido pelo usuário `GitCosmos-Cosmic-Icons-72.zip`.
 
-- **47 brancos**, em `shared/assets/icons/white/git-<nome>-cosmic-white.svg`.
-- **25 novos coloridos**, em `shared/assets/icons/actions/git-<nome>-cosmic-violet.svg`.
-- Os arquivos coloridos anteriores em `dialogs`, `git` e `actions` foram preservados; o registro prioriza a arte existente. Não aplicar filtros CSS para converter suas cores e não substituir os cabeçalhos por versões brancas.
-- O `chevron-down` branco foi ajustado ao original colorido em `icons/git`: `viewBox="0 0 16 16"`, caminho `m4 6 4 4 4-4`, traço 1,8. Apenas a cor do traço muda para branco. Os outros 71 arquivos mantêm o conteúdo recebido.
+- **47 brancos**, em `shared/assets/icons/actions/white/git-<nome>-cosmic-white.svg`.
+- **25 novos coloridos**, em `shared/assets/icons/actions/cosmic-violet/git-<nome>-cosmic-violet.svg`.
+- Os SVGs antes distribuídos entre `dialogs`, `git`, `actions` e `white` foram centralizados em `actions/cosmic-violet` e `actions/white`. Cópias idênticas foram unificadas, preservando a arte e as variantes de cor. Imports, glob patterns e referências CSS usam esses caminhos. Não aplicar filtros CSS para converter suas cores e não substituir os cabeçalhos por versões brancas.
+- O `chevron-down` branco foi ajustado ao original colorido em `icons/actions/cosmic-violet`: `viewBox="0 0 16 16"`, caminho `m4 6 4 4 4-4`, traço 1,8. Apenas a cor do traço muda para branco. Os outros 71 arquivos mantêm o conteúdo recebido.
 
 As 47 chaves do pacote original são:
 

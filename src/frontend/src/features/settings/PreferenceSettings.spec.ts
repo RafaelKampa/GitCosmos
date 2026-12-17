@@ -28,3 +28,5 @@ it('edits each preference type in the workspace context and returns overridden f
  await page.setProps({workspaceId:undefined});page.getComponent(InputText).vm.$emit('update:modelValue','repo');await flushPromises();expect(s.source('discoveryFolder',{repositoryId:2})).toBe('repository');
  }finally{page.unmount();}
 });
+
+it('offers a startup-only fetch preference and saves it in the global draft',async()=>{const draft=ref(useUserPreferences().snapshot());const page=mount(Settings,{global:{plugins:[PrimeVue],provide:{[settingsSessionKey as symbol]:{draft,busy:ref(false),register:()=>()=>{}}}}});try{expect(page.find('#pref-autoFetchMinutes').exists()).toBe(false);await page.get('#pref-fetchOnStartup').setValue(true);expect(draft.value.scopes.global?.fetchOnStartup).toBe(true);expect(useApplicationSettings().global.fetchOnStartup).toBe(false);expect(page.text()).toContain('Não há repetição por intervalo');}finally{page.unmount();}});

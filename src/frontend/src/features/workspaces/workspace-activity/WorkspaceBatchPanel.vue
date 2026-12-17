@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import BranchCreationOptions from '../../../shared/components/branch-creation-options/BranchCreationOptions.vue';
+import {useExplorerStore} from '../../../core/catalog/explorer.store';
 import {useApplicationSettings} from '../../../core/preferences/application-settings.store';
 import { computed,onUnmounted,ref,watch } from 'vue';
 import Select from 'primevue/select';
@@ -26,19 +28,22 @@ const stashApi=new RepositoryStashApiService(()=>i18n.language,i18n.t),branchApi
 const choices=ref<Record<number,{label:string;value:string}[]>>({});const destinations=ref<Record<number,string>>({});const discovering=ref<Record<number,boolean>>({});
 const discovery=new Map<number,AbortController>();
 const commitTemplate=useApplicationSettings().resolve(props).commitTemplate.split(/\r?\n/);
+const explorer=useExplorerStore();
+const newBranch=ref(''),checkoutAfterCreate=ref(true),creationAction=ref<'noCheckout'|'stash'|'discard'>('stash');
+const creationHasChanges=computed(()=>props.repositories.some(repo=>{const status=explorer.index.repositories.find(item=>item.id===repo.id)?.status;return !status||status.changedFiles>0;}));
 const kind=ref<WorkspaceOperation>('commit'),scope=ref('all'),message=ref(commitTemplate.shift()??''),description=ref(commitTemplate.join('\n')),reference=ref(''),tag=ref('');
 const drafts=ref<Record<number,Partial<WorkspaceBatchInput>>>({});const reviews=ref<WorkspaceReview[]>([]);const reviewing=ref(false);const submitting=ref(false);const executionId=ref('');const error=ref('');
 const key=computed(()=>'workspace:'+props.workspaceId);preferences.scope(key.value);
 const targets=computed(()=>order.ordered(key.value,props.repositories.map(repo=>repo.id)).map(id=>props.repositories.find(repo=>repo.id===id)!).filter(repo=>scope.value==='all'||preferences.selected[key.value]?.includes(repo.id)).map(repo=>({...repo,name:appearance.name(repo.id,repo.name)})));
 const discoveringTargets=computed(()=>targets.value.some(repo=>discovering.value[repo.id]));
-const options=computed(()=>(['commit','stash','stashApply','merge','rebase','tag'] as const).map(value=>({value,label:i18n.t(({commit:'wbCommit',stash:'wbStash',stashApply:'wbApply',merge:'wbMerge',rebase:'wbRebase',tag:'wbTag'} as const)[value])})));
+const options=computed(()=>(['commit','stash','stashApply','merge','rebase','tag','create'] as const).map(value=>({value,label:i18n.t(({commit:'wbCommit',stash:'wbStash',stashApply:'wbApply',merge:'wbMerge',rebase:'wbRebase',tag:'wbTag',create:'wbCreateBranch'} as const)[value])})));
 const current=computed(()=>operations.executions.find(item=>item.id===executionId.value));
 const readyItems=computed(()=>reviews.value.flatMap(row=>row.item&&!row.error?[row.item]:[]));
 const locked=computed(()=>reviewing.value||submitting.value||!!executionId.value||reviews.value.length>0);
 let controller:AbortController|undefined;
 function draft(id:number){return drafts.value[id]??(drafts.value[id]={mergeOption:useApplicationSettings().resolve({repositoryId:id,workspaceId:props.workspaceId}).noFastForward?'noFastForward':'default'});}
 async function discover(repo:WorkspaceSource,event:Event){
-  if(!(event.target as HTMLDetailsElement).open||!['stashApply','merge','rebase','tag'].includes(kind.value))return;
+  if(!(event.target as HTMLDetailsElement).open||!['stashApply','merge','rebase','tag','create'].includes(kind.value))return;
   discovery.get(repo.id)?.abort();const controller=new AbortController();discovery.set(repo.id,controller);discovering.value[repo.id]=true;
   try{
     if(kind.value==='stashApply'){
@@ -52,9 +57,9 @@ async function discover(repo:WorkspaceSource,event:Event){
   finally{if(discovery.get(repo.id)===controller){discovering.value[repo.id]=false;discovery.delete(repo.id);}}
 }
 async function review(){
-  if(locked.value||discoveringTargets.value||!targets.value.length)return;if(targets.value.length>100){error.value=i18n.t('wbLimit');return;}controller=new AbortController();const signal=controller.signal;reviewing.value=true;error.value='';const next:WorkspaceReview[]=[];
+  if(locked.value||discoveringTargets.value||!targets.value.length||kind.value==='create'&&!newBranch.value.trim())return;if(targets.value.length>100){error.value=i18n.t('wbLimit');return;}controller=new AbortController();const signal=controller.signal;reviewing.value=true;error.value='';const next:WorkspaceReview[]=[];
   for(const repo of targets.value){if(signal.aborted)break;
-    const input:WorkspaceBatchInput={repositoryId:repo.id,workspaceId:props.workspaceId,name:repo.name,operation:kind.value,message:message.value,description:description.value,reference:reference.value,tag:tag.value,remote:'origin',publish:false,drop:false,mergeOption:'default',...draft(repo.id)};
+    const input:WorkspaceBatchInput={repositoryId:repo.id,workspaceId:props.workspaceId,name:repo.name,operation:kind.value,message:message.value,description:description.value,reference:reference.value,newBranch:newBranch.value,checkoutAfterCreate:checkoutAfterCreate.value,localChangesAction:creationAction.value,tag:tag.value,remote:'origin',publish:false,drop:false,mergeOption:'default',...draft(repo.id)};
     try{if(loading.repositoryBusy(repo.id))throw new ApiError(i18n.t('loadingConflict'));next.push(await service.prepare(input,signal));}
     catch(cause){if(!signal.aborted)next.push({input,error:cause instanceof ApiError?cause.message:i18n.t('branchError'),commands:[],target:''});}
   }
@@ -87,8 +92,11 @@ onUnmounted(()=>{controller?.abort();for(const value of discovery.values())value
       <label>{{ i18n.t('wbOperation') }}<Select v-model="kind" :aria-label="i18n.t('wbOperation')" :options="options" option-label="label" option-value="value" :disabled="locked" /></label>
       <label>{{ i18n.t('wbScope') }}<Select v-model="scope" :aria-label="i18n.t('wbScope')" :options="[{value:'all',label:i18n.t('batchAll')},{value:'selected',label:i18n.t('wbSelected')}]" option-label="label" option-value="value" :disabled="locked" /></label>
       <label v-if="['merge','rebase','tag'].includes(kind)">{{ i18n.t('wbReference') }}<InputText v-model="reference" :disabled="locked" /></label>
+      <label v-if="kind==='create'">{{ i18n.t('branchCreateReference') }}<InputText class="batch-branch-reference" v-model="reference" :placeholder="i18n.t('branchCreateCurrent')" :disabled="locked" maxlength="255"/></label>
+      <label v-if="kind==='create'">{{ i18n.t('branchNewName') }}<InputText class="batch-new-branch-name" v-model="newBranch" :disabled="locked" maxlength="255" required/></label>
       <label v-if="kind==='tag'">{{ i18n.t('wbTagName') }}<InputText v-model="tag" :disabled="locked" /></label>
     </div>
+    <template v-if="kind==='create'"><label class="check"><input class="batch-checkout-after-create" type="checkbox" v-model="checkoutAfterCreate" :disabled="locked"/>{{ i18n.t('actionCheckoutAfter') }}</label><BranchCreationOptions v-if="checkoutAfterCreate&&creationHasChanges" v-model="creationAction" :disabled="locked"/></template>
     <section v-if="['commit','stash','tag'].includes(kind)" class="batch-shared-editor">
       <label>{{ i18n.t('commitMessage') }}<InputText v-model="message" class="batch-shared-message" maxlength="200" :spellcheck="useApplicationSettings().resolve(props).spellcheck" :disabled="locked" /></label>
       <label v-if="kind==='commit'||kind==='tag'">{{ i18n.t('editDescription') }}<Textarea v-model="description" class="batch-shared-description" rows="3" :disabled="locked" /></label>
@@ -114,7 +122,7 @@ onUnmounted(()=>{controller?.abort();for(const value of discovery.values())value
     </li></ol>
     <p v-if="reviews.length&&!executionId&&reviews.some(row=>!row.item||row.error)" class="batch-partial-review" role="status">{{ i18n.t('batchPartialReview') }}</p>
     <div class="batch-controls">
-      <Button v-if="!locked" cosmic-icon="search" :label="i18n.t('wbReview')" :disabled="!targets.length||discoveringTargets" @click="review" />
+      <Button v-if="!locked" cosmic-icon="search" :label="i18n.t('wbReview')" :disabled="!targets.length||discoveringTargets||kind==='create'&&!newBranch.trim()" @click="review" />
       <Button v-if="reviews.length&&!executionId" cosmic-icon="continue" :label="i18n.t('wbExecute')" :disabled="submitting||!readyItems.length" @click="execute" />
       <Button v-if="reviews.length||reviewing" severity="secondary" cosmic-icon="abort" :label="i18n.t('wbDiscard')" :disabled="submitting||!!executionId&&!current?.finishedAt" @click="discard" />
       <Button severity="secondary" cosmic-icon="orbit" class="workspace-operation-history-open" :aria-expanded="!!historyOpen" aria-controls="operations-drawer" :label="i18n.t('wOperationHistory')" @click="emit('history')" />

@@ -91,7 +91,7 @@ public class ManagedAppWindowTests
     [Fact]
     public void ManagedArgumentsKeepThePersonalBrowserProfileUntouched()
     {
-        var profile=Path.Combine(Path.GetTempPath(),"GitCosmos profile with spaces");var info=AppWindowLauncher.BuildManaged("http://127.0.0.1:5309",Path.Combine(Path.GetTempPath(),"chrome.exe"),profile);Assert.Contains("--app=http://127.0.0.1:5309",info.ArgumentList);Assert.Contains("--user-data-dir="+profile,info.ArgumentList);Assert.Contains("--no-default-browser-check",info.ArgumentList);Assert.True(info.CreateNoWindow);
+        var profile=Path.Combine(Path.GetTempPath(),"GitCosmos profile with spaces");var info=AppWindowLauncher.BuildManaged("http://127.0.0.1:5309",Path.Combine(Path.GetTempPath(),"chrome.exe"),profile);Assert.StartsWith("--app=http://127.0.0.1:5309/?build=",info.ArgumentList[0]);Assert.Contains("--user-data-dir="+profile,info.ArgumentList);Assert.Contains("--no-default-browser-check",info.ArgumentList);Assert.True(info.CreateNoWindow);
         Assert.Throws<InvalidOperationException>(()=>AppWindowLauncher.BuildManaged("http://127.0.0.1:5210","",profile));Assert.Throws<InvalidOperationException>(()=>AppWindowLauncher.BuildManaged("http://127.0.0.1:5210","relative.exe",profile));Assert.Throws<InvalidOperationException>(()=>AppWindowLauncher.BuildManaged("http://127.0.0.1:5210",Path.Combine(Path.GetTempPath(),"chrome.exe"),"relative"));
     }
     [Theory]

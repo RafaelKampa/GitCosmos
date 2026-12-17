@@ -9,7 +9,7 @@ import { useExplorerStore } from '../../../core/catalog/explorer.store';
 import CommitContextMenu from '../commit-context-menu/CommitContextMenu.vue';
 import { useLanguageStore } from '../../../core/i18n/language.store';
 import { ApiError } from '../../../core/api/api-error';
-import stashIcon from '../../../shared/assets/icons/git/git-stashes-cosmic-violet.svg';
+import stashIcon from '../../../shared/assets/icons/actions/cosmic-violet/git-stashes-cosmic-violet.svg';
 const ok = <T,>(result: T | null) => ({ success: true, result, errors: [], messages: [] });
 const entry = { reference: 'stash@{0}', sha: 'a'.repeat(40), message: "On main: seleção 'nova'", createdAt: '2026-11-28T12:30:00-03:00' };
 let view: VueWrapper | undefined;

@@ -13,6 +13,6 @@ export const useLoadingStore = defineStore('loading', () => {
   }
   function finish(id: string) { operations.value = operations.value.filter(item => item.id !== id); }
   function uncertain(id: string) { const operation = operations.value.find(item => item.id === id); if (operation) operation.uncertain = true; }
-  function repositoryBusy(id: number) { return operations.value.some(operation => operation.repositoryId === id); }
+  function repositoryBusy(id: number) { return operations.value.some(operation => operation.repositoryId === id && (operation.mutation === true || operation.uncertain === true)); }
   return { operations, blockers, blocking, begin, finish, uncertain, repositoryBusy };
 });
